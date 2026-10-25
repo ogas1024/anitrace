@@ -1,0 +1,69 @@
+{
+  "format_version": 1,
+  "exported_at": "2026-10-24T08:00:00Z",
+  "bangumi_user_id": null,
+  "preferences": {
+    "show_ratings": false
+  },
+  "works": [
+    {
+      "id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+      "bangumi_subject_id": 900000001,
+      "created_at": "2026-10-24T07:00:00Z",
+      "metadata": {
+        "name": "Synthetic Anime",
+        "name_cn": "示例动画（合成测试数据）",
+        "image_url": null,
+        "summary": "仅用于文档校验，不对应真实收藏。",
+        "air_date": null,
+        "score": null,
+        "rank": null,
+        "checked_at": "2026-10-24T07:00:00Z"
+      },
+      "collection": {
+        "present": true,
+        "status": "wish",
+        "confirmed_at": "2026-10-24T07:00:00Z",
+        "first_collected_locally_at": "2026-10-24T07:00:00Z"
+      },
+      "resource": {
+        "source_url": "https://example.com/releases/synthetic",
+        "note": "当前版本的来源备注；这不是历史版本。",
+        "updated_at": "2026-10-24T07:30:00Z",
+        "source_title": "[示例字幕组] 合成动画 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]",
+        "tags": {
+          "release_groups": [
+            "示例字幕组"
+          ],
+          "resolution": "1080p",
+          "source": "WebRip",
+          "video_codec": "HEVC",
+          "video_bit_depth": 10,
+          "audio_codecs": [
+            "AAC"
+          ],
+          "subtitle_languages": [
+            "zh-Hans",
+            "zh-Hant"
+          ],
+          "subtitle_types": [
+            "softsub"
+          ]
+        }
+      },
+      "bindings": [
+        {
+          "id": "5e86580e-69b0-4ad2-a92c-6bf4636b083e",
+          "kind": "season",
+          "emby_server_id": "synthetic-emby-server",
+          "emby_item_id": "synthetic-season-1",
+          "tmdb_id": "900000001",
+          "season_number": 1,
+          "episode_start": 1,
+          "episode_end": 12,
+          "confirmed_at": "2026-10-24T07:30:00Z"
+        }
+      ]
+    }
+  ]
+}

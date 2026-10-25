@@ -1,0 +1,96 @@
+# AniTrace
+
+给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
+
+**当前阶段：可运行的本地示范，P0 尚未完成（2026-10-25）。** 当前包含收藏媒体墙、搜索、条目详情与资源编辑范例。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+
+示范仅供本机开发，不含正式登录、Agent Bearer、Bangumi 同步或 Emby 接入，不能部署公网。正式应用入口默认拒绝业务访问。后续 Agent 从 P0 剩余项继续，不沿用旧实现的完成记录。
+
+2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
+
+同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式账户同步、全站搜索和 Bangumi 状态写入仍待 P1；详情已有外链位置，真实 Emby 跳转待 P3。
+
+同日增加 dmhy 标题自动读取与常用资源标签：读取失败可粘贴标题、标签可手工修正，保存时一起替换当前资源。规则与 API 见 [资源标题与标签](docs/11-resource-tags.md)。已有示范数据库先运行下述 `init-demo` 升级到 `0002_resource_tags`，升级前备份；不要重建数据库。
+
+## 产品边界
+
+- Bangumi 是第一版的条目与观看状态来源；AniTrace 提供个人界面。
+- 没有评论、讨论、动态、小组；评分和排名可选显示。
+- 只记录条目级状态，不记录逐集观看进度。
+- Emby 和资源来源是辅助信息，不将产品扩展为下载器或媒体管理器。
+- Web 优先，Docker 部署到 NAS，经 Ali-0 Caddy 对公网提供服务。
+- 开发从第一天就以前端、后端和数据随时可能完全重构为前提；当前选型与契约不永久冻结，保留数据可备份、可导出、可迁移的能力。
+
+## 执行入口
+
+整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，完整产品仍从 P0 继续。
+
+先读 [AGENTS.md](AGENTS.md)，再按下表阅读。不要凭本 README 开始猜测同步规则。
+
+| 文档 | 解决的问题 |
+|---|---|
+| [开发文档总览](docs/00-index.md) | 阅读顺序、专题职责和目标/实现的区别 |
+| [Git 主动工作流](docs/17-git-workflow.md) | 自动分支/提交/整合、重构检查点、回退、远端授权边界 |
+| [项目开发规范](docs/16-engineering-standard.md) | AI 辅助开发流程、代码质量、验证审查和交付要求 |
+| [开发指南](docs/12-development-guide.md) | 本地工作流、代码入口、demo 到正式版的替换与重构 |
+| [界面实现规范](docs/13-ui-specification.md) | 布局、名称、状态快捷操作、缓存和异常反馈 |
+| [开发任务清单](docs/14-development-tasks.md) | T00–T19 的依赖、具体交付物与验收映射 |
+| [验证与发布](docs/15-validation-release.md) | 当前覆盖、证据格式、分层交付门槛 |
+| [产品与交互](docs/01-product.md) | 用户已确认的需求、页面、默认行为、明确不做什么 |
+| [架构与数据](docs/02-architecture-data.md) | 技术基线、模块边界、持久化、数据归属 |
+| [外部服务接入](docs/03-integrations.md) | Bangumi 写入与同步、Emby 对应与入库判断 |
+| [REST API 契约](docs/04-api.md) | Web 与 Agent 共用的业务接口、数据类型、错误与并发规则 |
+| [实施与交接](docs/05-implementation.md) | 分阶段任务、依赖、完成门槛、执行模型提示词 |
+| [验收用例](docs/06-acceptance.md) | 可复现的功能、异常、恢复、安全检查 |
+| [部署与数据恢复](docs/07-operations.md) | 单用户登录、Docker、Caddy、导出和恢复 |
+| [决策与事实来源](docs/08-decisions-sources.md) | 用户决定与工程默认的区别、已核实事实、待部署事项 |
+| [Agent REST 接入](docs/09-agent-api.md) | 简单 Bearer 认证、调用示例及媒体栈职责；新增要求待实现验收 |
+| [范例与接手指南](docs/10-reference.md) | 先运行哪个例子、代码怎么读、哪些可以复用、哪些必须补完 |
+| [资源标题与标签](docs/11-resource-tags.md) | 多来源读取边界、保守解析、人工修正与失败回退 |
+| [导出格式](docs/contracts/export-v1.schema.json) | 可独立校验的 JSON Schema |
+| [导出示例](docs/contracts/export-v1.example.json) | 合成数据示例，不是真实收藏 |
+| [执行进度](docs/STATUS.md) | 接手时先看这里，区分文档、实现、联调、部署 |
+
+## 交给执行模型
+
+可直接使用 [实施文档中的交接提示词](docs/05-implementation.md#给执行模型的提示词)。先运行示范和测试，再补 P0 认证与数据底座，继续 P1–P5；不要拿媒体匹配阻塞收藏主流程。
+
+## 启动本地示范
+
+需要 mise 管理的 Python 3.13.12、Node 24.14.0，以及 uv、pnpm 10.32.1。版本与依赖分别固定在 mise.toml、uv.lock、pnpm-lock.yaml。首次安装依赖需要网络；无需任何真实服务凭据，也不要复制或读取 `.env`。
+
+分别在项目根目录打开两个终端。第一个启动后端：
+
+```bash
+cd backend
+uv sync --frozen
+uv run --frozen python -m app.cli init-demo
+uv run --frozen python -m app.demo
+```
+
+第二个启动前端：
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开 <http://127.0.0.1:5173>，切换在看/想看/看过或搜索，点击海报进入详情；点击“编辑资源”，保存来源/备注，再刷新确认。使用这个确切地址；示范入口限制 Host、Origin 和客户端地址。两个服务都仅监听 127.0.0.1，终端 Ctrl+C 停止。
+
+`init-demo` 显式迁移并建立一条合成条目和 21 条公开作品缓存，数据库为 `backend/data/demo.sqlite3`；重复执行不覆盖已有资源。原合成条目的 Bangumi ID 是虚构值，不得用于真实联调；公开条目的来源见 [示范说明](docs/10-reference.md#媒体墙与搜索范例)。演示收藏状态保存在独立 demo 数据库的 collection_snapshots，支持本地修改；入库状态由 demo 入口临时组装。两者都不是真实账户/媒体观察。应用启动、health 和普通 GET 不自动灌入数据。
+
+## 验证
+
+从项目根目录执行：
+
+```bash
+(cd backend && uv run --frozen pytest -q)
+(cd frontend && pnpm test)
+(cd frontend && pnpm build)
+uv run scripts/check_docs.py
+```
+
+已验证范围和未完成项见 [STATUS](docs/STATUS.md)。范例检查不能替代完整 A01–A27 验收；生产构建成功也不表示演示客户端可对公网部署。
+
+文档自身可用 `uv run scripts/check_docs.py` 检查：验证本地链接、导出 Schema、合成示例及非法输入。脚本只读仓库；uv 首次运行可能下载声明的校验依赖。

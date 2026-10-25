@@ -1,0 +1,12 @@
+# ripgrep must exclude retired code even before Git is initialized.
+.recovery/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/dist/
+**/data/
+.playwright-mcp/
+**/.env
+**/.env.*
+!**/.env.example

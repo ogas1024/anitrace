@@ -1,0 +1,593 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:anitrace:export:v1",
+  "title": "AniTrace portable export v1",
+  "description": "Portable data, not credentials or a remote write queue. Importer additionally validates unique IDs, URL userinfo and episode_start <= episode_end.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "exported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bangumi_user_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "show_ratings": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "show_ratings"
+      ]
+    },
+    "works": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/work"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "exported_at",
+    "bangumi_user_id",
+    "preferences",
+    "works"
+  ],
+  "$defs": {
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "bangumi_subject_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "collection": {
+          "$ref": "#/$defs/collection"
+        },
+        "resource": {
+          "$ref": "#/$defs/resource"
+        },
+        "bindings": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "bangumi_subject_id",
+        "created_at",
+        "metadata",
+        "collection",
+        "resource",
+        "bindings"
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "air_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "name_cn",
+        "image_url",
+        "summary",
+        "air_date",
+        "score",
+        "rank",
+        "checked_at"
+      ]
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "wish",
+                "watching",
+                "completed",
+                "on_hold",
+                "dropped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_collected_locally_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "present",
+        "status",
+        "confirmed_at",
+        "first_collected_locally_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "present": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "wish",
+                  "watching",
+                  "completed",
+                  "on_hold",
+                  "dropped"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "status": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "\\S"
+        },
+        "tags": {
+          "$ref": "#/$defs/resource_tags"
+        }
+      },
+      "required": [
+        "source_url",
+        "note",
+        "updated_at"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "enum": [
+            "movie",
+            "season"
+          ]
+        },
+        "emby_server_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emby_item_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "tmdb_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "season_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "episode_start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "episode_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "emby_server_id",
+        "emby_item_id",
+        "tmdb_id",
+        "season_number",
+        "episode_start",
+        "episode_end",
+        "confirmed_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "movie"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "season_number": {
+                "type": "null"
+              },
+              "episode_start": {
+                "type": "null"
+              },
+              "episode_end": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "season_number": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "episode_start": {
+                  "type": "null"
+                },
+                "episode_end": {
+                  "type": "null"
+                }
+              }
+            },
+            {
+              "properties": {
+                "episode_start": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "episode_end": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "emby_item_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "tmdb_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "resource_tags": {
+      "additionalProperties": false,
+      "properties": {
+        "release_groups": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "maxItems": 8,
+          "title": "Release Groups",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "enum": [
+                "480p",
+                "576p",
+                "720p",
+                "1080i",
+                "1080p",
+                "1440p",
+                "2160p",
+                "4320p"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "WebRip",
+                "WEB-DL",
+                "BDRip",
+                "Blu-ray",
+                "DVD",
+                "HDTV"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "video_codec": {
+          "anyOf": [
+            {
+              "enum": [
+                "AVC",
+                "HEVC",
+                "AV1",
+                "VP9"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video Codec"
+        },
+        "video_bit_depth": {
+          "anyOf": [
+            {
+              "enum": [
+                8,
+                10,
+                12
+              ],
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video Bit Depth"
+        },
+        "audio_codecs": {
+          "items": {
+            "enum": [
+              "AAC",
+              "FLAC",
+              "Opus",
+              "AC3",
+              "EAC3",
+              "DTS",
+              "TrueHD",
+              "MP3",
+              "PCM"
+            ],
+            "type": "string"
+          },
+          "maxItems": 9,
+          "title": "Audio Codecs",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "subtitle_languages": {
+          "items": {
+            "enum": [
+              "zh-Hans",
+              "zh-Hant",
+              "ja",
+              "en",
+              "ko"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Subtitle Languages",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "subtitle_types": {
+          "items": {
+            "enum": [
+              "softsub",
+              "hardsub",
+              "external"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Subtitle Types",
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "title": "ResourceTags",
+      "type": "object"
+    }
+  }
+}

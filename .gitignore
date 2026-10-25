@@ -1,0 +1,59 @@
+# 数据与备份（运行期产物，绝不提交）
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+backups/
+.recovery/
+.playwright-mcp/
+*.bak
+
+# 机密：只提交 .example 配置，不提交真实值
+.env
+.env.*
+!.env.example
+secrets/
+*.secret
+# 密码哈希文件与外部 token 由部署渠道提供
+password_hash*
+*_token_file
+bangumi_token*
+emby_token*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# Node / 前端
+node_modules/
+dist/
+dist-ssr/
+*.local
+.pnpm-store/
+coverage/
+vite.config.ts.timestamp-*
+*.tsbuildinfo
+
+# 工具与系统
+.DS_Store
+*.log
+logs/
+tmp/
+.idea/
+.vscode/*
+!.vscode/extensions.json

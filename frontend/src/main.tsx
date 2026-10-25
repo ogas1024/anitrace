@@ -1,0 +1,29 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+
+import { WorkPage } from './pages/WorkPage'
+import { AppShell } from './components/AppShell'
+import { LibraryPage } from './pages/LibraryPage'
+import './style.css'
+
+const queryClient = new QueryClient()
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<Navigate to="/library/watching" replace />} />
+            <Route path="/library/:status" element={<LibraryPage />} />
+            <Route path="/search" element={<LibraryPage search />} />
+            <Route path="/subjects/:workId" element={<WorkPage />} />
+            <Route path="*" element={<div className="page-message"><h1>这个页面不存在</h1><a className="button secondary" href="/">返回媒体墙</a></div>} />
+          </Routes>
+        </AppShell>
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
+)

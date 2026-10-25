@@ -1,0 +1,92 @@
+import { useEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useLocation, useParams } from 'react-router-dom'
+
+import { getWork, workKey } from '../api/works'
+import { Icon } from '../components/Icon'
+import { ResourceEditor } from '../components/ResourceEditor'
+import { CollectionControl } from '../components/CollectionControl'
+import { readScoresPreference, safeReturnPath } from '../components/libraryPresentation'
+
+const DEMO_WORK_ID = '11111111-1111-4111-8111-111111111111'
+
+export function WorkPage() {
+  const { workId = '' } = useParams()
+  const location = useLocation()
+  const editor = useRef<HTMLDialogElement>(null)
+  const query = useQuery({
+    queryKey: workKey(workId),
+    queryFn: ({ signal }) => getWork(workId, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  useEffect(() => { document.title = `${query.data?.title ?? '作品详情'} · AniTrace` }, [query.data?.title])
+  if (query.isPending) return <div className="page-message" role="status"><span className="loading-orbit" />正在读取作品…</div>
+  if (!query.data) return <div className="page-message" role="alert">
+    <Icon name="library" size={32} /><h1>暂时无法读取条目</h1>
+    <p>{query.error?.message ?? '条目数据暂不可用。'}</p>
+    <button className="button secondary" onClick={() => { void query.refetch() }}>重新读取</button>
+  </div>
+
+  const work = query.data
+  const isDemo = work.id === DEMO_WORK_ID
+  const title = work.title
+  const originalTitle = work.original_title
+  const artwork = work.image_url ?? (isDemo ? '/artwork/summer-window.png' : null)
+  const collectionLabels = { wish: '想看', watching: '在看', completed: '看过', on_hold: '搁置', dropped: '抛弃' }
+  const mediaLabels = { unlinked: '待关联', present: '已入库', absent: '未入库', unknown: '状态未知' }
+  const returnPath = safeReturnPath(location.state?.from)
+
+  return <>
+    <section id="overview" className={`work-hero ${!isDemo ? 'poster-hero' : ''} ${artwork ? '' : 'without-artwork'}`} aria-labelledby="work-title">
+      {artwork && <img className="hero-art" src={artwork} alt="" fetchPriority="high" />}
+      <div className="hero-shade" />
+      <div className="hero-content content-width">
+        <Link className="back-link" to={returnPath}><Icon name="back" size={16} />返回{returnPath.startsWith('/search') ? '搜索结果' : '媒体墙'}</Link>
+        {!isDemo && artwork && <img className="detail-poster" src={artwork} alt={`${title}海报`} />}
+        <p className="hero-category">我的动画记录 <span />作品详情</p>
+        <h1 id="work-title">{title}</h1>
+        <p className="original-title">{originalTitle}</p>
+        <div className="hero-meta">
+          <span>{work.collection.status ? collectionLabels[work.collection.status] : '未加入收藏'}</span>
+          {work.air_date && <span>{work.air_date}</span>}
+          {isDemo && <span>原创示范作品</span>}
+          {!isDemo && <span>演示收藏状态</span>}
+          {readScoresPreference() && work.score !== null && <span>★ {work.score.toFixed(1)}{work.rank ? ` · #${work.rank}` : ''}</span>}
+        </div>
+        <nav className="work-links" aria-label="作品相关链接">
+          {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noreferrer">Bangumi<Icon name="external" size={13} /></a>}
+          {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+          {work.resource.source_url && <a href={work.resource.source_url} target="_blank" rel="noreferrer">资源来源<Icon name="external" size={13} /></a>}
+          {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+        </nav>
+        <p className="hero-summary">{work.summary || '暂无作品简介。'}</p>
+        <CollectionControl work={work} />
+        <div className="hero-actions">
+          <button className="button secondary" onClick={() => editor.current?.showModal()}>
+            <Icon name="edit" size={18} />编辑资源
+          </button>
+          <a className="button quiet" href="#resource">查看当前资源<Icon name="down" size={17} /></a>
+        </div>
+      </div>
+    </section>
+
+    <div className="content-width detail-content">
+      {query.isRefetchError && <p className="notice error" role="alert">刷新未完成，正在显示上次读取的内容；未保存的修改仍保留。</p>}
+      <div className="detail-grid">
+        <ResourceEditor key={work.id} work={work} dialogRef={editor} />
+        <section className="media-section" aria-labelledby="media-heading">
+          <div className="section-heading"><h2 id="media-heading">媒体库</h2><Icon name="box" size={19} /></div>
+          <div className="media-state"><span className={`state-dot ${work.media.state === 'present' && !work.media.stale ? 'present' : ''}`} />
+            {work.media.stale ? '等待刷新' : mediaLabels[work.media.state]}
+          </div>
+          <p className="muted">{work.media.state === 'unlinked'
+            ? '尚未关联 Emby 中的资源。'
+            : work.media.stale ? '显示的是上次检查结果。' : '此处为演示入库状态。'}</p>
+          <p className="subtle">本地示范尚未连接你的 Emby。</p>
+          {!work.links.tmdb.length && <p className="muted">关联后可从这里前往对应 TMDB 条目。</p>}
+        </section>
+      </div>
+    </div>
+  </>
+}
