@@ -2,9 +2,9 @@
 
 给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
 
-**当前阶段：可运行的本地示范，P0 尚未完成（2026-10-25）。** 当前包含收藏媒体墙、搜索、条目详情与资源编辑范例。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+**当前阶段：P0 本地认证与数据底座完成（2026-10-26），下一步 P1。** 正式入口支持管理员初始化、session/CSRF、Agent Bearer、本地详情/来源、偏好与连接状态；收藏同步、正式搜索/状态写入仍待 P1。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
-示范仅供本机开发，不含正式登录、Agent Bearer、Bangumi 同步或 Emby 接入，不能部署公网。正式应用入口默认拒绝业务访问。后续 Agent 从 P0 剩余项继续，不沿用旧实现的完成记录。
+示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。尚未完成 Docker、真实服务与公网验收，P0 完成不等于产品可部署。
 
 2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
 
@@ -23,7 +23,7 @@
 
 ## 执行入口
 
-整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，完整产品仍从 P0 继续。
+整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T05/P1 继续。
 
 先读 [AGENTS.md](AGENTS.md)，再按下表阅读。不要凭本 README 开始猜测同步规则。
 
@@ -53,7 +53,29 @@
 
 ## 交给执行模型
 
-可直接使用 [实施文档中的交接提示词](docs/05-implementation.md#给执行模型的提示词)。先运行示范和测试，再补 P0 认证与数据底座，继续 P1–P5；不要拿媒体匹配阻塞收藏主流程。
+可直接使用 [实施文档中的交接提示词](docs/05-implementation.md#给执行模型的提示词)。先运行测试并核对 STATUS，再从首个未完成任务继续；不要拿媒体匹配阻塞收藏主流程。
+
+## 启动本地正式入口
+
+依赖安装见下节；以下在 `backend` 目录执行。使用独立的 `data/production`，示例仅配置本地登录，不含任何外部 token。环境变量由进程读取，不自动加载 `.env`。
+
+```bash
+cd backend
+uv sync --frozen
+mkdir -p data/production
+uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash
+set -a
+source ../config/development.env.example
+set +a
+uv run --frozen python -m app.cli init
+uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+```
+
+在另一个终端进入 `frontend`，运行 `pnpm install --frozen-lockfile`、`pnpm dev`，访问 <http://127.0.0.1:5173>。用 `admin` 和刚才交互输入的密码登录，查看连接状态、设置及退出。未配置 Bangumi/Emby 时显示“未配置”；配置文件存在不等于已连接。正式收藏媒体墙与搜索将在 P1 接通，当前不会回退到 demo 数据。登录截图：[桌面](docs/ui-login-dark.png)、[手机](docs/ui-login-mobile.png)。
+
+`init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。P0 迁移为 `0003_p0_foundation`；不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
+
+密码轮换用 `hash-password --output <new-file>` 写新文件，通过配置渠道替换后重启，撤销所有旧会话；命令不覆盖已有文件。可选 Agent token 由显式 `ANITRACE_AGENT_TOKEN_FILE` 提供至少 32 随机字节编码成的 URL-safe 值，不与浏览器 cookie 混用；未配置则关闭 Bearer。完整配置与生产 HTTPS 约束见 [运维](docs/07-operations.md)。这些是本地运行步骤，不是部署授权或公网验收。
 
 ## 启动本地示范
 
@@ -73,7 +95,7 @@ uv run --frozen python -m app.demo
 ```bash
 cd frontend
 pnpm install --frozen-lockfile
-pnpm dev
+pnpm dev:demo
 ```
 
 打开 <http://127.0.0.1:5173>，切换在看/想看/看过或搜索，点击海报进入详情；点击“编辑资源”，保存来源/备注，再刷新确认。使用这个确切地址；示范入口限制 Host、Origin 和客户端地址。两个服务都仅监听 127.0.0.1，终端 Ctrl+C 停止。

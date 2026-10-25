@@ -17,7 +17,7 @@ DbSession = Annotated[Session, Depends(get_session)]
 public = APIRouter(prefix="/api/v1")
 private = APIRouter(
     prefix="/api/v1", dependencies=[Depends(require_auth)],
-    responses={code: {"model": ErrorResponse} for code in (401, 403, 404, 422, 500, 502, 503)},
+    responses={code: {"model": ErrorResponse} for code in (400, 401, 403, 404, 422, 500, 502, 503)},
 )
 
 

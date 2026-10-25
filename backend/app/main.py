@@ -10,19 +10,31 @@ from starlette.exceptions import HTTPException
 from app.api.errors import ApiError, error_response
 from app.api.routes import private, public
 from app.db.session import Database
+from app.config import Settings
+from app.auth.service import LoginLimiter
 
 
-def create_app(database_path: Path | None = None) -> FastAPI:
-    database = Database(database_path or Path("data/anitrace.sqlite3"))
+def create_app(database_path: Path | None = None, *, settings: Settings | None = None) -> FastAPI:
+    # Explicit paths keep reference/tests inert; the production factory loads
+    # only the documented environment configuration, never .env discovery.
+    settings = settings or (Settings(data_dir=database_path.parent) if database_path else Settings.from_env())
+    database = Database(database_path or settings.database_path)
 
     @asynccontextmanager
     async def lifespan(_app):
-        yield
-        database.engine.dispose()
+        try:
+            if settings.auth_enabled:
+                from app.services.lifecycle import recover_startup
+                recover_startup(database, settings)
+            yield
+        finally:
+            database.engine.dispose()
 
     app = FastAPI(title="AniTrace", version="0.1.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.database = database
+    app.state.settings = settings
+    app.state.login_limiter = LoginLimiter()
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -34,7 +46,10 @@ def create_app(database_path: Path | None = None) -> FastAPI:
 
     @app.exception_handler(ApiError)
     async def business_error(request: Request, error: ApiError):
-        return error_response(request, error.status, error.code, error.message)
+        response = error_response(request, error.status, error.code, error.message)
+        if error.status == 429:
+            response.headers["Retry-After"] = "60"
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error):
@@ -68,6 +83,10 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     async def unexpected_error(request: Request, _error):
         return error_response(request, 500, "INTERNAL_ERROR", "操作未完成，请记录请求编号以便排查。")
 
+    from app.auth.routes import router as auth_router
+    from app.api.foundation import router as foundation_router
+    app.include_router(auth_router)
     app.include_router(public)
     app.include_router(private)
+    app.include_router(foundation_router)
     return app

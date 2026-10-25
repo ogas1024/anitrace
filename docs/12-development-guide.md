@@ -8,9 +8,9 @@
 
 仓库根目录为本文件上一级。Python/Node 版本在 mise.toml，依赖在 backend/uv.lock 与 frontend/pnpm-lock.yaml；使用 uv、pnpm。首次安装按 [README](../README.md)，以后优先锁定安装，不因库有新版本而整体升级。
 
-2026-10-25 编写本指南时尚无 Git 基线；开始工作时重新检查。按 [Git 工作流](17-git-workflow.md) 主动建立经收录审查的基线并完成本地分支/提交/整合，不等待用户逐次提出。避免扫描 `.recovery/`、数据库、备份、依赖目录或任何机密文件。不要读取 `.env` 或已有服务凭据，也不要将它们作为调试输出。
+2026-10-26 已建立签名 Git 基线；开始工作时重新检查。按 [Git 工作流](17-git-workflow.md) 完成本地分支/提交/整合，不等待用户逐次提出。避免扫描 `.recovery/`、数据库、备份、依赖目录或任何机密文件。不要读取 `.env` 或已有服务凭据，也不要将它们作为调试输出。
 
-本地示范使用 `backend/data/demo.sqlite3`；正式入口当前默认路径是相对 backend 的 `data/anitrace.sqlite3`。正式配置加载尚未实现，不能设置运维文档的环境变量后就声称已生效。两个数据库不得混用。
+本地示范使用 `backend/data/demo.sqlite3`；正式入口默认 `ANITRACE_DATA_DIR=/data`，本地模板为相对 backend 的 `data/production`，库名 `anitrace.sqlite3`。配置经 app.config 统一读取校验，不自动加载 .env；使用 [README 正式启动步骤](../README.md#启动本地正式入口)。生产与 demo 有库身份标记，不得混用。
 
 ## 2. 每轮开发顺序
 
@@ -50,11 +50,13 @@ uv run scripts/check_docs.py
 
 ## 4. Demo 到正式版的明确替换表
 
+P0 已完成认证/请求客户端替换与数据隔离；下表中的收藏、搜索、海报和状态写入替换仍是 P1/P3 的目标。正式客户端在 P0 展示连接状态，不调用 demo 适配器。
+
 | 现有示范 | 正式实现必须做什么 | 通过条件 |
 |---|---|---|
 | app.demo / X-AniTrace-Demo | 独立保留本机范例；正式 app 使用 session/CSRF 或 Agent Bearer | 正式实例不存在 `/demo/*`，携带 demo header 不能越权 |
-| client.ts 的 credentials=omit | 浏览器同源 cookie；写请求 CSRF；401 进入登录；不携带 Agent token | A17/A25；正式浏览器请求没有 demo header |
-| client.ts 必须解析 JSON | 单独处理 204；组合页面取消信号与请求截止时间 | logout 204 不报错；传 signal 不使超时失效 |
+| 示范 credentials=omit | P0 已改为正式同源 cookie；写请求内存 CSRF；401 进入登录；不携带 Agent token | A17/A25；正式浏览器请求没有 demo header；dev:demo 才启用示范 |
+| 原 client.ts 必须解析 JSON | P0 已处理 204；组合页面取消信号与请求截止时间 | logout 204 不报错；传 signal 不使超时失效 |
 | demoLibrary.ts 的 catalog | 正式 `/collections` 与 `/search`，保留不同分页/筛选语义 | 收藏计数/搜索总数正确；无静默 demo 回退 |
 | demo PUT 返回 WorkDetail | 正式 PUT 返回 200 `{work,operation_id}` 或 202 Operation | 前端显式分支处理，不把 202 当已保存 |
 | 人工收藏/入库、固定清单 | 身份绑定、真实已确认快照、持久绑定/观察 | 演示记录不自动搬进正式账户 |

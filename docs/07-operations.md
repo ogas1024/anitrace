@@ -1,6 +1,6 @@
 # 部署与数据恢复
 
-本文是待实现的运维契约，不表示服务、域名或命令当前已经存在。实施者须将实际验证命令补到 README；示例均不得填入真实机密。
+本文是完整运维目标契约。2026-10-26 已实现 P0 配置加载、hash-password/init/migrate CLI、session/CSRF 与 Agent Bearer；实际命令见 [README](../README.md#启动本地正式入口)。导出/完整恢复/Docker/公网仍待 P4 与授权验收；示例均不得填入真实机密。
 
 ## 1. 部署形态
 
@@ -12,7 +12,7 @@
 
 ## 2. 配置契约
 
-实现支持 `_FILE` 方式读取秘密，不把秘密写入 Compose YAML。下面是配置键名，不是当前可运行配置文件。
+实现支持 `_FILE` 方式读取显式提供的秘密，不自动搜索凭据或加载 `.env`。下面是配置键名；本地正式运行模板见 [development.env.example](../config/development.env.example)，不含真实值。P0 读取并校验同步配置，自动同步任务由 P1/P3 接通后才启动。
 
 | 配置 | 含义/默认 |
 |---|---|
@@ -44,6 +44,8 @@
 - 登录默认每账号与来源 IP 各 5 次/分钟，超限 429；只从明确信任的反代读取真实客户端 IP。日志不记录密码、cookie、认证头。
 - FastAPI 交互文档页面生产可关闭；`/api/v1/openapi.json` 必须保留并要求 session 或 Agent Bearer 认证，供脚本读取。只公开不带配置的 health；所有私有业务响应和导出 `Cache-Control: no-store`。
 - Agent token 具有本人的业务 API 权限，使用独立只读秘密文件、恒定时间比较和日志脱敏，不增加 token 数据表或细分权限系统。Bearer 分支不要求浏览器 CSRF，但混用 cookie 与 Bearer 必须拒绝；本地 session 仍完整检查 CSRF/Origin。token 不进入 JSON 导出。
+- P0 的 CLI 为 `python -m app.cli hash-password --output <new-file>`、`init`、`migrate`。哈希文件权限 0600，交互输入 12–1024 字符密码，不回显、不覆盖；正式初始化只创建独立空库。migrate 要求先停应用，升级前一致性备份；原示范旧库仅可沿 init-demo 升级，不能转换为生产库。启动与 health 不自动迁移。
+- 运行 Uvicorn 使用 `--no-proxy-headers`，保留真实直接对端；应用只接受 `ANITRACE_TRUSTED_PROXY_CIDRS` 内对端提供的 XFF 链，从右向左找首个不可信地址。默认空时忽略代理头，单账号与每来源 IP 各 5 次/60 秒，限流为本进程内状态，要求单 worker。
 - 外链只允许 http/https，使用 `noopener noreferrer`；简介/备注作为文本显示，不直接渲染外部 HTML。海报第一版使用已验证的 HTTPS 图片地址和 no-referrer，不实现任意 URL 的图片代理。
 
 ## 4. JSON 导出与迁移

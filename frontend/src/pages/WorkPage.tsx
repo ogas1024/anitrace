@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { ResourceEditor } from '../components/ResourceEditor'
 import { CollectionControl } from '../components/CollectionControl'
 import { readScoresPreference, safeReturnPath } from '../components/libraryPresentation'
+import { isDemoMode } from '../api/mode'
 
 const DEMO_WORK_ID = '11111111-1111-4111-8111-111111111111'
 
@@ -29,7 +30,7 @@ export function WorkPage() {
   </div>
 
   const work = query.data
-  const isDemo = work.id === DEMO_WORK_ID
+  const isDemo = isDemoMode && work.id === DEMO_WORK_ID
   const title = work.title
   const originalTitle = work.original_title
   const artwork = work.image_url ?? (isDemo ? '/artwork/summer-window.png' : null)
@@ -51,7 +52,7 @@ export function WorkPage() {
           <span>{work.collection.status ? collectionLabels[work.collection.status] : '未加入收藏'}</span>
           {work.air_date && <span>{work.air_date}</span>}
           {isDemo && <span>原创示范作品</span>}
-          {!isDemo && <span>演示收藏状态</span>}
+          {isDemoMode && !isDemo && <span>演示收藏状态</span>}
           {readScoresPreference() && work.score !== null && <span>★ {work.score.toFixed(1)}{work.rank ? ` · #${work.rank}` : ''}</span>}
         </div>
         <nav className="work-links" aria-label="作品相关链接">
@@ -61,7 +62,7 @@ export function WorkPage() {
           {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
         <p className="hero-summary">{work.summary || '暂无作品简介。'}</p>
-        <CollectionControl work={work} />
+        {isDemoMode && <CollectionControl work={work} />}
         <div className="hero-actions">
           <button className="button secondary" onClick={() => editor.current?.showModal()}>
             <Icon name="edit" size={18} />编辑资源
@@ -83,7 +84,7 @@ export function WorkPage() {
           <p className="muted">{work.media.state === 'unlinked'
             ? '尚未关联 Emby 中的资源。'
             : work.media.stale ? '显示的是上次检查结果。' : '此处为演示入库状态。'}</p>
-          <p className="subtle">本地示范尚未连接你的 Emby。</p>
+          <p className="subtle">{isDemoMode ? '本地示范尚未连接你的 Emby。' : '媒体关联将在后续阶段开放。'}</p>
           {!work.links.tmdb.length && <p className="muted">关联后可从这里前往对应 TMDB 条目。</p>}
         </section>
       </div>

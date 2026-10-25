@@ -1,0 +1,33 @@
+import { useEffect, useRef, useState } from 'react'
+import { useAuth } from '../auth'
+import { Icon } from '../components/Icon'
+
+export function LoginPage() {
+  const {signIn} = useAuth()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const passwordInput = useRef<HTMLInputElement>(null)
+  useEffect(() => { document.title = '登录 · AniTrace' }, [])
+  return <main className="login-page">
+    <div className="login-brand"><Icon name="library" size={24} /><span>AniTrace</span></div>
+    <section className="login-panel" aria-labelledby="login-title">
+      <h1 id="login-title">回到你的收藏</h1><p className="muted">记录喜欢的作品，留一点时间给故事。</p>
+      <form onSubmit={async event => {
+        event.preventDefault()
+        if (pending) return
+        setPending(true); setError('')
+        try { await signIn(username, password); setPassword('') }
+        catch (reason) { setError(reason instanceof Error ? reason.message : '登录未完成，请重试。'); passwordInput.current?.focus() }
+        finally { setPending(false) }
+      }}>
+        <label htmlFor="username">账号</label><input id="username" name="username" autoComplete="username" autoFocus required maxLength={100} value={username} disabled={pending} onChange={event => setUsername(event.target.value)} />
+        <label htmlFor="password">密码</label><input ref={passwordInput} id="password" name="password" type="password" autoComplete="current-password" required maxLength={1024} value={password} disabled={pending} onChange={event => setPassword(event.target.value)} />
+        {error && <p className="notice error" role="alert">{error}</p>}
+        <button className="button primary" type="submit" disabled={pending}>{pending ? '正在登录…' : '登录'}</button>
+      </form>
+      <p className="login-hint">私人收藏，仅供本人访问</p>
+    </section>
+  </main>
+}

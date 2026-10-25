@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Icon } from './Icon'
 import { CollectionFeedback } from './CollectionFeedback'
+import { isDemoMode } from '../api/mode'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {pathname} = useLocation()
@@ -32,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {destinations.map(item => <NavLink key={item.to} to={item.to}>{item.label}</NavLink>)}
       </nav>
       <div className="header-actions">
-        <span className="demo-label"><span />本地示范</span>
+        {isDemoMode ? <span className="demo-label"><span />本地示范</span> : <Link className="text-button" to="/settings">设置</Link>}
         <button className="icon-button theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
           title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}>
@@ -41,7 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </header>
     <main id="main" tabIndex={-1}><CollectionFeedback>{children}</CollectionFeedback></main>
-    <footer className="site-footer"><span>AniTrace</span><span>属于自己的动画记录 · 本地示范</span></footer>
+    <footer className="site-footer"><span>AniTrace</span><span>属于自己的动画记录{isDemoMode ? ' · 本地示范' : ''}</span></footer>
     <nav className="mobile-nav" aria-label="移动页面导航">{destinations.map(item => <NavLink key={item.to} to={item.to}><Icon name={item.icon} size={20} /><span>{item.label}</span></NavLink>)}</nav>
   </>
 }

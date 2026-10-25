@@ -1,6 +1,6 @@
 # 执行进度
 
-更新：2026-10-25。本文只记录当前工作目录；旧实现状态不再适用。
+更新：2026-10-26。本文只记录当前工作目录；旧实现状态不再适用。
 
 ## 当前状态
 
@@ -8,18 +8,19 @@
 |---|---|
 | 开发文档体系 | 已补齐 [统一入口](00-index.md)、开发/界面规范、任务依赖与证据门槛；目标契约不等于功能已实现 |
 | 旧应用代码 | 已整体移出 backend/frontend，保留可恢复备份 |
-| 当前代码 | 媒体墙、搜索、详情外链、可持久化的本地五态示范；资源编辑、dmhy 标题/标签、深浅外观，见 [范例说明](10-reference.md) |
-| P0 | 部分完成：依赖锁定、API 错误结构、三张表及两次迁移、详情读取、资源替换、页面和测试；正式认证与完整数据底座未完成 |
+| 当前代码 | 正式登录、连接状态/设置、本地详情/资源及认证底座；独立保留媒体墙/搜索/本地五态示范，见 [范例说明](10-reference.md) |
+| P0 | T00–T04 本地实现与验收完成：配置/初始化、session/CSRF/限流、Agent Bearer/OpenAPI、正式客户端、数据迁移和重启恢复；见本轮证据与[专项自审](reviews/p0-auth-2026-10-26.md) |
 | P1–P5 | 未完成；示范提前实现了 P2 的资源编辑子流程，不能标记 P2 整体完成 |
 | 真实 Bangumi/Emby/115 | 只读取过公开 Bangumi 元数据/海报；未连接账户，未读写真实收藏/Emby/115 |
-| Docker/NAS/Caddy、公网、Git 初始化/提交/推送 | 均未执行 |
+| Docker/NAS/Caddy、公网 | 未实现或未执行 |
+| Git | 已初始化 main、签名基线 333551e；P0 使用 work/p0-auth-foundation 分支，本轮本地提交/整合信息见交付消息；未配置远端、未推送 |
 
 ## 下一步
 
-1. 阅读 README 与范例说明，运行后端测试、前端测试、构建及文档检查，确认当前起点。
-2. 补 P0：正式配置与管理员初始化、session/CSRF/登录限流、Agent Bearer、认证 OpenAPI 声明、其余数据表/迁移、登录页面与生产客户端认证。正常入口当前拒绝所有业务访问；不能把示范 header 当作完成认证。
-3. 生产初始化不写入合成条目，生产入口不导入 `app.demo`；假数据只能通过显式示范入口或测试替身使用。
-4. P0 门槛通过后继续 P1，再复用资源编辑推进 P2–P5。真实凭据不应阻塞本地 fake provider 工作。
+1. 本轮用户授权范围为 Git 初始化与 P0；下一开发阶段是 T05/P1 Bangumi 适配器，再按依赖完成全量只读同步与正式收藏 UI。
+2. P1 用 fake provider 验证分页/协议/失败保留、幂等与 uncertain，不用示范数据替代正式收藏，不自动连接真实账户。
+3. 正式初始化不写入合成条目；新库始终独立于 demo。现用 demo 已备份升级到 0003，作品/收藏/资源三表逐值不变。
+4. 媒体、导出/完整备份恢复、Docker 与公网仍为 P3/P4；真实服务操作、远端与部署分别授权。原端口 8000/5173 保留的是明确标记的 demo，非正式实例。
 
 完整任务与接手提示词见 [任务清单](14-development-tasks.md)，阶段门槛见 [实施与交接](05-implementation.md)。
 
@@ -120,3 +121,27 @@
 - 选择一条主线＋短期任务分支＋按需 worktree；精确暂存、Bitwarden 签名、阶段检查点、dirty tree 保护、保留历史的回退和数据库独立恢复均有处理规则。远端 push/PR/部署、丢弃已有工作、改写共享历史仍需明确授权。
 - 本轮落实文档和默认授权边界，未建立真实 Git 基线、提交或远端。只读确认项目目录尚无 .git；下次实际开发先按 T00/17 审查收录范围、验证现有起点并主动建立本地基线，不再等待用户提出 Git 初始化。未更改全局 Git/SSH/Skill 配置、应用代码或运行数据。
 - 验证：文档检查通过（171 个本地链接、5 个合法示例、17 个非法示例、Schema/围栏）；9 个开发入口已引用新工作流，21 项任务及引用保持有效。人工核对自动本地操作与远端/破坏性确认的边界；未运行实际分支/签名/合并演练，未重跑应用测试或构建。
+
+## 2026-10-26 Git 初始化与 P0 交付
+
+范围：用户要求初始化 Git、完成 P0；T00–T04。本次是沿当前示范代码完成的新验收，与退役代码的旧结论无关。
+
+- **T00**：检查收录清单，补齐 sqlite3/WAL/SHM 忽略规则；只收源码/测试/文档/公开素材/依赖锁，不收机密、data、备份、依赖、构建或 .recovery。重新运行基线后端 102、前端 9、构建与 171 链接文档校验，通过后建立 main 签名基线 `333551e`，任务分支 `work/p0-auth-foundation`；未设置远端。
+- **T01**：app.config 显式环境校验，支持用户提供的 `_FILE`，不自动读取 .env/寻找凭据。新增 hash-password/init/migrate：交互 Argon2id 文件 0600、不覆盖，生产空库及幂等初始化，拒绝把已有 demo/未知文件转换为生产。真实 CLI 在独立临时目录执行 init→重复 init→migrate，通过；应用启动/health 不创建库或灌数据。只有本地认证必需，外部服务可完全未配置。
+- **T02**：7 天随机 session、数据库只存摘要，HttpOnly/Secure/SameSite=Lax/Path=/，显式 development HTTP 例外；严格 Origin、写入 CSRF、服务端退出/重登轮换、密码轮换重启撤销全部旧会话。单账号与每来源 IP 各 5 次/60 秒，429 带 Retry-After；忽略不可信 XFF，只解析显式可信代理链。登录页实际接后端，密码不进配置参数或日志。
+- **T03**：可选独立 Agent Bearer、恒定时间比较、混合凭据 400、无效凭据不回退、auth 路由仅接受浏览器；OpenAPI 从真实路由生成并要求认证，声明 cookie/Bearer。正式前端同源 cookie/内存 CSRF、204、超时与取消合并、401/退出取消请求并清私有缓存；只有显式 dev:demo 才带 demo header，生产构建即使收到 VITE_ANITRACE_DEMO=1 也无该 header 或 demo API 路径。
+- **T04**：新增 0003_p0_foundation：instance、sessions、preferences、provider_state、operations。唯一 request key、work 外键、收藏写入输入形状、状态/终态时间与 provider 身份约束；偏好和 provider 单行初始化。正式启动把 queued/running 写入转 uncertain、只读同步转 failed，保留快照和 revision；操作按 ID/request key 查询只读本地，不启动确认或重放。P1/P3 尚无 provider 任务，auto_sync 配置已校验但不启动虚构任务。
+
+验证与证据：
+
+- 后端 `UV_CACHE_DIR=/tmp/anitrace-doc-uv-cache uv run --frozen --offline pytest -q`：163 项通过。新增认证/底座 61 项，包含空库/旧库、模型一致、约束/事务、重启持久化、轮换/撤销、跨站/CSRF、代理/限流、Bearer 与 OpenAPI；保留既有 Starlette TestClient 上游弃用警告。测试阻止真实 httpx 网络。
+- 前端 `pnpm test`：16 项通过；`VITE_ANITRACE_DEMO=1 pnpm build`：strict 类型检查与 Vite 通过。产物检查确认不含 X-AniTrace-Demo、/demo/catalog、/demo/recommendations、/demo/works/。没有关闭类型检查或放宽既有业务断言；客户端旧 credentials=omit 断言按正式 cookie 契约更新。
+- 浏览器真实合成账号＋临时生产库：错误登录保留输入；正常登录、偏好保存/刷新、204 退出、Tab/Enter、业务 401 后移除私有内容；登录和偏好断网场景采用响应拦截，只发一次且保留输入/确认值。1440px 桌面、320px 手机无横向溢出，已查看 [桌面登录](ui-login-dark.png)、[手机登录](ui-login-mobile.png) 与设置截图。发现并修正会话 query 恢复时的短暂重复跳转；认证 Context/非组件导出已拆开，避免编辑时 HMR 失配。
+- 文档校验通过，Schema、5 个合法示例、17 个非法示例和本地链接有效；最终链接计数以实际输出为准。专项认证自审见 [记录](reviews/p0-auth-2026-10-26.md)，未执行独立审查、CI 或依赖漏洞扫描。
+
+数据与运行影响：
+
+- 认证/CLI/恢复验证仅使用独立临时库和合成凭据，未创建带用户凭据的正式工作区实例；未连接真实 Bangumi/Emby/115。
+- 发现原本机 demo 进程仍运行，先停止项目端口；用 SQLite backup 备份到 `backend/data/backups/before-p0-20261025T164208340467Z.sqlite3`，integrity_check 通过，再只升级现用 demo 至 0003。作品/收藏/来源（包括标题、人工 tags 与时间）三表升级前后逐值一致，foreign_key_check 通过；新增身份为 demo，不迁入生产。
+- 恢复 127.0.0.1:8000/5173 的显式本机示范；浏览器确认“本地示范”和 12 张在看海报正常。临时正式验收进程 18000/15173 已停止；保留临时数据作证据，未删除用户文件。
+- 本地实现与自动化验收完成；真实账户只读/真实写入、Docker/NAS/Caddy/DNS、公网验收、远端 PR/推送均未执行。P0 不等于完整 A01–A27 通过；下一步 T05/P1。

@@ -20,25 +20,27 @@
 
 ## 当前已实现与尚未实现
 
+2026-10-26：下表已更新 P0 正式能力；媒体墙/搜索的人工演示与真实收藏仍严格区分。正常 factory 读取显式配置，使用独立生产库；通过临时库实测，不代表已部署。
+
 | 范围 | 当前情况 |
 |---|---|
 | `GET /api/v1/health` | 检查数据库已迁移到当前 head；不创建数据库、不输出配置 |
 | `GET /api/v1/works/{work_id}` | 读取本地详情；不会访问 Bangumi 或自动收藏 |
-| `PUT /api/v1/works/{work_id}/resource` | 完整的本地来源替换流程；仅示范访问入口可调用 |
-| `POST /api/v1/resources/inspect` | dmhy 标题读取或粘贴标题解析；仅返回建议、不写数据库；正式入口仍拒绝未认证访问 |
+| `PUT /api/v1/works/{work_id}/resource` | 完整的本地来源替换流程；正式入口使用 session/CSRF 或 Bearer，示范入口仍受独立本机限制 |
+| `POST /api/v1/resources/inspect` | dmhy 标题读取或粘贴标题解析；仅返回建议、不写数据库；正式入口要求认证 |
 | `GET /api/v1/openapi.json` | 实际生成的当前接口说明，正常入口仍要求认证；未实现的路由不假装存在 |
-| 三张表 | works、collection_snapshots、resource_notes；`0001_reference` + `0002_resource_tags`，新增标题和 JSON 标签；其他表留待 P0/P3 等阶段补齐 |
+| 数据表 | 原三表保留；`0003_p0_foundation` 新增 instance、sessions、provider_state、operations、preferences；绑定/观察留待 P3 |
 | 收藏 | 独立 demo API 展示 21 个公开作品的人工收藏状态，提供列表、限定集合搜索、筛选/分页与随机想看；可保存本地五态并联动列表；没有账户同步或真实 Bangumi 写入 |
 | 媒体 | 尚无真实绑定/观察数据；普通详情为 unlinked，demo 覆盖为人工状态。P3 必须接真实持久化语义，不能拿示范标签当入库证据 |
-| 前端 | 在看/想看/看过/搜索媒体墙、其他两态入口、竖海报详情、外链、资源摘要与弹窗/底部编辑面板、深浅外观；无登录或设置页。原合成横图详情仍可直接访问 |
-| 认证 | 正常入口一律拒绝业务访问；session/CSRF、Agent Bearer、登录限流均未实现 |
-| 部署与恢复 | 尚无 Docker、JSON 导出/导入、生产备份 CLI 或公网交付 |
+| 前端 | 正式登录/连接状态/设置/退出、本地详情与资源；正式收藏页/搜索待 P1。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
+| 认证 | Argon2id、7 天 session/撤销、Origin/CSRF、5 次/分钟限流、可选 Agent Bearer、混合凭据拒绝、认证 OpenAPI 已验；缺凭据生产配置拒绝启动 |
+| 部署与恢复 | init/migrate 与升级前 SQLite backup、重启未决恢复已实现；尚无 Docker、JSON 导出/导入、完整备份恢复 CLI 或公网交付 |
 
-范例覆盖 A11 的资源编辑行为，以及 A01/A19 的部分持久化/布局场景；**不代表这些完整验收项或 P0/P2 已整体通过**。A17、A25 等正式认证验收仍未完成。
+范例覆盖 A11 的资源编辑行为，以及 A01/A19 的部分持久化/布局场景。P0 正式入口的本地 A01/A17/A25 证据见 STATUS 与专项自审；完整产品矩阵与 P2 仍未完成。
 
 ## 演示入口不能当作生产认证
 
-`app.main.create_app()` 默认使用拒绝访问的认证依赖；不是无认证的生产服务。只有显式 `python -m app.demo` 才覆盖该依赖，并要求本机客户端、127.0.0.1 Host、允许的 Origin（若请求包含 Origin）和演示 header。启动命令禁用代理头信任并固定监听回环地址。
+`app.main.create_app()` 读取正式配置，业务接口使用 cookie 或 Bearer，缺初始化凭据拒绝启动。显式注入数据库路径且未提供认证配置时仍拒绝业务访问，用于测试和本机示范装配。只有显式 `python -m app.demo` 才覆盖业务认证依赖，并要求本机客户端、127.0.0.1 Host、允许的 Origin（若请求包含 Origin）和演示 header。启动命令禁用代理头信任并固定监听回环地址。
 
 `X-AniTrace-Demo: 1` 是演示标记，不是秘密或权限凭据。不得把这个入口反代到公网、开放 LAN，或把此 header 拷到正式 Agent 接入方案。P0 完成时，正式前端使用 session/CSRF，Agent 使用 Bearer；OpenAPI 应准确声明对应安全机制。是否保留独立本机示范入口可由实现者决定，但不能成为真实数据认证的后门。
 
@@ -105,4 +107,4 @@ curl --fail-with-body --silent --show-error \
 
 ## 正式开发入口
 
-示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 P0 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。
+示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T05/P1 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。
