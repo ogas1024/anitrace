@@ -10,7 +10,6 @@ import { HistoryPage } from './pages/HistoryPage'
 import { AuthBoundary } from './components/AuthBoundary'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { isDemoMode } from './api/mode'
 import './style.css'
 
 const queryClient = new QueryClient()
@@ -26,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/library/:status" element={<LibraryPage />} />
             <Route path="/search" element={<LibraryPage search />} />
             <Route path="/history" element={<HistoryPage />} />
-            {!isDemoMode && <Route path="/settings" element={<SettingsPage />} />}
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/subjects/:workId" element={<WorkPage />} />
             <Route path="*" element={<div className="page-message"><h1>这个页面不存在</h1><a className="button secondary" href="/">返回媒体墙</a></div>} />
           </Routes>

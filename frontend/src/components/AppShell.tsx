@@ -37,7 +37,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="header-tools">
         <SearchDock />
         <div className="header-actions">
-          {isDemoMode ? <span className="demo-label"><span />本地示范</span> : <Link className="text-button" to="/settings">设置</Link>}
+          <NavLink className="icon-button" to="/settings" aria-label="设置" title="设置">
+            <Icon name="settings" />
+          </NavLink>
           <button className="icon-button theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
             title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}>

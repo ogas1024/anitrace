@@ -12,7 +12,7 @@ import type { MediaFilter } from '../api/demoLibrary'
 import type { CollectionStatus } from '../api/types'
 import { Icon } from '../components/Icon'
 import { PosterCard } from '../components/PosterCard'
-import { collectionLabels, readScoresPreference } from '../components/libraryPresentation'
+import { collectionLabels, readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
 
 function Recommendations({showScores}: {showScores: boolean}) {
   const query = useQuery({queryKey: [isDemoMode ? 'demo-recommendations' : 'recommendations'], queryFn: ({signal}) => isDemoMode ? getDemoRecommendations(signal) : getRecommendations(signal), retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false})
@@ -58,7 +58,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   function toggleScores() {
     if (!isDemoMode) { saveScores.mutate(!showScores); return }
     setShowScores(!showScores)
-    try { localStorage.setItem('anitrace-show-scores', String(!showScores)) } catch { /* Optional. */ }
+    writeScoresPreference(!showScores)
   }
   if (!search && !validStatus) return <Navigate to="/library/watching" replace />
   const isSearchStart = search && !q

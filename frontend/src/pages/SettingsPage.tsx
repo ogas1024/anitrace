@@ -3,12 +3,44 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '../api/client'
 import { useAuth } from '../auth'
 import { syncBangumi, getOperation } from '../api/collections'
+import { isDemoMode } from '../api/mode'
 import { syncEmby } from '../api/media'
 import { integrationsQuery } from '../api/integrations'
+import { readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
 
 interface Preferences {show_ratings: boolean}
-export function SettingsPage() {
+
+function SettingsHeading() {
   useEffect(() => { document.title = '设置 · AniTrace' }, [])
+  return <div className="library-heading"><div><p className="library-eyebrow">偏好与连接</p><h1>设置</h1></div></div>
+}
+
+function DemoSettingsPage() {
+  const [showRatings, setShowRatings] = useState(readScoresPreference)
+  return <div className="settings-page content-width">
+    <SettingsHeading />
+    <p className="library-demo-note">本地示范 · 评分偏好只保存在这台浏览器，不会同步到 Bangumi。</p>
+    <section>
+      <h2>作品展示</h2>
+      <label className="preference-row"><span>显示评分与排名</span>
+        <input type="checkbox" checked={showRatings} onChange={event => {
+          setShowRatings(event.target.checked)
+          writeScoresPreference(event.target.checked)
+        }} />
+      </label>
+    </section>
+    <section>
+      <h2>服务连接</h2>
+      <div className="connection-statuses">
+        <div><span>Bangumi</span><span className="muted">本地示范</span></div>
+        <div><span>Emby</span><span className="muted">未连接</span></div>
+      </div>
+      <p className="subtle">正式入口才会显示同步时间、手动刷新、导出和退出。</p>
+    </section>
+  </div>
+}
+
+function ProductionSettingsPage() {
   const auth = useAuth()
   const client = useQueryClient()
   const connections = useQuery(integrationsQuery)
@@ -29,7 +61,7 @@ export function SettingsPage() {
   const preferences = useQuery({queryKey: ['preferences'], queryFn: ({signal}) => requestJson<Preferences>('/preferences', {signal}), retry: false})
   const update = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}),
     onSuccess: value => client.setQueryData(['preferences'], value), retry: false})
-  return <div className="settings-page content-width"><div className="library-heading"><h1>设置</h1></div>
+  return <div className="settings-page content-width"><SettingsHeading />
     <section><h2>作品展示</h2><label className="preference-row"><span>显示评分与排名</span><input type="checkbox" checked={preferences.data?.show_ratings ?? false} disabled={!preferences.data || update.isPending} onChange={event => update.mutate(event.target.checked)} /></label>
       {(preferences.error || update.error) && <p className="notice error" role="alert">{(preferences.error ?? update.error)?.message}</p>}
     </section>
@@ -64,4 +96,8 @@ export function SettingsPage() {
       try { await auth.signOut() } catch (reason) { setError(reason instanceof Error ? reason.message : '退出未完成，请重试。') } finally { setLoggingOut(false) }
     }}>{loggingOut ? '正在退出…' : '退出登录'}</button>{error && <p className="notice error" role="alert">{error}</p>}</section>
   </div>
+}
+
+export function SettingsPage() {
+  return isDemoMode ? <DemoSettingsPage /> : <ProductionSettingsPage />
 }

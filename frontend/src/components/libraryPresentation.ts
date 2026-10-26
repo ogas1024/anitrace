@@ -8,6 +8,9 @@ export function mediaLabel(media: WorkCard['media']) {
 export function readScoresPreference() {
   try { return localStorage.getItem('anitrace-show-scores') === 'true' } catch { return false }
 }
+export function writeScoresPreference(value: boolean) {
+  try { localStorage.setItem('anitrace-show-scores', String(value)) } catch { /* Optional preference. */ }
+}
 export function searchPath(q: string) {
   const query = q.trim().slice(0, 200)
   return query ? `/search?${new URLSearchParams({q: query})}` : '/search'
