@@ -12,7 +12,7 @@
 | P0 | T00–T04 本地实现与验收完成：配置/初始化、session/CSRF/限流、Agent Bearer/OpenAPI、正式客户端、数据迁移和重启恢复；见本轮证据与[专项自审](reviews/p0-auth-2026-10-26.md) |
 | P1 | T05–T09 本地实现与 fake 账户验收完成；[专项自审](reviews/p1-bangumi-2026-10-26.md)，没有独立审查或真实账户验收 |
 | P2–P5 | 未完成；已有来源编辑可在 P2 复用，仍须按阶段验收 |
-| 真实 Bangumi/Emby/115 | Bangumi 身份与全部动画收藏只读扫描通过（12 页、570 条），未落库/未写入远端；Emby key 已本地保存，未连接 Emby/115 |
+| 真实 Bangumi/Emby/115 | Bangumi 身份与全部动画收藏只读扫描通过（12 页、570 条），未落库/未写入远端；Emby key 与 10.1.1.10:8096 地址已本地配置，未连接 Emby/115 |
 | Docker/NAS/Caddy、公网 | 未实现或未执行 |
 | Git | 签名基线 333551e、P0 bb1ee58；P1 使用 work/p1-bangumi 分支，已验证结果按工作流签名提交并本地整合，最终哈希见交付消息；无远端、未推送 |
 
@@ -175,3 +175,13 @@
 - 本轮日常 Git 在 `work/config-secrets-proxy` 处理，签名提交与本地整合；本机配置、秘密、备份与真实数据不纳入 Git。未 push/PR、未部署。
 
 - 本轮检查：后端 `uv run --frozen --offline pytest -q` **206 passed**，保留原有一条上游弃用警告；文档检查 5 合法/17 非法示例与 189 个本地链接通过；`git diff --check` 通过。未改前端，未重复运行前端套件；真实只读检查与自动化 fake 套件分开记录。
+
+
+## 2026-10-26 网络配置更正：本机 TUN、NAS Docker 代理
+
+- 用户明确本机已运行 Mihomo TUN：本机 `config/development.env` 改为 ANITRACE_BANGUMI_USE_ENV_PROXY=false，显式 HTTP_PROXY/HTTPS_PROXY/ALL_PROXY 示例保持注释；不更改 Mihomo、系统路由或已有秘密文件。此前的真实只读检查通过显式代理完成，保留为历史事实；没有把关闭显式代理称为已验证绕过 TUN。
+- 用户确认 NAS IP 为 10.1.1.10、Emby 端口8096；本机配置更新 Emby API 地址及既有 `_FILE` 路径。仅配置，未请求 Emby 或 NAS，P3 仍未实现/验收。
+- 未来 NAS Docker 才启用环境代理，候选为 10.1.1.20:7890；NO_PROXY 包含 10.1.1.10 与 emby。部署时需验证 LAN 代理允许访问、同网络名称解析及 Emby 可达性。本轮未创建或修改容器、NAS、网络和防火墙。
+- 更新公开模板与运维说明；本机配置仍由 Git 忽略。本轮为配置/文档更正，无应用逻辑或数据库变更；不重复外部账户请求，不推送/部署。
+
+- 检查：本机配置定向校验通过（显式代理关闭、无生效代理 URL、Emby 地址/文件引用成对），文档 5 合法/17 非法示例、189 本地链接通过，git diff --check 通过；未改应用逻辑，未重跑应用套件。

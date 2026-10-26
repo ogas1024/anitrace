@@ -53,12 +53,12 @@
 ```bash
 ANITRACE_BANGUMI_TOKEN_FILE=../secrets/bangumi-access-token
 ANITRACE_BANGUMI_USER_AGENT='your-developer-identity/AniTrace/0.1.0'
-# 提供可达 API 地址并进入 Emby 阶段后，再同时启用下面两项：
-# ANITRACE_EMBY_BASE_URL=http://emby:8096
-# ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
+# 用户已提供 NAS/Emby 地址；本机已配置，尚未做连通性或 P3 验收：
+ANITRACE_EMBY_BASE_URL=http://10.1.1.10:8096
+ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 ```
 
-只具备 Emby key 不等于 Emby 已接入；缺地址时保持上述两项禁用。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
+地址和 Emby key 已配置不等于 Emby 已连接；当前 P3 provider/联调仍未完成。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
 
 ### Bangumi 令牌过期与换新
 
@@ -76,24 +76,32 @@ ANITRACE_BANGUMI_USER_AGENT='your-developer-identity/AniTrace/0.1.0'
 
 ### 出站代理与 NAS 网络
 
-当前 Bangumi API 客户端默认不信任代理环境；本轮新增显式开关。根据 [HTTPX 官方环境变量说明](https://www.python-httpx.org/environment_variables/)和[代理说明](https://www.python-httpx.org/advanced/proxies/)，本机可使用：
+**本机调试使用 Mihomo TUN，不再配置额外的应用层代理。** 当前 `config/development.env` 设置为：
+
+```bash
+ANITRACE_BANGUMI_USE_ENV_PROXY=false
+```
+
+本机 HTTP_PROXY/HTTPS_PROXY/ALL_PROXY 示例保持注释。false 只表示 Bangumi HTTPX 不使用环境代理，不代表流量绕过操作系统的 TUN 路由；不要把它写成“已验证直连”。本轮没有更改 Mihomo/TUN 配置，也没有为这个配置更正重新发送真实账户请求。
+
+**将来在 NAS Docker 实际部署时再启用显式代理**，环境值与本机配置分开。根据 [HTTPX 官方环境变量说明](https://www.python-httpx.org/environment_variables/)和[代理说明](https://www.python-httpx.org/advanced/proxies/)，候选容器配置为：
 
 ```bash
 ANITRACE_BANGUMI_USE_ENV_PROXY=true
-HTTPS_PROXY=http://127.0.0.1:7890
-HTTP_PROXY=http://127.0.0.1:7890
-NO_PROXY=localhost,127.0.0.1,::1
+HTTPS_PROXY=http://10.1.1.20:7890
+HTTP_PROXY=http://10.1.1.20:7890
+NO_PROXY=localhost,127.0.0.1,::1,10.1.1.10,emby
 ```
 
 HTTPS 目标通常仍通过 `http://` HTTP CONNECT 代理；代理 URL 协议不是目标站点协议。该开关只应用于 Bangumi provider；没有把来源抓取或未来 Emby 客户端改成全局代理，也不关闭 TLS 验证、不跟随重定向、不把 token 放到代理 URL。启用 HTTPX 环境配置时也会接受它支持的证书环境配置；不要设置不可信的 SSL_CERT_FILE/SSL_CERT_DIR。当前没有安装 SOCKS 依赖，示例使用 HTTP 代理。
 
-用户确认本机监听 `127.0.0.1:7890`，局域网对应地址为 `10.1.1.20:7890`。未来 NAS 容器需用可从容器访问的局域网代理，例如 `HTTPS_PROXY=http://10.1.1.20:7890`；要求代理允许来自 NAS 的局域网连接、主机在线且防火墙允许。当前没有更改代理软件、监听或防火墙，也没有验证 NAS 到该代理的链路。容器中的 127.0.0.1 指容器本身，不能直接复用 Mac 本机地址。
+用户确认 NAS 为 `10.1.1.10`，Emby API 地址为 `http://10.1.1.10:8096`；代理主机是另一个地址 `10.1.1.20:7890`。本机当前使用 TUN，不显式使用 `127.0.0.1:7890`。未来 NAS 容器需用可从容器访问的局域网代理，例如 `HTTPS_PROXY=http://10.1.1.20:7890`；要求代理允许来自 NAS 的局域网连接、主机在线且防火墙允许。当前没有更改代理软件、监听或防火墙，也没有验证 NAS 到该代理的链路。容器中的 127.0.0.1 指容器本身，不能直接复用 Mac 本机地址。
 
 Emby 同在 NAS 时，地址选择取决于部署网络：
 
 - `http://emby:8096`：AniTrace 与 Emby 加入同一个自定义 Docker 网络，并且 `emby` 是有效服务名或网络别名时可用；同 NAS 本身不保证此名称能解析。
 - `http://127.0.0.1:8096`：NAS 主机进程或采用 host 网络的 AniTrace 才可能指向 NAS 主机上的 Emby；普通桥接容器里指向自身。
-- `http://<NAS-LAN-IP>:8096`：Emby 端口已发布且允许访问时可作为桥接容器或 Mac 的候选地址；不能把代理主机 IP 自动当成 NAS IP。
+- `http://10.1.1.10:8096`：用户已确认的 NAS/Emby 地址；Emby 端口已发布且允许访问时，可供桥接容器或 Mac 使用，部署时仍需验证连通性。不要与代理主机 `10.1.1.20` 混淆。
 
 将内部 Emby 主机名/IP 加入 NO_PROXY 方便后续采用标准代理环境的工具；AniTrace 当前只为 Bangumi 启用该开关。`ANITRACE_TRUSTED_PROXY_CIDRS` 则用于入站 Caddy/XFF，与出站 HTTP 代理无关。
 
