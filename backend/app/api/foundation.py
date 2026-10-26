@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -10,11 +10,21 @@ from app.api.dependencies import get_session
 from app.api.errors import ApiError, ErrorResponse
 from app.api.schemas import WorkCard
 from app.auth.dependencies import require_auth
-from app.db.models import Operation, Preference, ProviderState
+from app.db.models import CollectionSnapshot, Operation, Preference, ProviderState
 
 DbSession = Annotated[Session, Depends(get_session)]
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_auth)],
                    responses={code: {"model": ErrorResponse} for code in (400, 401, 403, 404, 422, 500, 503)})
+
+
+@router.get('/export', operation_id='exportData', response_class=Response,
+            responses={200: {'content': {'application/json': {'schema': {'type': 'object', 'description': 'AniTrace portable export v1; docs/contracts/export-v1.schema.json'}}}}})
+def export_data(request: Request, session: DbSession):
+    from app.services.portability import encode_document, export_database
+    return Response(encode_document(export_database(request.app.state.database.path)),
+                    media_type='application/json', headers={
+                        'Content-Disposition': 'attachment; filename="anitrace-export-v1.json"',
+                        'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
 class Preferences(BaseModel):
@@ -30,6 +40,7 @@ class IntegrationStatus(BaseModel):
     last_success_at: str | None
     error_code: str | None
     account_label: str | None
+    has_collection_snapshot: bool
 
 
 class OperationError(BaseModel):
@@ -84,6 +95,8 @@ def get_integrations(request: Request, session: DbSession):
         active = session.scalar(select(Operation.id).where(Operation.kind == f"{provider}_sync", Operation.state.in_(["queued", "running"])).limit(1))
         # A cached success belongs to the credentials used for that complete scan.
         error_code = (record.error_code or ("NOT_CONNECTED" if not record.last_success_at else None)) if configured else None
+        if record.error_code == 'SYNC_REQUIRED':
+            error_code = 'SYNC_REQUIRED'
         if configured and provider == 'bangumi' and record.last_success_at and record.config_fingerprint != request.app.state.collections.fingerprint:
             error_code = 'SYNC_REQUIRED'
         if configured and provider == 'emby' and record.last_success_at and record.config_fingerprint != request.app.state.media.fingerprint:
@@ -91,7 +104,8 @@ def get_integrations(request: Request, session: DbSession):
         state = "not_configured" if not configured else "syncing" if active else "error" if error_code else "ready"
         output.append(IntegrationStatus(provider=provider, configured=configured, state=state,
             last_attempt_at=record.last_attempt_at, last_success_at=record.last_success_at,
-            error_code=error_code, account_label=record.account_label))
+            error_code=error_code, account_label=record.account_label,
+            has_collection_snapshot=provider == 'bangumi' and bool(record.last_success_at or session.scalar(select(CollectionSnapshot.work_id).limit(1)))))
     return output
 
 

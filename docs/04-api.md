@@ -143,6 +143,7 @@ interface IntegrationStatus {
   last_success_at: string | null;
   error_code: string | null;
   account_label: string | null;    // 已登录管理员可见的账号名/服务器名
+  has_collection_snapshot: boolean; // Bangumi 本地有快照或完整同步记录；导入后可离线浏览，仍须同步才可写
 }
 ```
 

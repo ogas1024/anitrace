@@ -1,6 +1,6 @@
 # 部署与数据恢复
 
-本文是完整运维目标契约。2026-10-26 已实现 P0 配置加载、hash-password/init/migrate CLI、session/CSRF 与 Agent Bearer；实际命令见 [README](../README.md#启动本地正式入口)。导出/完整恢复/Docker/公网仍待 P4 与授权验收；示例均不得填入真实机密。
+本文是完整运维目标契约。2026-10-26 已实现 P0 配置加载、hash-password/init/migrate CLI、session/CSRF 与 Agent Bearer；实际命令见 [README](../README.md#启动本地正式入口)。P4 已实现 JSON 导出导入、一致性 backup/restore 和正式 Docker；本地证据见 [P4 自审](reviews/p4-portability-docker-2026-10-26.md)，实测容器步骤见 [运行手册](18-container-runbook.md)。公网仍待授权验收；示例均不得填入真实机密。
 
 ## 1. 部署形态
 
@@ -82,7 +82,7 @@ ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 2. 在本机将项目 `secrets/bangumi-access-token` 的全部内容替换为新 token（只有 token 本身，无变量名或引号），保持 0600；`config/development.env` 中的 `_FILE` 路径通常不需要改。不要提交或发到聊天。
 3. 重启正式后端，使它重新读取文件；仅修改文件不会让正在运行的进程自动换 token。换新后保留旧收藏，但连接显示 SYNC_REQUIRED，先在设置“刷新 Bangumi 收藏”。
 4. 身份一致且完整只读同步成功后才恢复收藏写入。若返回 IDENTITY_CHANGED，说明新 token 指向另一账号，应停止检查配置，不把两个账号合并。
-5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`；运行步骤在 P4 验证，不在本轮部署。
+5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`；运行步骤已在 P4 用合成凭据验证，不代表真实 NAS 已部署。
 
 ### 出站代理与 NAS 网络
 
@@ -115,7 +115,7 @@ Emby 同在 NAS 时，地址选择取决于部署网络：
 
 将内部 Emby 主机名/IP 加入 NO_PROXY 方便后续采用标准代理环境的工具；AniTrace 当前只为 Bangumi 启用该开关。`ANITRACE_TRUSTED_PROXY_CIDRS` 则用于入站 Caddy/XFF，与出站 HTTP 代理无关。
 
-Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/how-tos/use-secrets/)把秘密以文件挂到 `/run/secrets/`，环境只放路径与普通配置。不能在 Dockerfile、镜像层或 Compose environment 中内嵌真实 token。应用尚无可部署镜像/Compose，本段是后续部署约束，不是部署完成记录。
+Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/how-tos/use-secrets/)把秘密以文件挂到 `/run/secrets/`，环境只放路径与普通配置。不能在 Dockerfile、镜像层或 Compose environment 中内嵌真实 token。正式镜像/Compose 已提供并在本机验证；真实秘密部署和 NAS 连通性仍未验收。
 
 ## 3. 公网登录
 
@@ -137,11 +137,11 @@ Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/
 
 包含：稳定 work UUID、Bangumi subject ID、可独立识别作品的缓存字段、收藏快照、当前来源（含原始标题与人工确认标签）、已确认绑定、偏好、Bangumi 数字账户身份（若已绑定）。包含已退出收藏但仍留在本地的 work。**不包含**凭据、密码哈希、session、操作日志、Emby 观察缓存、原始 API 响应。
 
-2026-10-25 的未发布 v1 草案增补可选 source_title/tags：新导出完整写出，旧格式缺少时补 null/空标签。导入不访问 dmhy、不重新解析标题；保留人工修正，即使标签与标题不一致。具体字段见 [资源标签](11-resource-tags.md)。
+2026-10-25 的未发布 v1 草案增补可选 source_title/tags：新导出完整写出，旧格式缺少时补 null/空标签。缺失的元数据检查时间以 1970 年过期标记存储，来源更新时间为空时记录本次导入时间；这些运维时间可不同，用户字段不变。导入不访问 dmhy、不重新解析标题；保留人工修正，即使标签与标题不一致。具体字段见 [资源标签](11-resource-tags.md)。
 
 导出在数据库一致性读事务中生成；应用 export schema 验证。虽然不含机密，收藏与来源仍是私人数据，不能提交到 Git 或上传公共站点。
 
-待实现管理 CLI：`export --output <new-file>`、`import --input <file> --database <new-db> --dry-run`、`import --input <file> --database <new-db>`。实际入口名称由 P0 定义并写入 README，但参数语义固定。
+已实现离线管理 CLI：`export --output <new-file>`、`import --input <file> --database <new-db> --dry-run`、`import --input <file> --database <new-db>`。入口均为 `python -m app.cli`，见 README；导出可显式 `--database`，缺省只用 ANITRACE_DATA_DIR 定位，不加载服务凭据。
 
 导入规则：
 
@@ -156,7 +156,7 @@ Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/
 
 原样恢复使用 SQLite 一致性备份 API，或在应用完全停止并完成正确 checkpoint 后备份；禁止只复制活跃 WAL 数据库的 `.sqlite` 主文件就宣称完整。[Python 官方 backup API](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup)
 
-待实现 CLI：`backup --output <new-file>`，输出一致性快照、数据库迁移版本与校验摘要，不输出内容。哈希只检查传输完整性，不能代替恢复演练。备份可能包含 session 和操作状态，按私人数据保护；机器秘密文件另由部署渠道备份，不装入 JSON 导出。
+已实现 CLI：`backup --output <new-file>`，输出一致性快照及同名 `.manifest.json`，记录应用版本、迁移版本与 SHA-256；不输出内容。恢复为 `restore --input <backup> --database <new-db>`，校验清单后只创建新库。哈希只检查传输完整性，不能代替恢复演练。备份可能包含 session 和操作状态，按私人数据保护；机器秘密文件另由部署渠道备份，不装入 JSON 导出。
 
 恢复流程：
 
@@ -176,7 +176,7 @@ Homelab 现有备份系统最终应收集一致性快照；新增周期任务按
 
 ## 7. 首次配置与常见问题
 
-以下是功能交付后的操作顺序，不表示当前版本均已实现。当前可用命令看项目 README，完成与验证范围看 STATUS；执行模型在对应阶段完成后补充实测命令，不提前编造可执行部署手册。
+以下功能在 P4 已完成本地实现和临时数据验收；真实部署按授权范围执行。当前可用命令看项目 README，完成与验证范围看 STATUS；执行模型在对应阶段完成后补充实测命令，不提前编造可执行部署手册。
 
 1. 在本地完成数据库迁移和管理员初始化，确认登录、退出与数据目录持久化。
 2. 由用户通过约定渠道配置 Bangumi token 和 UA；检查返回的账号身份，再完成首次完整只读同步。未建立同步基线前不能修改收藏。

@@ -34,7 +34,7 @@
 | 媒体 | 正式入口已实现只读 Emby 适配器、人工多目标绑定、完整分页观察、范围/聚合、过期/身份保护和先筛选后分页；fake HTTP 验收及单条目真实只读链路通过，浏览器对象页未验。demo 仍为人工状态 |
 | 前端 | 正式登录/设置/退出、收藏媒体墙/搜索/详情、五态修改、同步、服务端偏好及次级媒体关联弹窗已接通。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
 | 认证 | Argon2id、7 天 session/撤销、Origin/CSRF、5 次/分钟限流、可选 Agent Bearer、混合凭据拒绝、认证 OpenAPI 已验；缺凭据生产配置拒绝启动 |
-| 部署与恢复 | init/migrate 与升级前 SQLite backup、重启未决恢复已实现；尚无 Docker、JSON 导出/导入、完整备份恢复 CLI 或公网交付 |
+| 部署与恢复 | init/migrate/prepare、JSON 导出导入及 backup/restore 已实现；Docker 正式镜像与隔离恢复经过本机验收，公网交付尚未执行 |
 
 范例覆盖 A11 的资源编辑行为，以及 A01/A19 的部分持久化/布局场景。P0 正式入口的本地 A01/A17/A25 证据见 STATUS 与专项自审；P2 已补完正式资源与界面验收，见[自审](reviews/p2-resources-ui-2026-10-26.md)。完整产品矩阵仍未完成。
 
@@ -85,7 +85,7 @@ curl --fail-with-body --silent --show-error \
 
 先读 [站点分发入口](../backend/app/providers/resource_pages.py)，再阅读 [dmhy 读取器](../backend/app/providers/dmhy.py) → [纯文本解析器](../backend/app/resources/parser.py) → [标签模型](../backend/app/resources/tags.py) → [标签检查](../backend/tests/test_resource_tags.py)。前端 [ResourceTagsEditor](../frontend/src/components/ResourceTagsEditor.tsx) 将调整字段默认折叠；ResourceEditor 负责取消旧请求、丢弃迟到响应及保留草稿。规则集中在 [资源标签文档](11-resource-tags.md)。
 
-这是用户追加授权的示范扩展，不代表跳过 P0 认证；正式 Agent Bearer、完整收藏与导出/导入仍待实现。导出 Schema 已纳入标签并支持旧草案缺省字段，不能据此宣称已实现导出恢复。
+这是用户追加授权的示范扩展，不代表跳过 P0 认证；正式 Agent Bearer、收藏和 P4 导出恢复现已实现；证据见 STATUS。导出支持旧草案缺省字段，不重新解析人工标签。
 
 ## 媒体墙与搜索范例
 
@@ -107,4 +107,4 @@ curl --fail-with-body --silent --show-error \
 
 ## 正式开发入口
 
-示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T15/P4 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。
+示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T18/P5 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。

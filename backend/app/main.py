@@ -53,7 +53,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
         request.state.request_id = str(uuid4())
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        response.headers["Cache-Control"] = "no-store"
+        if request.url.path == '/api' or request.url.path.startswith('/api/'):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(ApiError)

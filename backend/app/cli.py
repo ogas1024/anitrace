@@ -3,8 +3,10 @@ from datetime import datetime, timezone
 import getpass
 from pathlib import Path
 import sqlite3
+import os
 
 from alembic import command
+from alembic.util.exc import CommandError
 from argon2 import PasswordHasher
 from sqlalchemy import inspect
 from sqlalchemy.exc import SQLAlchemyError
@@ -91,12 +93,8 @@ def migrate_production(settings: Settings) -> Path | None:
         backup_dir = path.parent / "backups"
         backup_dir.mkdir(exist_ok=True)
         backup = backup_dir / f"before-migrate-{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}.sqlite3"
-        with backup.open("xb"):
-            pass
-        with sqlite3.connect(path) as source, sqlite3.connect(backup) as target:
-            source.backup(target)
-            if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("备份完整性检查失败，未迁移。")
+        from app.services.portability import backup_database
+        backup_database(path, backup, allow_older=True)
         command.upgrade(migration_config(path), "head")
         return backup
     finally:
@@ -126,6 +124,17 @@ def main() -> None:
     commands.add_parser("migrate", help="先备份再迁移正式库；运行前停止应用")
     password = commands.add_parser("hash-password", help="交互式生成 Argon2id 文件，不覆盖")
     password.add_argument("--output", type=Path, required=True)
+    for name in ('export', 'backup'):
+        entry = commands.add_parser(name, help="离线导出/一致性备份，不读取服务凭据")
+        entry.add_argument('--database', type=Path)
+        entry.add_argument('--output', type=Path, required=True)
+    for name in ('import', 'restore'):
+        entry = commands.add_parser(name, help="离线导入/恢复到新库，拒绝覆盖")
+        entry.add_argument('--input', type=Path, required=True)
+        entry.add_argument('--database', type=Path, required=True)
+        if name == 'import':
+            entry.add_argument('--dry-run', action='store_true')
+    commands.add_parser('prepare', help='容器启动：配置校验后初始化或备份迁移')
     args = parser.parse_args()
     try:
         if args.command == "hash-password":
@@ -135,16 +144,40 @@ def main() -> None:
             from app.demo import DEMO_DATABASE
             initialize_demo(DEMO_DATABASE, include_catalog=True)
             print("独立本机示范已就绪；已有状态与来源未覆盖。")
+        elif args.command in {'export', 'import', 'backup', 'restore'}:
+            from app.services.portability import (backup_database, encode_document, export_database,
+                import_document, load_document, restore_database, write_new)
+            database = args.database or Path(os.environ.get('ANITRACE_DATA_DIR', '/data')) / 'anitrace.sqlite3'
+            if args.command == 'export':
+                write_new(args.output, encode_document(export_database(database)))
+                print('JSON 导出完成；不含凭据或会话。')
+            elif args.command == 'import':
+                count = import_document(load_document(args.input), database, dry_run=args.dry_run)
+                print(f'{"校验通过（零写入）" if args.dry_run else "导入完成（待同步）"}：{count} 个作品。')
+            elif args.command == 'backup':
+                manifest = backup_database(database, args.output)
+                print(f'备份完成；版本 {manifest["database_revision"]}；SHA-256 {manifest["sha256"]}')
+            else:
+                restore_database(args.input, database)
+                print('恢复完成；会话已撤销，未决写入仅允许只读确认；请关闭自动同步核对。')
         else:
             settings = Settings.from_env()
-            if args.command == "init":
+            if args.command == 'prepare':
+                if settings.database_path.exists():
+                    migrate_production(settings)
+                else:
+                    initialize_production(settings)
+                print('正式数据库已就绪。')
+            elif args.command == "init":
                 initialize_production(settings)
                 print("正式数据库已就绪；未写入示范作品、收藏或媒体状态。")
             else:
                 backup = migrate_production(settings)
                 print("迁移已完成；升级前一致性备份已保留。" if backup else "已是最新迁移，无需升级。")
-    except (ConfigurationError, ValueError, OSError, SQLAlchemyError):
-        parser.exit(1, "操作未完成：请检查配置、目标文件和数据库身份；已有文件未被覆盖。\n")
+    except (ConfigurationError, ValueError, OSError, SQLAlchemyError, sqlite3.Error, CommandError) as error:
+        from app.services.portability import PortabilityError
+        detail = f'{error}\n' if isinstance(error, PortabilityError) else ''
+        parser.exit(1, detail + "操作未完成：请检查配置、目标文件和数据库身份；已有文件未被覆盖。\n")
 
 
 if __name__ == "__main__":

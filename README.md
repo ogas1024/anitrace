@@ -2,9 +2,9 @@
 
 给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
 
-**当前阶段：P0–P3 必需项本地实现及验收完成（2026-10-26），下一阶段 P4。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查及当前在看与 Emby 的[单条目只读链路](docs/reviews/p3-real-readonly-2026-10-26.md)；尚未进行真实写入或部署，Emby 浏览器对象跳转仍未验收。P3 的拆季/集范围、失败保留、迁移和界面证据见[自审](docs/reviews/p3-emby-2026-10-26.md)。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+**当前阶段：P0–P4 必需项本地实现及验收完成（2026-10-26），下一阶段 P5。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查及当前在看与 Emby 的[单条目只读链路](docs/reviews/p3-real-readonly-2026-10-26.md)；尚未进行真实写入或部署，Emby 浏览器对象跳转仍未验收。P3 的拆季/集范围、失败保留、迁移和界面证据见[自审](docs/reviews/p3-emby-2026-10-26.md)。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
-示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。尚未完成 Docker、完整真实服务与公网验收，阶段本地完成不等于产品可部署。
+示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。P4 已完成本机 Docker、导出导入与恢复验收，见 [P4 自审](docs/reviews/p4-portability-docker-2026-10-26.md)；完整真实服务与公网验收仍未执行。
 
 2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
 
@@ -23,7 +23,7 @@
 
 ## 执行入口
 
-整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T15/P4 继续。
+整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T18/P5 整体矩阵继续。
 
 先读 [AGENTS.md](AGENTS.md)，再按下表阅读。不要凭本 README 开始猜测同步规则。
 
@@ -122,3 +122,30 @@ uv run scripts/check_docs.py
 已验证范围和未完成项见 [STATUS](docs/STATUS.md)。范例检查不能替代完整 A01–A27 验收；生产构建成功也不表示演示客户端可对公网部署。
 
 文档自身可用 `uv run scripts/check_docs.py` 检查：验证本地链接、导出 Schema、合成示例及非法输入。脚本只读仓库；uv 首次运行可能下载声明的校验依赖。
+
+## 导出、导入与恢复
+
+设置页可下载 JSON；也可在 `backend/` 运行以下离线命令。显式数据库路径不要求读取登录或服务凭据。导入/恢复目标必须不存在、父目录已存在；不会覆盖现用库。
+
+```bash
+uv run --frozen python -m app.cli export --database data/production/anitrace.sqlite3 --output /tmp/anitrace-export-new.json
+uv run --frozen python -m app.cli import --input /tmp/anitrace-export-new.json --database /tmp/anitrace-import-new.sqlite3 --dry-run
+uv run --frozen python -m app.cli import --input /tmp/anitrace-export-new.json --database /tmp/anitrace-import-new.sqlite3
+uv run --frozen python -m app.cli backup --database data/production/anitrace.sqlite3 --output /tmp/anitrace-backup-new.sqlite3
+uv run --frozen python -m app.cli restore --input /tmp/anitrace-backup-new.sqlite3 --database /tmp/anitrace-restore-new.sqlite3
+```
+
+JSON 只含可迁移业务数据；backup 必须连同 `.manifest.json` 保存，可能含私人会话/操作记录。恢复撤销会话、清观察缓存并保留未决写入供只读确认；导入后的收藏是待同步快照，不会推送到 Bangumi。独立目录恢复时以 `ANITRACE_AUTO_SYNC=false` 启动，先核对再切换。详见 [恢复契约](docs/07-operations.md)。
+
+## Docker 正式运行
+
+[Docker 运行手册](docs/18-container-runbook.md) 包含固定摘要构建、Compose 文件 secrets、非 root 数据权限、升级前备份和隔离恢复命令。镜像同时提供静态页面/API，单 worker；health 不依赖外部服务。不会使用 demo 入口或开发服务器。
+
+本机验收可复现：
+
+```bash
+docker build -t anitrace:p4-local .
+(cd backend && uv run --frozen ../scripts/verify_container.py)
+```
+
+该脚本只使用临时目录、合成凭据和回环端口；NAS/Caddy/DNS 与公网仍未部署。生产启动步骤与部署前输入见运行手册。

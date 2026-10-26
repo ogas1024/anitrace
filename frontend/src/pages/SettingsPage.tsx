@@ -23,6 +23,9 @@ export function SettingsPage() {
     }
   }, [operation.data?.state, client])
   const [loggingOut, setLoggingOut] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const [exported, setExported] = useState(false)
   const preferences = useQuery({queryKey: ['preferences'], queryFn: ({signal}) => requestJson<Preferences>('/preferences', {signal}), retry: false})
   const update = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}),
     onSuccess: value => client.setQueryData(['preferences'], value), retry: false})
@@ -30,13 +33,30 @@ export function SettingsPage() {
     <section><h2>作品展示</h2><label className="preference-row"><span>显示评分与排名</span><input type="checkbox" checked={preferences.data?.show_ratings ?? false} disabled={!preferences.data || update.isPending} onChange={event => update.mutate(event.target.checked)} /></label>
       {(preferences.error || update.error) && <p className="notice error" role="alert">{(preferences.error ?? update.error)?.message}</p>}
     </section>
-    <section><h2>服务连接</h2>{connections.isPending ? <p role="status">正在读取…</p> : connections.isError ? <p role="alert">{connections.error.message}</p> : <div className="connection-statuses">{connections.data.map(item => <div key={item.provider}><span>{item.provider === 'bangumi' ? 'Bangumi' : 'Emby'}</span><span className="muted">{item.state === 'not_configured' ? '未配置' : item.state === 'ready' ? '已连接' : item.state === 'syncing' ? '正在刷新' : item.error_code === 'NOT_CONNECTED' ? '尚未连接' : '连接异常'}</span>{item.last_success_at && <small>最近同步 {new Date(item.last_success_at).toLocaleString()}</small>}</div>)}</div>}
+    <section><h2>服务连接</h2>{connections.isPending ? <p role="status">正在读取…</p> : connections.isError ? <p role="alert">{connections.error.message}</p> : <div className="connection-statuses">{connections.data.map(item => <div key={item.provider}><span>{item.provider === 'bangumi' ? 'Bangumi' : 'Emby'}</span><span className="muted">{item.error_code === 'SYNC_REQUIRED' ? '待同步' : item.state === 'not_configured' ? '未配置' : item.state === 'ready' ? '已连接' : item.state === 'syncing' ? '正在刷新' : item.error_code === 'NOT_CONNECTED' ? '尚未连接' : '连接异常'}</span>{item.last_success_at && <small>最近同步 {new Date(item.last_success_at).toLocaleString()}</small>}</div>)}</div>}
       <button className="button secondary" disabled={sync.isPending || connections.data?.find(item => item.provider === 'bangumi')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'bangumi')?.configured} onClick={() => sync.mutate()}>刷新 Bangumi 收藏</button>
       <button className="button secondary" disabled={embySync.isPending || connections.data?.find(item => item.provider === 'emby')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'emby')?.configured} onClick={() => embySync.mutate()}>刷新 Emby 入库状态</button>
       {embySync.error && <p className="notice error" role="alert">{embySync.error.message}</p>}
       {operation.data && <p role="status">{operation.data.state === 'succeeded' ? '刷新已完成，请查看对应收藏或入库结果。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : '正在刷新…'}</p>}
       {(sync.error || operation.error) && <p className="notice error" role="alert">{(sync.error ?? operation.error)?.message}</p>}
-      <p className="subtle">JSON 导出将在后续阶段开放。</p>
+    </section>
+    <section><h2>数据导出</h2><p className="subtle">保存收藏快照、当前资源、媒体关联和展示偏好。</p>
+      <button className="button secondary" disabled={exporting} onClick={async () => {
+        if (exporting) return
+        setExporting(true); setExportError(''); setExported(false)
+        try {
+          const data = await requestJson<unknown>('/export')
+          const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}))
+          const link = document.createElement('a')
+          link.href = url; link.download = `anitrace-export-${new Date().toISOString().slice(0, 10)}.json`
+          document.body.append(link); link.click(); link.remove()
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+          setExported(true)
+        } catch (reason) { setExportError(reason instanceof Error ? reason.message : '导出未完成，请重试。') }
+        finally { setExporting(false) }
+      }}>{exporting ? '正在导出…' : '导出 JSON'}</button>
+      {exported && <p role="status">导出已生成，请查看浏览器下载。</p>}
+      {exportError && <p className="notice error" role="alert">{exportError}</p>}
     </section>
     <section><h2>登录</h2><button className="button secondary" disabled={loggingOut} onClick={async () => {
       if (loggingOut) return

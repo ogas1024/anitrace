@@ -1,0 +1,44 @@
+name: anitrace
+services:
+  anitrace:
+    image: anitrace:${ANITRACE_IMAGE_TAG:-local}
+    build:
+      context: .
+    user: "${ANITRACE_UID:-10001}:${ANITRACE_GID:-10001}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    environment:
+      ANITRACE_ENV: production
+      ANITRACE_PUBLIC_ORIGIN: ${ANITRACE_PUBLIC_ORIGIN:?Set the HTTPS public origin}
+      ANITRACE_DATA_DIR: /data
+      ANITRACE_ADMIN_USERNAME: ${ANITRACE_ADMIN_USERNAME:-admin}
+      ANITRACE_ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
+      ANITRACE_AUTO_SYNC: ${ANITRACE_AUTO_SYNC:-true}
+      ANITRACE_TRUSTED_PROXY_CIDRS: ${ANITRACE_TRUSTED_PROXY_CIDRS:-}
+    secrets:
+      - admin_password_hash
+    volumes:
+      - type: bind
+        source: ${ANITRACE_HOST_DATA_DIR:-./data}
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - "${ANITRACE_BIND_ADDRESS:-127.0.0.1}:${ANITRACE_HOST_PORT:-18080}:8000"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    pids_limit: 128
+    cpus: 2.0
+    mem_limit: 512m
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+secrets:
+  admin_password_hash:
+    file: ${ANITRACE_PASSWORD_HASH_PATH:-./secrets/admin-password-hash}

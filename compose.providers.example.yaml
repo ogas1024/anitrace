@@ -1,0 +1,26 @@
+# Optional overlay. Keep only the providers you configure. Never put values here.
+services:
+  anitrace:
+    environment:
+      ANITRACE_BANGUMI_TOKEN_FILE: /run/secrets/bangumi_access_token
+      ANITRACE_BANGUMI_USER_AGENT: ${ANITRACE_BANGUMI_USER_AGENT:?Set your developer identity/AniTrace/version}
+      ANITRACE_BANGUMI_USE_ENV_PROXY: ${ANITRACE_BANGUMI_USE_ENV_PROXY:-false}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1,10.1.1.10,emby}
+      ANITRACE_EMBY_BASE_URL: ${ANITRACE_EMBY_BASE_URL:?Set the internal Emby API address}
+      ANITRACE_EMBY_WEB_URL: ${ANITRACE_EMBY_WEB_URL:-}
+      ANITRACE_EMBY_LIBRARY_IDS: ${ANITRACE_EMBY_LIBRARY_IDS:-}
+      ANITRACE_EMBY_TOKEN_FILE: /run/secrets/emby_api_key
+      ANITRACE_AGENT_TOKEN_FILE: /run/secrets/agent_token
+    secrets:
+      - bangumi_access_token
+      - emby_api_key
+      - agent_token
+secrets:
+  bangumi_access_token:
+    file: ./secrets/bangumi-access-token
+  emby_api_key:
+    file: ./secrets/emby-api-key
+  agent_token:
+    file: ./secrets/agent-token

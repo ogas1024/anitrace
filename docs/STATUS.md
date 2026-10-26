@@ -13,19 +13,32 @@
 | P1 | T05–T09 本地实现与 fake 账户验收完成；[专项自审](reviews/p1-bangumi-2026-10-26.md)，追加真实只读范围见下文；没有独立审查或真实收藏写入验收 |
 | P2 | T10/T11 必需项本地验收完成；正式资源流程、草稿/人工标签保真、桌面/手机/键盘矩阵见[自审](reviews/p2-resources-ui-2026-10-26.md)。T11a 蜜柑/Nyaa 自动读取仍为可选待办 |
 | P3 | T12–T14 本地实现与 fake HTTP 验收完成；人工绑定、范围/聚合、失败/过期、重建和筛选/外链，见[自审](reviews/p3-emby-2026-10-26.md)。追加在看单条目与 11 个多季/分部/特别篇真实只读链路已验，浏览器对象路由未验 |
-| P4/P5 | 导出恢复、Docker 与整体交付仍待实现 |
+| P4 | T15–T17 本地实现与验收完成：JSON 导出导入、WAL 一致性备份/隔离恢复和正式 Docker；见 [P4 自审](reviews/p4-portability-docker-2026-10-26.md) |
+| P5 | T18 全矩阵与 T19 授权联调/部署尚未执行 |
 | 真实 Bangumi/Emby/115 | Bangumi 历史全量只读扫描通过（12 页、570 条）；当前在看核实为 1 条，见[单条目联调](reviews/p3-real-readonly-2026-10-26.md)。另完成《进击的巨人》11 条目的正式 API 分段绑定/观察与公开 TMDB 季号核对，见[多季联调](reviews/p3-multiseason-readonly-2026-10-26.md)。仅写临时验收库，未写远端；外部 Codex 已配置 115-lite-Web MCP，握手/52 工具发现/配额只读查询通过，AniTrace 未接入 115 provider，真实写入未执行 |
-| Docker/NAS/Caddy、公网 | 未实现或未执行 |
+| Docker/NAS/Caddy、公网 | Docker 镜像/Compose 已在本机 arm64 合成实例验收；NAS/Caddy/DNS/公网未执行 |
 | Git | 签名基线 333551e、P0 bb1ee58、P1 3705ec4；P2 f51a449；P3 使用 codex/p3-emby，已验证结果按工作流签名提交并本地整合，最终哈希见交付消息；无远端、未推送 |
 
 ## 下一步
 
-1. 用户本轮授权 P3；T12–T14 已完成本地闭环。下一阶段从 T15/P4 JSON 导出/导入开始；T11a 仍为非阻塞增强。本轮不自动继续 P4。
+1. 用户本轮授权 P4；T15–T17 已完成本地闭环。下一阶段从 T18/P5 整体矩阵开始；T11a 仍为非阻塞增强。本轮不自动执行真实服务或 NAS 部署。
 2. P3 原交付使用 fake Emby；追加在看单条目与多季 11 条目的真实只读 API 链路已通过；TMDB 仅为 Emby 关联身份，Bangumi 保持作品/状态/元数据主源。真实浏览器对象路由仍未核对；真实收藏写入、Emby/115 修改和部署未执行。present 表示至少有实际媒体，不表示全集齐全。
 3. 新增迁移 head `0004_emby_media`，只在临时库验证；现用正式/demo 数据库未升级，启动新版前按 README 显式执行带备份迁移或 init-demo。原 8000/5173 示范未替换成正式实例。
-4. 当前 API、UI 与文档已接通本地媒体流程；导出/完整恢复、Docker 和公网仍待 P4/P5。日常本地 Git 与远端/部署分别处理。
+4. 当前 API、UI 已接通导出，本地 CLI 可离线导入与恢复，正式容器运行见 [Docker 手册](18-container-runbook.md)。P5 整体矩阵和真实部署仍待执行。日常本地 Git 与远端/部署分别处理。
 
 完整任务与接手提示词见 [任务清单](14-development-tasks.md)，阶段门槛见 [实施与交接](05-implementation.md)。
+
+## 2026-10-26 P4：可迁移与 Docker 正式运行
+
+- 授权 T15–T17；任务分支 `codex/p4-portability-docker`，起点 `e538d67`。顺序执行，同一 Agent 自审，无独立审查。详细验收与取舍见 [P4 自审](reviews/p4-portability-docker-2026-10-26.md)。
+- T15：认证 GET /export 与设置页 JSON 下载；一致性快照、同一 v1 Schema、离线 export/import/dry-run、新库原子发布、20 MiB/身份/关系/状态/URL 校验、旧草案补空字段。保留原始标题和人工标签，不联网重解析；导入后待同步，允许浏览本地快照但不允许未同步写入。
+- T16：SQLite backup 输出版本/SHA-256 清单；恢复到独立新库，验证完整性/外键/版本/摘要，撤销全部 session、清媒体观察、失效旧基线；保留未决写入只读确认。活跃 WAL 和 fake 已写入但丢响应恢复演练通过，恢复后上游写请求数为 0。升级前备份复用版本清单。
+- T17：Node/Python/uv 固定版本与多架构索引摘要、pnpm/uv 锁定多阶段构建；正式单容器/worker，非 root（入口拒绝 root）、只读根、文件 secrets、持久卷、tmpfs、drop ALL/no-new-privileges、init/退出宽限、资源与日志限制。配置→升级前备份→迁移→exec；失败不启动服务。静态 hash assets 缓存，HTML 重新验证；API/导出 no-store；SPA 不吞 API 或静态资源 404。镜像不包含示范后端/素材、真实配置、数据和凭据。
+- 实际本机 Docker/Compose：新临时目录与随机回环端口；实测 health、非 root/只读根、单进程入口、TLS 反代 Secure cookie/Origin、偏好重启保留、隔离备份恢复及旧 session 401、错误迁移退出。基础镜像含 amd64/arm64 清单，但本轮仅运行 arm64，不宣称 amd64 已验收。
+- 浏览器：正式容器静态页面登录→设置→实际下载 JSON；慢请求禁用按钮，503 失败仅发一次请求，恢复后可重试。390/320px 无横向溢出，查看桌面/手机截图。数据与凭据均为合成临时实例，非真实收藏；最终重建/收尾结果见后续记录。
+- 检查：后端完整 **276 passed**（P4 18 项），保留原有一条上游弃用警告；前端 **25 passed**、strict/Vite 构建通过；shellcheck 与 Docker build check 通过。文档 Schema、5 合法/17 非法示例、本地链接和 diff 校验最终结果追加于本节。
+- 最终复验：后端完整 276、前端 25 与生产构建通过；文档 Schema/5 合法/17 非法/225 本地链接、shellcheck、diff 校验通过。最终镜像 `sha256:7a79b33b7799d91bb3f2ee202717b8b1d566713f287dfeb81c5844c1f40f5be2` 在本机 arm64 运行通过；额外核实只有一个 Uvicorn、无 Node/uv/demo、SIGTERM 新增完整关闭日志（退出 143），不把正常信号退出误判成强杀。Docker 构建上下文导出审计仅 85 个白名单源文件。浏览器下载的 1 条合成作品 JSON 再次 Schema 校验通过，导入快照可浏览且有待同步提示。临时容器/网络收尾，数据和证据保留；原有实例未动。
+- 数据影响：无新增数据库迁移，head 仍 `0004_emby_media`；新增 jsonschema 锁定运行依赖。现用 demo/production、秘密与本机配置未读取或修改；只写临时库与本轮构建缓存，未连接真实 Bangumi/Emby/115，未改 NAS/Homelab/Caddy/DNS、未 push/PR/部署。Git 按委托签名提交并本地整合，哈希见交付消息。
 
 ## 2026-10-26 外部 115 MCP 与整理 Skill 待办
 

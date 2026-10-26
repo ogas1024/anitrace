@@ -8,6 +8,7 @@ export interface IntegrationStatus {
   last_success_at: string | null
   error_code: string | null
   account_label: string | null
+  has_collection_snapshot: boolean
 }
 export const integrationsQuery = {
   queryKey: ['integrations'],

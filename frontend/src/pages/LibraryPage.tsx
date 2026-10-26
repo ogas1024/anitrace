@@ -41,7 +41,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   const preferences = useQuery({...preferencesQuery, enabled: !isDemoMode})
   const connections = useQuery({...integrationsQuery, enabled: !isDemoMode})
   const bangumi = connections.data?.find(item => item.provider === 'bangumi')
-  const initialized = isDemoMode || Boolean(bangumi?.last_success_at)
+  const initialized = isDemoMode || Boolean(bangumi?.last_success_at || bangumi?.has_collection_snapshot)
   const showScores = isDemoMode ? demoScores : preferences.data?.show_ratings ?? false
   const saveScores = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}), onSuccess: value => cache.setQueryData(['preferences'], value), retry: false})
   useEffect(() => { setDraft(q) }, [q])
@@ -86,7 +86,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
       </div>
     </div>
     {isDemoMode && <p className="library-demo-note">本地示范 · 公开条目与海报，收藏和入库状态为演示数据{search ? '；仅搜索这 21 条示范作品。' : '。'}</p>}
-    {!isDemoMode && <p className="library-demo-note">{bangumi?.last_success_at ? `最近同步 ${new Date(bangumi.last_success_at).toLocaleString()}` : '收藏尚未同步'} · <Link to="/settings">连接与刷新</Link>{bangumi?.state === 'error' && (bangumi.error_code === 'NOT_CONNECTED' ? ' · 尚未连接' : initialized ? ' · 连接异常，保留上次收藏' : ' · 连接异常，请检查设置')}</p>}
+    {!isDemoMode && <p className="library-demo-note">{bangumi?.last_success_at ? `最近同步 ${new Date(bangumi.last_success_at).toLocaleString()}` : bangumi?.has_collection_snapshot ? '正在显示本地快照，待同步确认' : '收藏尚未同步'} · <Link to="/settings">连接与刷新</Link>{bangumi?.state === 'error' && (bangumi.error_code === 'NOT_CONNECTED' ? ' · 尚未连接' : initialized ? ' · 连接异常，保留上次收藏' : ' · 连接异常，请检查设置')}</p>}
     {saveScores.error && <p className="notice error" role="alert">{saveScores.error.message}</p>}
     {!search && !isDemoMode && connections.isPending ? <p role="status">正在读取连接状态…</p> : !search && !initialized ? <div className="library-empty"><h2>连接你的 Bangumi 收藏</h2><p>完成首次同步后，你的作品会出现在这里。</p><Link className="button secondary" to="/settings">前往设置</Link></div> : isSearchStart ? <div className="library-empty search-start"><Icon name="search" size={34} /><h2>从一个名字开始</h2><p>{isDemoMode ? '这里暂未连接你的 Bangumi 账户。' : '搜索 Bangumi 动画条目，选择状态后加入收藏。'}</p>
       <div className="search-examples">{['葬送的芙莉莲', '孤独摇滚！', '夏目友人帐'].map(term => <button key={term} onClick={() => updateParams({q: term})}>{term}<Icon name="arrow" size={14} /></button>)}</div>
