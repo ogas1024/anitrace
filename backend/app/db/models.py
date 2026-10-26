@@ -125,3 +125,40 @@ class Operation(Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     result_http_status: Mapped[int | None] = mapped_column(Integer)
     result_body: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class MediaBinding(Base):
+    __tablename__ = 'media_bindings'
+    __table_args__ = (
+        CheckConstraint("kind IN ('movie','season')"),
+        CheckConstraint("length(emby_server_id) > 0"),
+        CheckConstraint("(kind = 'movie' AND season_number IS NULL AND episode_start IS NULL AND episode_end IS NULL) OR "
+                        "(kind = 'season' AND season_number IS NOT NULL AND season_number >= 0 AND "
+                        "((episode_start IS NULL AND episode_end IS NULL) OR "
+                        "(episode_start IS NOT NULL AND episode_end IS NOT NULL AND episode_start >= 0 AND episode_end >= episode_start)))"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    emby_server_id: Mapped[str] = mapped_column(String(200))
+    emby_item_id: Mapped[str | None] = mapped_column(String(200))
+    tmdb_id: Mapped[str | None] = mapped_column(String(200))
+    season_number: Mapped[int | None]
+    episode_start: Mapped[int | None]
+    episode_end: Mapped[int | None]
+    confirmed_at: Mapped[str] = mapped_column(String(40))
+
+
+class MediaObservation(Base):
+    __tablename__ = 'media_observations'
+    __table_args__ = (
+        CheckConstraint("state IN ('present','absent','unknown')"),
+        CheckConstraint("last_known_state IS NULL OR last_known_state IN ('present','absent')"),
+    )
+    binding_id: Mapped[str] = mapped_column(ForeignKey('media_bindings.id', ondelete='CASCADE'), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))
+    last_known_state: Mapped[str | None] = mapped_column(String(16))
+    checked_at: Mapped[str | None] = mapped_column(String(40))
+    attempted_at: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str | None] = mapped_column(String(64))
+    config_fingerprint: Mapped[str] = mapped_column(String(64))

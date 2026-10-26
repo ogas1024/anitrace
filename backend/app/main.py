@@ -14,7 +14,7 @@ from app.config import Settings
 from app.auth.service import LoginLimiter
 
 
-def create_app(database_path: Path | None = None, *, settings: Settings | None = None, bangumi=None) -> FastAPI:
+def create_app(database_path: Path | None = None, *, settings: Settings | None = None, bangumi=None, emby=None) -> FastAPI:
     # Explicit paths keep reference/tests inert; the production factory loads
     # only the documented environment configuration, never .env discovery.
     settings = settings or (Settings(data_dir=database_path.parent) if database_path else Settings.from_env())
@@ -22,6 +22,9 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
 
     from app.services.bangumi import Collections
     collections = Collections(database, settings, bangumi)
+    from app.services.emby import MediaLibrary
+    media = MediaLibrary(database, settings, emby)
+    database.sessions.configure(info={'emby_settings': settings})
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -30,13 +33,16 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
                 from app.services.lifecycle import recover_startup
                 recover_startup(database, settings)
                 collections.start()
+                media.start()
             yield
         finally:
+            media.close()
             collections.close()
             database.engine.dispose()
 
     app = FastAPI(title="AniTrace", version="0.1.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.media = media
     app.state.collections = collections
     app.state.database = database
     app.state.settings = settings
@@ -97,4 +103,6 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     from app.api.collections import router as collections_router
     app.include_router(collections_router)
     app.include_router(foundation_router)
+    from app.api.media import router as media_router
+    app.include_router(media_router)
     return app

@@ -118,7 +118,12 @@ class Settings:
         if proxy_value not in {"true", "false"}:
             raise ConfigurationError("ANITRACE_BANGUMI_USE_ENV_PROXY 须为 true 或 false。")
         emby_base = service_url(env.get("ANITRACE_EMBY_BASE_URL"), "ANITRACE_EMBY_BASE_URL")
-        emby_web = service_url(env.get("ANITRACE_EMBY_WEB_URL"), "ANITRACE_EMBY_WEB_URL")
+        emby_web = env.get("ANITRACE_EMBY_WEB_URL") or None
+        if emby_web:
+            from app.services.work_links import safe_browser_url
+            probe = emby_web.replace('{item_id}', 'item').replace('{server_id}', 'server')
+            if not safe_browser_url(probe) or ('{' in probe or '}' in probe):
+                raise ConfigurationError('ANITRACE_EMBY_WEB_URL 须为无凭据的浏览器地址或已核对的对象链接模板。')
         emby_token = read_secret(env.get("ANITRACE_EMBY_TOKEN_FILE"), "ANITRACE_EMBY_TOKEN_FILE")
         if bool(emby_base) != bool(emby_token):
             raise ConfigurationError("Emby API 地址与凭据须同时配置或同时留空。")

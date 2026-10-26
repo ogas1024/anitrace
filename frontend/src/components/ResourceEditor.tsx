@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, RefObject } from 'react'
+import type { RefObject } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { trapDialogFocus } from './dialogFocus'
 import { ApiError } from '../api/client'
 import type { ResourceInput, WorkDetail } from '../api/types'
 import { inspectResource, replaceResource, workKey } from '../api/works'
@@ -9,20 +10,6 @@ import { Icon } from './Icon'
 import { ResourceTagsEditor, TagChips } from './ResourceTagsEditor'
 import { changeSource, emptyTags, canInspectUrl, normalizedInput, resourceInput } from './resourceDraft'
 
-function trapDialogFocus(event: KeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== 'Tab') return
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [tabindex]')]
-    .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
-  const first = controls[0]
-  const last = controls.at(-1)
-  if (!first || !last) { event.preventDefault(); return }
-  const active = event.currentTarget.ownerDocument.activeElement
-  if ((event.shiftKey && active === first) || (!event.shiftKey && active === last) || !controls.includes(active as HTMLElement)) {
-    event.preventDefault()
-    const target = event.shiftKey ? last : first
-    target.focus()
-  }
-}
 
 export function ResourceEditor({ work, dialogRef }: {
   work: WorkDetail

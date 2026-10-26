@@ -63,13 +63,20 @@ def page(session, status, q, media, limit, offset):
     criteria = [CollectionSnapshot.present.is_(True), CollectionSnapshot.status == status]
     if q:
         criteria.append(Work.name.contains(q, autoescape=True) | Work.name_cn.contains(q, autoescape=True))
-    # P3 has no bindings/observations; unlinked never counts as absent.
-    if media != 'all':
-        criteria.append(Work.id.is_(None))
+
     stmt = select(Work.id).join(CollectionSnapshot).where(*criteria)
-    total = session.scalar(select(func.count()).select_from(stmt.subquery()))
-    ids = session.scalars(stmt.order_by(CollectionSnapshot.first_collected_locally_at.desc(), Work.id).limit(limit).offset(offset)).all()
-    return WorkPageResult(items=[card(session, key) for key in ids], total=total, limit=limit, offset=offset)
+    ordered = stmt.order_by(CollectionSnapshot.first_collected_locally_at.desc(), Work.id)
+    if media == 'all':
+        total = session.scalar(select(func.count()).select_from(stmt.subquery()))
+        ids = session.scalars(ordered.limit(limit).offset(offset)).all()
+        items = [card(session, key) for key in ids]
+    else:
+        # Local collection only: filter the full set before slicing, never the upstream search.
+        from app.services.media_state import media_for_work
+        ids = [key for key in session.scalars(ordered) if media_for_work(session, key)[2].state == media]
+        total = len(ids)
+        items = [card(session, key) for key in ids[offset:offset + limit]]
+    return WorkPageResult(items=items, total=total, limit=limit, offset=offset)
 
 
 class Collections:

@@ -72,7 +72,7 @@ docs/
 | `collection_snapshots` | `work_id` 唯一外键；`status` 五枚举或 null；`present`；`confirmed_at`；`revision` 递增；`missing_runs`；`first_collected_locally_at` |
 | `resource_notes` | `work_id` 唯一外键；`source_url` 可空 http/https URL；`note` 最长 2000；`source_title` 可空、最长 1000；`tags` 为有限结构的 JSON；`updated_at`。更新覆盖当前值，不建版本表；[标签规则](11-resource-tags.md) |
 | `media_bindings` | UUID；`work_id`；Emby 服务器身份；`item_id` 可空；`kind=movie/season`；`tmdb_id` 可空字符串；`season_number` 可空；`episode_start/end` 成对可空；`confirmed_at` |
-| `media_observations` | 每 binding 的 `present/absent/unknown`、`checked_at`、简短原因；仅成功读取能更新为 present/absent |
+| `media_observations` | 每 binding 的当前 `present/absent/unknown`、上次确认 `last_known_state/checked_at`、`attempted_at`、简短原因和配置指纹；仅成功读取能更新确认结果/时间，失败保留 last-known |
 | `preferences` | 单行 `show_ratings`，默认 false |
 | `provider_state` | 单个 Bangumi 数字用户 ID 与单个 Emby 服务器 ID、配置指纹（不含机密）、最近尝试/成功时间、错误类型 |
 | `operations` | UUID；kind；请求键唯一、work ID、目标 status、expected_revision 及 payload hash；`queued/running/succeeded/failed/uncertain`；时间、脱敏结果。写请求日志只为去重和确认，不是离线写队列 |

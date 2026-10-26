@@ -20,7 +20,7 @@
 
 ## 当前已实现与尚未实现
 
-2026-10-26：下表已更新 P0/P1/P2 正式能力；媒体墙/搜索的人工演示与真实收藏仍严格区分。正常 factory 读取显式配置，使用独立生产库；通过临时库实测，不代表已部署。
+2026-10-26：下表已更新 P0–P3 正式能力；媒体墙/搜索的人工演示与真实收藏仍严格区分。正常 factory 读取显式配置，使用独立生产库；通过临时库实测，不代表已部署。
 
 | 范围 | 当前情况 |
 |---|---|
@@ -29,10 +29,10 @@
 | `PUT /api/v1/works/{work_id}/resource` | 完整的本地来源替换流程；正式入口使用 session/CSRF 或 Bearer，示范入口仍受独立本机限制 |
 | `POST /api/v1/resources/inspect` | dmhy 标题读取或粘贴标题解析；仅返回建议、不写数据库；正式入口要求认证 |
 | `GET /api/v1/openapi.json` | 实际生成的当前接口说明，正常入口仍要求认证；未实现的路由不假装存在 |
-| 数据表 | 原三表保留；`0003_p0_foundation` 新增 instance、sessions、provider_state、operations、preferences；绑定/观察留待 P3 |
+| 数据表 | 原三表保留；`0003_p0_foundation` 新增 instance、sessions、provider_state、operations、preferences；`0004_emby_media` 新增 media_bindings 与 media_observations |
 | 收藏 | 正式 /collections、/search、/recommendations 与状态 PUT 已接通官方 provider；完整同步、预检/type-only/读回、幂等、uncertain 已用 fake 账户验收。独立 demo 仍只修改人工状态 |
-| 媒体 | 尚无真实绑定/观察数据；普通详情为 unlinked，demo 覆盖为人工状态。P3 必须接真实持久化语义，不能拿示范标签当入库证据 |
-| 前端 | 正式登录/设置/退出、收藏媒体墙/搜索/详情、五态修改、同步与服务端偏好已接通。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
+| 媒体 | 正式入口已实现只读 Emby 适配器、人工多目标绑定、完整分页观察、范围/聚合、过期/身份保护和先筛选后分页；fake HTTP 验收通过，真实服务尚未联调。demo 仍为人工状态 |
+| 前端 | 正式登录/设置/退出、收藏媒体墙/搜索/详情、五态修改、同步、服务端偏好及次级媒体关联弹窗已接通。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
 | 认证 | Argon2id、7 天 session/撤销、Origin/CSRF、5 次/分钟限流、可选 Agent Bearer、混合凭据拒绝、认证 OpenAPI 已验；缺凭据生产配置拒绝启动 |
 | 部署与恢复 | init/migrate 与升级前 SQLite backup、重启未决恢复已实现；尚无 Docker、JSON 导出/导入、完整备份恢复 CLI 或公网交付 |
 
@@ -97,7 +97,7 @@ curl --fail-with-body --silent --show-error \
 
 首次初始化人为分成 12 在看、5 想看、2 看过、2 未收藏（攻壳机动队 STAND ALONE COMPLEX、NEW GAME!!）。收藏状态保存在 demo 数据库，重复初始化不覆盖修改；媒体标记仍人为生成，不写入绑定。少量元数据和简介不等于完整 Bangumi 缓存实现。默认列表包含未关联、未知等状态，不能将其混进未入库；假数据只存在显式 demo 入口，正式 app 不注册 `/demo/*`。正常条目服务通过一个读取函数依赖被 demo 覆盖，不引入多层框架。
 
-详情的 `links` 是派生值，不新增表或导出字段；[外链函数](../backend/app/services/work_links.py) 负责类型/季和可用状态。Bangumi 来自真实 ID，资源链接取当前已保存 URL。芙莉莲的 TMDB 公共作品身份已核对，因此 demo 显示剧集页；它不是用户确认过的 Emby 绑定。实际 Emby Web 地址、对象路由及 TMDB 持久绑定尚待 P3，当前无真实 Emby 跳转。API 未来接收服务端已验证的对象链接，不能拿内部 API URL 猜浏览器路径。
+详情的 `links` 是派生值，不新增表或导出字段；[外链函数](../backend/app/services/work_links.py) 负责类型/季和可用状态。Bangumi 来自真实 ID，资源链接取当前已保存 URL。芙莉莲的 TMDB 公共作品身份已核对，因此 demo 显示剧集页；它不是用户确认过的 Emby 绑定。正式 P3 已持久化经 Emby 核实的 TMDB 类型/季绑定；对象跳转仅使用运维显式配置的已核对模板，不猜 API 地址。当前没有真实 Emby 浏览器跳转验收。
 
 范例增加的 [后端测试](../backend/tests/test_demo_library.py) 覆盖显式初始化、原资源保留、筛选/分页、两种标题搜索、状态一致、假 ID 不外链、过期不计入已/未入库、demo 隔离与外链脱敏。生产认证、完整收藏搜索、状态写入、真实匹配和跨设备偏好仍是后续任务。
 
@@ -107,4 +107,4 @@ curl --fail-with-body --silent --show-error \
 
 ## 正式开发入口
 
-示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T12/P3 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。
+示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T15/P4 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。

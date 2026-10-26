@@ -340,3 +340,29 @@ textarea { resize: vertical; min-height: 118px; display: block; }
   .connection-empty { padding: 30px 0; }
   .connection-empty h2 { font-size: 21px; }
 }
+
+/* Media linking stays secondary to the work and collection action. */
+.media-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.binding-summary { padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.media-dialog fieldset { border: 0; padding: 0; min-width: 0; }
+.media-dialog h3 { font-size: 15px; margin: 22px 0 10px; }
+.media-search { margin: 20px 0 10px; }
+.media-search label { display: block; margin-bottom: 8px; }
+.media-search > div { display: flex; gap: 8px; }
+.media-search input { min-width: 0; flex: 1; }
+.media-candidates { max-height: 280px; overflow-y: auto; margin-top: 12px; border-block: 1px solid var(--line); }
+.media-candidate { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 4px; text-align: left; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.media-candidate:hover { background: var(--line); }
+.media-candidate > span:first-child { min-width: 0; }
+.media-candidate strong, .media-target-heading strong { overflow-wrap: anywhere; }
+.media-candidate small { display: block; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.media-candidate > span:last-child { flex-shrink: 0; font-size: 13px; color: var(--accent); }
+.media-targets { list-style: none; margin: 0; padding: 0; }
+.media-targets li { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.media-target-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.episode-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.episode-range > span { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.episode-range label { min-width: 0; font-size: 12px; }
+.episode-range input { display: block; width: 100%; min-width: 0; margin-top: 4px; }
+.media-pagination { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+.media-target-heading .text-button { flex-shrink: 0; min-width: 44px; min-height: 44px; }

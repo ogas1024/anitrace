@@ -65,3 +65,21 @@ export interface WorkDetail {
 
 export type WorkCard = Pick<WorkDetail, 'id' | 'bangumi_subject_id' | 'title' | 'image_url' | 'air_date' | 'score' | 'rank' | 'collection' | 'media'>
 export interface WorkPageResult {items: WorkCard[]; total: number; limit: number; offset: number}
+
+export interface MediaCandidate {
+  item_id: string
+  kind: 'movie' | 'series' | 'season'
+  name: string
+  year: number | null
+  tmdb_id: string | null
+  season_number: number | null
+  series_item_id: string | null
+  match_reason: string
+}
+export interface CandidatePage {items: MediaCandidate[]; total: number; limit: number; offset: number}
+export interface BindingInput {
+  kind: 'movie' | 'season'
+  emby_item_id: string
+  episode_start: number | null
+  episode_end: number | null
+}

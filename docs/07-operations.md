@@ -12,7 +12,7 @@
 
 ## 2. 配置契约
 
-实现支持 `_FILE` 方式读取显式提供的秘密，不自动搜索凭据或加载 `.env`。下面是配置键名；本地正式运行模板见 [development.env.example](../config/development.env.example)，不含真实值。P0 读取并校验同步配置，P1 已接通 Bangumi 自动同步；Emby 仍待 P3。
+实现支持 `_FILE` 方式读取显式提供的秘密，不自动搜索凭据或加载 `.env`。下面是配置键名；本地正式运行模板见 [development.env.example](../config/development.env.example)，不含真实值。P0 读取并校验同步配置，P1 已接通 Bangumi 自动同步；P3 已接通 Emby 已绑定目标的只读观察。
 
 | 配置 | 含义/默认 |
 |---|---|
@@ -27,7 +27,7 @@
 | `ANITRACE_BANGUMI_USE_ENV_PROXY` | 默认 false；true 时仅 Bangumi 客户端使用 HTTPX 标准代理环境变量；不开启则忽略代理环境 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 配合上述开关；HTTPS API 通常使用 `HTTPS_PROXY=http://代理主机:端口`，NO_PROXY 为绕过名单 |
 | `ANITRACE_EMBY_BASE_URL` | NAS 内部 API 地址，明确是否含 `/emby` 前缀，适配器统一处理 |
-| `ANITRACE_EMBY_WEB_URL` | 可选，用户浏览器可访问的 Emby Web 地址，与 API 地址分开；P3 核对实际版本的对象路由后生成深链，未配置则不显示 Emby 跳转 |
+| `ANITRACE_EMBY_WEB_URL` | 可选，用户核对过的浏览器对象链接模板，必须含 `{item_id}` 与 `{server_id}` 才生成深链；普通地址仅保留配置，不自动猜路径。见下节 |
 | `ANITRACE_EMBY_TOKEN_FILE` | 专用 Emby API key |
 | `ANITRACE_EMBY_LIBRARY_IDS` | 可选库 ID 白名单 |
 | `ANITRACE_AUTO_SYNC` | 默认 true；测试、恢复演练设 false |
@@ -35,6 +35,16 @@
 | `ANITRACE_TRUSTED_PROXY_CIDRS` | 明确代理地址范围，默认空；不能无条件信任 `*` |
 
 这些秘密由用户/部署渠道提供，不由执行模型去搜已有文件。示例文件只放占位或空值。配置切换后的账号/服务器身份校验见接入文档。
+
+### Emby 浏览器对象链接
+
+P3 不从内部 API 地址推导对象页。先在实际 Emby Web 中打开一部电影和一个具体季，确认服务器、对象与当前版本路由，再把地址中的两项 ID 替换成 `{server_id}`、`{item_id}`，作为 `ANITRACE_EMBY_WEB_URL`。例如下面是 **fake 验收用模板**，不是实际部署路由的保证：
+
+```text
+https://media.example/web/index.html#!/item?id={item_id}&serverId={server_id}
+```
+
+模板不得含用户名、密码、API key 或 token。AniTrace 仅替换和编码这两个标识；不请求模板、不启动播放。未配置、仅配置普通地址、目标未关联、身份/凭据/库范围变化、检查失败或过期时不生成 Emby 对象跳转。多绑定仅为各自新鲜 present 的目标生成链接，不因另一个目标存在就全部可跳转。真实版本尚未核对时留空即可。
 
 ### 本地配置与凭据存放
 
@@ -58,7 +68,7 @@ ANITRACE_EMBY_BASE_URL=http://10.1.1.10:8096
 ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 ```
 
-地址和 Emby key 已配置不等于 Emby 已连接；当前 P3 provider/联调仍未完成。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
+地址和 Emby key 已配置不等于 Emby 已连接；P3 provider 已用 fake HTTP 验证，真实只读联调仍未执行。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
 
 ### Bangumi 令牌过期与换新
 
@@ -93,7 +103,7 @@ HTTP_PROXY=http://10.1.1.20:7890
 NO_PROXY=localhost,127.0.0.1,::1,10.1.1.10,emby
 ```
 
-HTTPS 目标通常仍通过 `http://` HTTP CONNECT 代理；代理 URL 协议不是目标站点协议。该开关只应用于 Bangumi provider；没有把来源抓取或未来 Emby 客户端改成全局代理，也不关闭 TLS 验证、不跟随重定向、不把 token 放到代理 URL。启用 HTTPX 环境配置时也会接受它支持的证书环境配置；不要设置不可信的 SSL_CERT_FILE/SSL_CERT_DIR。当前没有安装 SOCKS 依赖，示例使用 HTTP 代理。
+HTTPS 目标通常仍通过 `http://` HTTP CONNECT 代理；代理 URL 协议不是目标站点协议。该开关只应用于 Bangumi provider；没有把来源抓取或 Emby 客户端改成全局代理，也不关闭 TLS 验证、不跟随重定向、不把 token 放到代理 URL。启用 HTTPX 环境配置时也会接受它支持的证书环境配置；不要设置不可信的 SSL_CERT_FILE/SSL_CERT_DIR。当前没有安装 SOCKS 依赖，示例使用 HTTP 代理。
 
 用户确认 NAS 为 `10.1.1.10`，Emby API 地址为 `http://10.1.1.10:8096`；代理主机是另一个地址 `10.1.1.20:7890`。本机当前使用 TUN，不显式使用 `127.0.0.1:7890`。未来 NAS 容器需用可从容器访问的局域网代理，例如 `HTTPS_PROXY=http://10.1.1.20:7890`；要求代理允许来自 NAS 的局域网连接、主机在线且防火墙允许。当前没有更改代理软件、监听或防火墙，也没有验证 NAS 到该代理的链路。容器中的 127.0.0.1 指容器本身，不能直接复用 Mac 本机地址。
 

@@ -11,7 +11,7 @@ def safe_browser_url(value: str) -> str | None:
         parts = urlsplit(url)
         # Some web clients put their query inside the hash router.
         queries = [parts.query, parts.fragment.partition('?')[2]]
-        forbidden = {'api_key', 'apikey', 'token', 'access_token', 'x-emby-token'}
+        forbidden = {'api_key', 'apikey', 'token', 'access_token', 'x-emby-token', 'x-mediabrowser-token', 'authorization', 'accesstoken', 'password', 'passwd'}
         if any(key.casefold() in forbidden for query in queries for key, _ in parse_qsl(query)):
             return None
         return url
@@ -43,3 +43,12 @@ def build_work_links(subject_id: int, bindings: list[MediaBinding], media: Media
                 if link not in result.emby:
                     result.emby.append(link)
     return result
+
+
+def emby_browser_url(web_url: str, server_id: str, item_id: str) -> str:
+    """Only use an explicitly verified object-link template, never the API base."""
+    from urllib.parse import quote
+    if '{item_id}' not in web_url or '{server_id}' not in web_url:
+        return ''
+    value = web_url.replace('{item_id}', quote(item_id, safe='')).replace('{server_id}', quote(server_id, safe=''))
+    return safe_browser_url(value) or ''

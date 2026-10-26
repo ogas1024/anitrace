@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
-from app.api.schemas import Collection, Media, Resource, ResourceInput, WorkDetail
+from app.api.schemas import Collection, Resource, ResourceInput, WorkDetail
 from app.db.models import CollectionSnapshot, ResourceNote, Work
 from app.services.work_links import build_work_links
 
@@ -29,7 +29,9 @@ def resource_view(row: ResourceNote | None) -> Resource:
 def get_work(session: Session, work_id: str) -> WorkDetail:
     work = require_work(session, work_id)
     snapshot = session.get(CollectionSnapshot, work_id)
-    media = Media(state="unlinked", last_known_state=None, checked_at=None, stale=False)
+    from app.services.media_state import media_for_work, binding_view
+    rows, observations, media = media_for_work(session, work_id)
+    bindings = [binding_view(x) for x in rows]
     return WorkDetail(
         id=work.id, bangumi_subject_id=work.bangumi_subject_id,
         title=work.name_cn or work.name, original_title=work.name,
@@ -40,11 +42,9 @@ def get_work(session: Session, work_id: str) -> WorkDetail:
             status=snapshot.status if snapshot else None,
             revision=snapshot.revision if snapshot else 0,
         ),
-        # P3 has no implementation yet: this example has no media bindings.
-        # Replace this assembly with persisted bindings/observations in P3.
         media=media,
-        bindings=[], resource=resource_view(session.get(ResourceNote, work_id)),
-        links=build_work_links(work.bangumi_subject_id, [], media),
+        bindings=bindings, resource=resource_view(session.get(ResourceNote, work_id)),
+        links=build_work_links(work.bangumi_subject_id, bindings, media, emby_item_urls=media_urls(session, rows, observations)),
     )
 
 
@@ -58,3 +58,15 @@ def replace_resource(session: Session, work_id: str, value: ResourceInput) -> Re
     row.source_title, row.tags = value.source_title, value.tags.model_dump()
     session.commit()  # One local transaction; no provider calls or history table.
     return resource_view(row)
+
+
+def media_urls(session, rows, observations):
+    from app.services.media_state import project
+    from app.db.models import ProviderState
+    from app.services.work_links import emby_browser_url
+    settings = session.info.get('emby_settings')
+    if not settings or not settings.emby_web_url:
+        return {}
+    provider = session.get(ProviderState, 'emby')
+    return {row.id: emby_browser_url(settings.emby_web_url, row.emby_server_id, row.emby_item_id)
+            for row in rows if row.emby_item_id and project([row], observations, provider, settings).state == 'present'}

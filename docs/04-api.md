@@ -156,7 +156,7 @@ interface IntegrationStatus {
 
 ### 派生外链与示范边界
 
-外链由后端根据真实 subject ID、已确认的 TMDB 类型/季及经过核对的 Emby 浏览器路由组装。Emby 项目链接仅在新鲜 present 时返回，缺配置/关系则空数组；不把 API key、用户凭据或私有 API 路径放进 URL。该派生字段不改变导出格式。收藏筛选的 total 是筛选后的数量；unknown/unlinked/stale 不命中 present/absent。正式 Bangumi 搜索保持上游分页契约，不能把单页过滤后的数量当全局 total。
+外链由后端根据真实 subject ID、已确认的 TMDB 类型/季及经过核对的 Emby 浏览器路由组装。Emby 项目链接逐绑定检查，只在该目标新鲜 present 时返回，缺已核对的浏览器对象模板/关系则空数组；不把 API key、用户凭据或私有 API 路径放进 URL。该派生字段不改变导出格式。收藏筛选的 total 是筛选后的数量；unknown/unlinked/stale 不命中 present/absent。正式 Bangumi 搜索保持上游分页契约，不能把单页过滤后的数量当全局 total。
 
 本地范例另外注册 `GET /demo/catalog`（status 可选、q、media、limit/offset）与 `GET /demo/recommendations`，都返回 WorkCard 分页。仅 `app.demo` 中存在，正常入口不注册；数据范围是固定公开条目与人为状态，不调用真实收藏/搜索。正式客户端不得调用这些路由，也不能将其作为失败回退。
 
@@ -174,6 +174,8 @@ interface IntegrationStatus {
 | 409 | `STATE_CHANGED` / `REVISION_CONFLICT` | 刷新条目，重新选择；错误响应可附最新 WorkCard 为 `current_work` |
 | 409 | `BUSY` / `IDEMPOTENCY_CONFLICT` / `SYNC_REQUIRED` | 等当前任务结束、修复请求键，或先完成首次/恢复后的同步 |
 | 422 | `VALIDATION_ERROR` | 标出输入问题，保留表单 |
+| 422 | `TARGET_INVALID` | 只能确认电影或具体季；目标失效时保留旧绑定并重新搜索 |
+| 502/503 | `TARGET_UNREADABLE` / `LIBRARY_UNAVAILABLE` / `RELINK_REQUIRED` | 核对库范围或重新关联，保留来源与旧关系 |
 | 422 | `SOURCE_UNSUPPORTED` | 站点尚无自动读取器；零外网请求，提示粘贴标题，仍可记录来源 |
 | 429 | `RATE_LIMITED` | 遵守 Retry-After，不自动重放写入 |
 | 502 | `SOURCE_UNAVAILABLE` | 读取来源标题失败，保留草稿，可粘贴标题；不影响已有资源 |

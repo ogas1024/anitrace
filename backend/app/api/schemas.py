@@ -132,3 +132,53 @@ class WorkPageResult(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"]
+
+
+class BindingInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+    kind: Literal['movie', 'season']
+    emby_item_id: str = Field(min_length=1, max_length=200, pattern=r'^[A-Za-z0-9_-]+$')
+    episode_start: int | None = Field(default=None, ge=0)
+    episode_end: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode='after')
+    def valid_range(self):
+        if (self.episode_start is None) != (self.episode_end is None):
+            raise ValueError('Range requires both endpoints')
+        if self.episode_start is not None and (self.kind == 'movie' or self.episode_start > self.episode_end):
+            raise ValueError('Invalid episode range')
+        return self
+
+
+class BindingsInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+    targets: list[BindingInput] = Field(max_length=20)
+
+    @model_validator(mode='after')
+    def unique_targets(self):
+        keys = [(x.kind, x.emby_item_id, x.episode_start, x.episode_end) for x in self.targets]
+        if len(keys) != len(set(keys)):
+            raise ValueError('Duplicate target')
+        return self
+
+
+class BindingsResult(BaseModel):
+    bindings: list[MediaBinding]
+
+
+class MediaCandidate(BaseModel):
+    item_id: str
+    kind: Literal['movie', 'series', 'season']
+    name: str
+    year: int | None
+    tmdb_id: str | None
+    season_number: int | None
+    series_item_id: str | None
+    match_reason: str
+
+
+class CandidatePage(BaseModel):
+    items: list[MediaCandidate]
+    total: int
+    limit: int
+    offset: int

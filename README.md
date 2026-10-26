@@ -2,13 +2,13 @@
 
 给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
 
-**当前阶段：P0、P1 与 P2 必需项本地实现及验收完成（2026-10-26），下一阶段 P3。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好与当前来源/标签；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查；尚未进行真实写入或部署。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+**当前阶段：P0–P3 必需项本地实现及验收完成（2026-10-26），下一阶段 P4。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查；尚未进行真实 Emby 联调、真实写入或部署。P3 的拆季/集范围、失败保留、迁移和界面证据见[自审](docs/reviews/p3-emby-2026-10-26.md)。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
 示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。尚未完成 Docker、完整真实服务与公网验收，阶段本地完成不等于产品可部署。
 
 2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
 
-同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式 API 流程已在 P1 接通并以 fake provider 验证，真实账户身份与收藏只读检查已执行，真实写入尚未执行；详情已有外链位置，真实 Emby 跳转待 P3。
+同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式 API 流程已在 P1 接通并以 fake provider 验证，真实账户身份与收藏只读检查已执行，真实写入尚未执行；详情已有外链位置，Emby 对象跳转仅在配置已核对的浏览器模板后启用，真实路由尚未联调。
 
 同日增加 dmhy 标题自动读取与常用资源标签：读取失败可粘贴标题、标签可手工修正，保存时一起替换当前资源。规则与 API 见 [资源标题与标签](docs/11-resource-tags.md)。已有示范数据库先运行下述 `init-demo` 升级到 `0002_resource_tags`，升级前备份；不要重建数据库。
 
@@ -23,7 +23,7 @@
 
 ## 执行入口
 
-整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T12/P3 继续。
+整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T15/P4 继续。
 
 先读 [AGENTS.md](AGENTS.md)，再按下表阅读。不要凭本 README 开始猜测同步规则。
 
@@ -77,9 +77,11 @@ uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 80
 
 在另一个终端进入 `frontend`，运行 `pnpm install --frozen-lockfile`、`pnpm dev`，访问 <http://127.0.0.1:5173>。用 `admin` 和刚才交互输入的密码登录，查看连接状态、设置及退出。未配置 Bangumi/Emby 时显示“未配置”；配置文件存在不等于已连接。正式入口已接通收藏媒体墙、搜索和五态修改，不会回退到 demo 数据。配置 Bangumi 时，通过部署配置提供个人 token 文件和 `ANITRACE_BANGUMI_USER_AGENT=ogas/AniTrace/0.1.0`（替换为自己的开发者标识），重启后在设置点击“刷新 Bangumi 收藏”；身份一致的首次完整同步成功前禁止状态写入。开启自动同步时启动后及每 15 分钟只读同步；个人 token 失效不自动刷新或降级匿名。登录截图：[桌面](docs/ui-login-dark.png)、[手机](docs/ui-login-mobile.png)。
 
-`init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。P0 迁移为 `0003_p0_foundation`；不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
+`init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。当前迁移 head 为 `0004_emby_media`，新增绑定与观察表；升级先备份、保留来源与人工标签。不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
 
 密码轮换用 `hash-password --output <new-file>` 写新文件，通过配置渠道替换后重启，撤销所有旧会话；命令不覆盖已有文件。可选 Agent token 由显式 `ANITRACE_AGENT_TOKEN_FILE` 提供至少 32 随机字节编码成的 URL-safe 值，不与浏览器 cookie 混用；未配置则关闭 Bearer。完整配置与生产 HTTPS 约束见 [运维](docs/07-operations.md)。这些是本地运行步骤，不是部署授权或公网验收。
+
+Emby 配置仍由部署渠道提供（不在浏览器输入 key）。正式设置页可刷新入库状态，详情“关联媒体”搜索电影或系列、选择具体季和可选集范围；保存后先显示未知，完成检查才更新结果。默认每 15 分钟检查已绑定目标，超过 30 分钟的观察不能作为已/未入库筛选依据。浏览器外链配置与核对步骤见 [运维](docs/07-operations.md#emby-浏览器对象链接)。
 
 ## 启动本地示范
 

@@ -86,6 +86,8 @@ def get_integrations(request: Request, session: DbSession):
         error_code = (record.error_code or ("NOT_CONNECTED" if not record.last_success_at else None)) if configured else None
         if configured and provider == 'bangumi' and record.last_success_at and record.config_fingerprint != request.app.state.collections.fingerprint:
             error_code = 'SYNC_REQUIRED'
+        if configured and provider == 'emby' and record.last_success_at and record.config_fingerprint != request.app.state.media.fingerprint:
+            error_code = 'SYNC_REQUIRED'
         state = "not_configured" if not configured else "syncing" if active else "error" if error_code else "ready"
         output.append(IntegrationStatus(provider=provider, configured=configured, state=state,
             last_attempt_at=record.last_attempt_at, last_success_at=record.last_success_at,
