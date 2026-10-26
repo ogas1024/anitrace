@@ -90,7 +90,7 @@ class Collections:
         if self.provider is None:
             if not self.settings.bangumi_token:
                 raise ApiError(503, 'NOT_CONFIGURED', '尚未配置 Bangumi 连接。')
-            self.provider = Bangumi(self.settings.bangumi_token, self.settings.bangumi_user_agent)
+            self.provider = Bangumi(self.settings.bangumi_token, self.settings.bangumi_user_agent, use_env_proxy=self.settings.bangumi_use_env_proxy)
         return self.provider
 
     def start(self):

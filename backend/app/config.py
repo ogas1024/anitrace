@@ -68,6 +68,7 @@ class Settings:
     agent_token: str | None = field(default=None, repr=False)
     bangumi_token: str | None = field(default=None, repr=False)
     bangumi_user_agent: str | None = None
+    bangumi_use_env_proxy: bool = False
     emby_base_url: str | None = None
     emby_web_url: str | None = None
     emby_token: str | None = field(default=None, repr=False)
@@ -113,6 +114,9 @@ class Settings:
         from app.providers.bangumi import validate_ua
         if bangumi and not validate_ua(user_agent):
             raise ConfigurationError("Bangumi 已配置时须提供带开发者标识的 User-Agent。")
+        proxy_value = env.get("ANITRACE_BANGUMI_USE_ENV_PROXY", "false").lower()
+        if proxy_value not in {"true", "false"}:
+            raise ConfigurationError("ANITRACE_BANGUMI_USE_ENV_PROXY 须为 true 或 false。")
         emby_base = service_url(env.get("ANITRACE_EMBY_BASE_URL"), "ANITRACE_EMBY_BASE_URL")
         emby_web = service_url(env.get("ANITRACE_EMBY_WEB_URL"), "ANITRACE_EMBY_WEB_URL")
         emby_token = read_secret(env.get("ANITRACE_EMBY_TOKEN_FILE"), "ANITRACE_EMBY_TOKEN_FILE")
@@ -132,7 +136,7 @@ class Settings:
             raise ConfigurationError("同步间隔或可信代理 CIDR 格式不正确；不允许 *。") from None
         return cls(data_dir=Path(env.get("ANITRACE_DATA_DIR", "/data")).resolve(), environment=mode,
                    public_origin=origin, admin_username=username, password_hash=password_hash,
-                   agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent,
+                   agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent, bangumi_use_env_proxy=proxy_value == "true",
                    emby_base_url=emby_base, emby_web_url=emby_web, emby_token=emby_token,
                    emby_library_ids=tuple(x.strip() for x in env.get("ANITRACE_EMBY_LIBRARY_IDS", "").split(",") if x.strip()),
                    auto_sync=sync_value == "true", sync_interval_seconds=interval, trusted_proxy_cidrs=cidrs)

@@ -105,12 +105,12 @@ def validate_ua(value: str | None) -> bool:
 
 
 class Bangumi:
-    def __init__(self, token: str, user_agent: str, *, transport=None, sleep=time.sleep, clock=time.monotonic):
+    def __init__(self, token: str, user_agent: str, *, use_env_proxy=False, transport=None, sleep=time.sleep, clock=time.monotonic):
         if not validate_ua(user_agent):
             raise ValueError('Bangumi User-Agent 须含开发者标识和 AniTrace 应用名。')
         self.client = httpx.Client(base_url='https://api.bgm.tv', follow_redirects=False,
                                    headers={'Authorization': f'Bearer {token}', 'User-Agent': user_agent, 'Accept': 'application/json'},
-                                   timeout=httpx.Timeout(15, connect=5), transport=transport, trust_env=False)
+                                   timeout=httpx.Timeout(15, connect=5), transport=transport, trust_env=use_env_proxy)
         self.sleep, self.clock = sleep, clock
         self.cooldown_until = 0.0
         self.auth_failed = False
@@ -153,7 +153,7 @@ class Bangumi:
                         raise error
                     if status in (401, 403):
                         self.auth_failed = True
-                        raise ProviderError(503, 'PROVIDER_AUTH_FAILED', 'Bangumi 凭据失效或权限不足，请检查连接。')
+                        raise ProviderError(503, 'PROVIDER_AUTH_FAILED', 'Bangumi 令牌无效、已过期或权限不足，请更新凭据后刷新收藏。')
                     if status == 404:
                         raise ProviderError(404, 'NOT_FOUND', 'Bangumi 条目或收藏不可读。')
                     if 400 <= status < 500:

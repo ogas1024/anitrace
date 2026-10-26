@@ -2,13 +2,13 @@
 
 给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
 
-**当前阶段：P0、P1 本地实现与验收完成（2026-10-26），下一步 P2。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看和服务端偏好；使用 fake 账户完成本地验收，尚未连接真实账户。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+**当前阶段：P0、P1 本地实现与验收完成（2026-10-26），下一步 P2。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看和服务端偏好；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查；尚未进行真实写入或部署。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
 示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。尚未完成 Docker、真实服务与公网验收，P0/P1 完成不等于产品可部署。
 
 2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
 
-同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式 API 流程已在 P1 接通并以 fake provider 验证，真实账户联调尚未执行；详情已有外链位置，真实 Emby 跳转待 P3。
+同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式 API 流程已在 P1 接通并以 fake provider 验证，真实账户身份与收藏只读检查已执行，真实写入尚未执行；详情已有外链位置，真实 Emby 跳转待 P3。
 
 同日增加 dmhy 标题自动读取与常用资源标签：读取失败可粘贴标题、标签可手工修正，保存时一起替换当前资源。规则与 API 见 [资源标题与标签](docs/11-resource-tags.md)。已有示范数据库先运行下述 `init-demo` 升级到 `0002_resource_tags`，升级前备份；不要重建数据库。
 
@@ -57,15 +57,19 @@
 
 ## 启动本地正式入口
 
-依赖安装见下节；以下在 `backend` 目录执行。使用独立的 `data/production`，示例仅配置本地登录，不含任何外部 token。环境变量由进程读取，不自动加载 `.env`。
+依赖安装见下节；以下在 `backend` 目录执行。使用独立的 `data/production`。首次在项目根目录复制 `config/development.env.example` 为 `config/development.env`（已存在时不覆盖）；示例仅含格式和非秘密配置。本机配置与 `secrets/` 均被 Git 忽略，真实令牌通过 `_FILE` 引用，环境变量由进程读取，不自动加载根目录 `.env`。完整存放、换新与代理步骤见 [凭据与代理](docs/07-operations.md#本地配置与凭据存放)。
 
 ```bash
 cd backend
 uv sync --frozen
 mkdir -p data/production
+# 已存在时保留本机配置，不重新覆盖。
+if [ ! -e ../config/development.env ]; then
+  cp ../config/development.env.example ../config/development.env
+fi
 uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash
 set -a
-source ../config/development.env.example
+source ../config/development.env
 set +a
 uv run --frozen python -m app.cli init
 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log

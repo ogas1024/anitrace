@@ -295,3 +295,12 @@ def test_configured_provider_is_not_a_successful_connection(settings):
         item = client.get("/api/v1/integrations").json()[0]
         assert item["configured"] is True and item["state"] == "error" and item["error_code"] == "NOT_CONNECTED"
         assert item["last_success_at"] is None
+
+
+def test_bangumi_environment_proxy_is_explicit_opt_in(configured_env, monkeypatch):
+    assert Settings.from_env().bangumi_use_env_proxy is False
+    monkeypatch.setenv('ANITRACE_BANGUMI_USE_ENV_PROXY', 'true')
+    assert Settings.from_env().bangumi_use_env_proxy is True
+    monkeypatch.setenv('ANITRACE_BANGUMI_USE_ENV_PROXY', 'invalid')
+    with pytest.raises(ConfigurationError, match='ANITRACE_BANGUMI_USE_ENV_PROXY'):
+        Settings.from_env()

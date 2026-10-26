@@ -131,3 +131,31 @@ def test_search_rejects_other_subject_types_and_subject_id_mismatch():
     with pytest.raises(ProviderError):
         provider.subject(101)
     provider.close()
+
+
+@pytest.mark.parametrize('enabled,bypass,expected', [(False, False, 'direct'), (True, False, 'proxy'), (True, True, 'direct')])
+def test_opt_in_environment_proxy_routes_requests_and_honors_no_proxy(monkeypatch, enabled, bypass, expected):
+    import httpx._client
+    for key in ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy'):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv('HTTPS_PROXY', 'http://proxy.fixture:7890')
+    if bypass:
+        monkeypatch.setenv('NO_PROXY', 'api.bgm.tv')
+    calls = []
+    def handler(route):
+        def respond(request):
+            calls.append(route)
+            assert request.url.host == 'api.bgm.tv'
+            assert request.headers['Authorization'] == 'Bearer synthetic-secret'
+            return httpx.Response(200, json={'id': 7, 'username': 'fixture'})
+        return respond
+    # Replace only the network transport. Real HTTPX chooses mounts from the
+    # configured environment; the suite remains unable to contact real hosts.
+    def transport_factory(*args, **kwargs):
+        route = 'proxy' if kwargs.get('proxy') else 'direct'
+        return httpx.MockTransport(handler(route))
+    monkeypatch.setattr(httpx._client, 'HTTPTransport', transport_factory)
+    provider = Bangumi('synthetic-secret', 'ogas/AniTrace/0.1.0', use_env_proxy=enabled)
+    assert provider.me().id == 7
+    assert calls == [expected]
+    provider.close()

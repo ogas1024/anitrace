@@ -12,7 +12,7 @@
 
 ## 2. 配置契约
 
-实现支持 `_FILE` 方式读取显式提供的秘密，不自动搜索凭据或加载 `.env`。下面是配置键名；本地正式运行模板见 [development.env.example](../config/development.env.example)，不含真实值。P0 读取并校验同步配置，自动同步任务由 P1/P3 接通后才启动。
+实现支持 `_FILE` 方式读取显式提供的秘密，不自动搜索凭据或加载 `.env`。下面是配置键名；本地正式运行模板见 [development.env.example](../config/development.env.example)，不含真实值。P0 读取并校验同步配置，P1 已接通 Bangumi 自动同步；Emby 仍待 P3。
 
 | 配置 | 含义/默认 |
 |---|---|
@@ -24,6 +24,8 @@
 | `ANITRACE_AGENT_TOKEN_FILE` | 可选，独立的高熵 AniTrace Agent token 文件；启动读取，缺省关闭 Bearer 访问；轮换后重启使旧值失效 |
 | `ANITRACE_BANGUMI_TOKEN_FILE` | 用户从官方入口提供的个人 Access Token；未配置时只显示连接提示；到期/撤销后手工更新，不假设存在 refresh token |
 | `ANITRACE_BANGUMI_USER_AGENT` | 开发者个人标识＋应用名；分发时加版本号，开源时加真实项目主页；私有项目不要求主页，不使用库默认 UA |
+| `ANITRACE_BANGUMI_USE_ENV_PROXY` | 默认 false；true 时仅 Bangumi 客户端使用 HTTPX 标准代理环境变量；不开启则忽略代理环境 |
+| `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 配合上述开关；HTTPS API 通常使用 `HTTPS_PROXY=http://代理主机:端口`，NO_PROXY 为绕过名单 |
 | `ANITRACE_EMBY_BASE_URL` | NAS 内部 API 地址，明确是否含 `/emby` 前缀，适配器统一处理 |
 | `ANITRACE_EMBY_WEB_URL` | 可选，用户浏览器可访问的 Emby Web 地址，与 API 地址分开；P3 核对实际版本的对象路由后生成深链，未配置则不显示 Emby 跳转 |
 | `ANITRACE_EMBY_TOKEN_FILE` | 专用 Emby API key |
@@ -33,6 +35,69 @@
 | `ANITRACE_TRUSTED_PROXY_CIDRS` | 明确代理地址范围，默认空；不能无条件信任 `*` |
 
 这些秘密由用户/部署渠道提供，不由执行模型去搜已有文件。示例文件只放占位或空值。配置切换后的账号/服务器身份校验见接入文档。
+
+### 本地配置与凭据存放
+
+本地采用三个层次：
+
+| 文件 | 内容 | Git |
+|---|---|---|
+| `config/development.env.example` | 配置格式、非真实地址示例、占位符 | 提交 |
+| `config/development.env` | 本机端口、代理、开发者 UA、秘密文件路径；从 backend 目录显式 source | 忽略 |
+| `secrets/bangumi-access-token`、`secrets/emby-api-key` | 各文件只有一项真实凭据，允许结尾换行；不是 KEY=value | 整个 secrets 目录忽略 |
+
+秘密目录权限 0700、秘密文件 0600。首次使用从模板复制本机配置，之后保留它，不每次从模板覆盖。模板不是自动加载入口，也不是全部配置都经过真实服务验证的证明。2026-10-26 用户提供的根目录 `.env` 已经无回显地拆分到两个文件；原文保存在 `secrets/legacy-env-*.backup`，当前根 `.env` 只有说明注释。后续请更新专用秘密文件，不再往根 `.env` 放明文凭据。
+
+从 `backend/` 运行时，主要配置是：
+
+```bash
+ANITRACE_BANGUMI_TOKEN_FILE=../secrets/bangumi-access-token
+ANITRACE_BANGUMI_USER_AGENT='your-developer-identity/AniTrace/0.1.0'
+# 提供可达 API 地址并进入 Emby 阶段后，再同时启用下面两项：
+# ANITRACE_EMBY_BASE_URL=http://emby:8096
+# ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
+```
+
+只具备 Emby key 不等于 Emby 已接入；缺地址时保持上述两项禁用。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
+
+### Bangumi 令牌过期与换新
+
+本次用户生成的个人 Access Token 选择了 **365 天**有效期。这是本次凭据的选项，不是程序保证的统一有效期。以官方页面实际到期时间为准；目前不存储到期日、不基于配置时间猜测到期、不自动续期。
+
+过期、撤销或无效 token 通常使上游返回 401；权限不足可能返回 403。AniTrace 统一转换为 **HTTP 503 + `PROVIDER_AUTH_FAILED`**，消息为“Bangumi 令牌无效、已过期或权限不足，请更新凭据后刷新收藏。”设置页显示连接异常，同步操作含该错误。不能单凭此错误断言一定已经到期；先核对有效期、复制是否完整以及授权。它不会撤销本地登录、清空收藏缓存，自动外部任务会暂停；不降级匿名、不套用 OAuth refresh token。
+
+换新步骤：
+
+1. 登录同一个 Bangumi 账号，在[官方个人令牌入口](https://next.bgm.tv/demo/access-token)重新生成 Access Token。该入口由[官方 API 仓库](https://github.com/bangumi/api/blob/master/open-api/api.yml)列出；当前场景不需注册第三方 OAuth 应用。
+2. 在本机将项目 `secrets/bangumi-access-token` 的全部内容替换为新 token（只有 token 本身，无变量名或引号），保持 0600；`config/development.env` 中的 `_FILE` 路径通常不需要改。不要提交或发到聊天。
+3. 重启正式后端，使它重新读取文件；仅修改文件不会让正在运行的进程自动换 token。换新后保留旧收藏，但连接显示 SYNC_REQUIRED，先在设置“刷新 Bangumi 收藏”。
+4. 身份一致且完整只读同步成功后才恢复收藏写入。若返回 IDENTITY_CHANGED，说明新 token 指向另一账号，应停止检查配置，不把两个账号合并。
+5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`；运行步骤在 P4 验证，不在本轮部署。
+
+### 出站代理与 NAS 网络
+
+当前 Bangumi API 客户端默认不信任代理环境；本轮新增显式开关。根据 [HTTPX 官方环境变量说明](https://www.python-httpx.org/environment_variables/)和[代理说明](https://www.python-httpx.org/advanced/proxies/)，本机可使用：
+
+```bash
+ANITRACE_BANGUMI_USE_ENV_PROXY=true
+HTTPS_PROXY=http://127.0.0.1:7890
+HTTP_PROXY=http://127.0.0.1:7890
+NO_PROXY=localhost,127.0.0.1,::1
+```
+
+HTTPS 目标通常仍通过 `http://` HTTP CONNECT 代理；代理 URL 协议不是目标站点协议。该开关只应用于 Bangumi provider；没有把来源抓取或未来 Emby 客户端改成全局代理，也不关闭 TLS 验证、不跟随重定向、不把 token 放到代理 URL。启用 HTTPX 环境配置时也会接受它支持的证书环境配置；不要设置不可信的 SSL_CERT_FILE/SSL_CERT_DIR。当前没有安装 SOCKS 依赖，示例使用 HTTP 代理。
+
+用户确认本机监听 `127.0.0.1:7890`，局域网对应地址为 `10.1.1.20:7890`。未来 NAS 容器需用可从容器访问的局域网代理，例如 `HTTPS_PROXY=http://10.1.1.20:7890`；要求代理允许来自 NAS 的局域网连接、主机在线且防火墙允许。当前没有更改代理软件、监听或防火墙，也没有验证 NAS 到该代理的链路。容器中的 127.0.0.1 指容器本身，不能直接复用 Mac 本机地址。
+
+Emby 同在 NAS 时，地址选择取决于部署网络：
+
+- `http://emby:8096`：AniTrace 与 Emby 加入同一个自定义 Docker 网络，并且 `emby` 是有效服务名或网络别名时可用；同 NAS 本身不保证此名称能解析。
+- `http://127.0.0.1:8096`：NAS 主机进程或采用 host 网络的 AniTrace 才可能指向 NAS 主机上的 Emby；普通桥接容器里指向自身。
+- `http://<NAS-LAN-IP>:8096`：Emby 端口已发布且允许访问时可作为桥接容器或 Mac 的候选地址；不能把代理主机 IP 自动当成 NAS IP。
+
+将内部 Emby 主机名/IP 加入 NO_PROXY 方便后续采用标准代理环境的工具；AniTrace 当前只为 Bangumi 启用该开关。`ANITRACE_TRUSTED_PROXY_CIDRS` 则用于入站 Caddy/XFF，与出站 HTTP 代理无关。
+
+Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/how-tos/use-secrets/)把秘密以文件挂到 `/run/secrets/`，环境只放路径与普通配置。不能在 Dockerfile、镜像层或 Compose environment 中内嵌真实 token。应用尚无可部署镜像/Compose，本段是后续部署约束，不是部署完成记录。
 
 ## 3. 公网登录
 
@@ -105,6 +170,8 @@ Homelab 现有备份系统最终应收集一致性快照；新增周期任务按
 |---|---|
 | AniTrace API 返回 401 | 区分浏览器会话失效与 Agent token 无效；重新登录或通过部署渠道检查配置，不输出凭据 |
 | 返回 AUTH_METHOD_CONFLICT | 请求同时带了会话 Cookie 和 Bearer；调用方只保留一种认证方式 |
+| PROVIDER_AUTH_FAILED（HTTP 503） | 令牌无效/过期/权限不足；按本页“Bangumi 令牌过期与换新”更新秘密文件并重启，完成只读同步；不撤销本地登录 |
+| UPSTREAM_UNAVAILABLE（HTTP 502/503） | 先排查代理、DNS、网络与 TLS，不据此认定令牌到期；不关闭证书验证 |
 | Bangumi 认证或账号身份检查失败 | 在集成状态中确认失败类别；更新配置后重新做身份检查和只读同步，不清空本地记录 |
 | 收藏修改结果 uncertain | 查看操作状态并只读同步确认；不要重复点击或换幂等键强行重发 |
 | Emby 显示 unknown/stale | 检查 Emby 可达性、凭据、库范围和最近成功扫描时间；完整刷新后再判断，不能据此删来源或关联 |

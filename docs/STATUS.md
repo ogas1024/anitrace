@@ -12,14 +12,14 @@
 | P0 | T00–T04 本地实现与验收完成：配置/初始化、session/CSRF/限流、Agent Bearer/OpenAPI、正式客户端、数据迁移和重启恢复；见本轮证据与[专项自审](reviews/p0-auth-2026-10-26.md) |
 | P1 | T05–T09 本地实现与 fake 账户验收完成；[专项自审](reviews/p1-bangumi-2026-10-26.md)，没有独立审查或真实账户验收 |
 | P2–P5 | 未完成；已有来源编辑可在 P2 复用，仍须按阶段验收 |
-| 真实 Bangumi/Emby/115 | 只读取过公开 Bangumi 元数据/海报；未连接账户，未读写真实收藏/Emby/115 |
+| 真实 Bangumi/Emby/115 | Bangumi 身份与全部动画收藏只读扫描通过（12 页、570 条），未落库/未写入远端；Emby key 已本地保存，未连接 Emby/115 |
 | Docker/NAS/Caddy、公网 | 未实现或未执行 |
 | Git | 签名基线 333551e、P0 bb1ee58；P1 使用 work/p1-bangumi 分支，已验证结果按工作流签名提交并本地整合，最终哈希见交付消息；无远端、未推送 |
 
 ## 下一步
 
 1. 本轮用户授权 P1 已完成本地闭环；下一阶段为 T10/P2，复用正式资源编辑并完成轻量界面验收。尚未授权 P2/完整产品开发。
-2. 正式 Bangumi 适配使用固定版本官方公开 v0 契约；真实账户只读/写入分别 not_run，不自动查找凭据或连接账户。
+2. 正式 Bangumi 适配使用固定版本官方公开 v0 契约；本轮获用户提供凭据授权，已做身份与完整分页只读检查。真实写入仍 not_run；后续未获授权不自动读取其它凭据。
 3. 无数据库迁移或现用数据改动；所有本轮写入在独立临时生产身份库。8000/5173 原示范未切换成正式实例。
 4. 媒体、导出/完整备份恢复、Docker 与公网仍为 P3/P4；真实服务、远端与部署分别授权。
 
@@ -161,3 +161,17 @@
 - 本地实现/fake 验收完成；真实账户只读、真实写入、Emby/115/NAS、Docker/Caddy/DNS、公网、远端 PR/推送均 not_run。不能称为完整第一版可部署。临时浏览器响应拦截已清除、视口已恢复；临时验收服务收尾后停止，保留数据而不删除。
 
 - 最终检查：后端 `uv run --frozen --offline pytest -q` **202 passed**，保留原有一条 Starlette TestClient/httpx 上游弃用警告；前端 `pnpm test` **21 passed**，`pnpm build` TypeScript/Vite 通过；`uv run scripts/check_docs.py`：5 合法示例、17 非法输入拒绝、187 本地链接通过；`git diff --check` 通过。测试禁止真实 HTTP 传输。
+
+
+## 2026-10-26 凭据整理、续期说明与代理
+
+- 用户明确将两个凭据放入根 `.env` 并要求迁入模板对应方案；一次性本地程序处理 BGM_ACCESS_TOKEN/EMBY_API_KEY，全程不输出值、不执行文件里的 shell 内容。分别写入 Git 忽略的 `secrets/bangumi-access-token` 与 `secrets/emby-api-key`，逐项读回一致、0600；目录 0700。原 `.env` 移入 secrets 下的受保护备份，当前根 `.env` 只含说明；没有删除原始凭据。
+- 从模板建立 Git 忽略的 `config/development.env`，仅存普通配置和 `_FILE` 路径。修正模板 UA 为开发者/AniTrace/版本；本地启用 Bangumi 配置、关闭自动同步。管理员哈希尚未初始化，未启动正式应用或创建用户密码。
+- 新增 `ANITRACE_BANGUMI_USE_ENV_PROXY`，默认 false；显式 true 才让 Bangumi HTTPX 使用 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY/NO_PROXY，保留 TLS 验证和重定向拒绝。其余 provider 未改为全局代理。测试验证默认直连、显式代理和 NO_PROXY 的实际 transport 选择。
+- 用户确认本机 HTTP 代理 127.0.0.1:7890，局域网地址 10.1.1.20:7890；本机配置已采用前者。文档解释 NAS 容器应使用可达局域网代理，以及 Emby 的 loopback、同网络服务名和 NAS LAN 地址的不同前提。未更改代理软件、Docker 网络、NAS 或防火墙，也未验证 NAS 到该代理的链路。
+- 用户本次 Bangumi token 选择 365 天；仅记录所选有效期，不猜精确到期日。补齐 PROVIDER_AUTH_FAILED（503，上游401/403的统一分类）、官方令牌入口、替换秘密文件、重启后只读同步、Compose secret 文件与容器重新创建说明。个人 token 不自动使用 OAuth refresh。
+- 真实只读：通过本机代理调用官方 /v0/me 与动画收藏列表，身份成功、12 页共570条、分页身份/重复/总量校验通过。未输出令牌/账号详情，未发送收藏写入或 Emby 请求，未改本地数据库；这不是正式页面登录或写入验收。
+- Emby key 已妥善保存；因最终 API 地址与 Docker 网络尚未确认，配置仍禁用，P3 未实现；没有把凭据存在写成服务已连接。
+- 本轮日常 Git 在 `work/config-secrets-proxy` 处理，签名提交与本地整合；本机配置、秘密、备份与真实数据不纳入 Git。未 push/PR、未部署。
+
+- 本轮检查：后端 `uv run --frozen --offline pytest -q` **206 passed**，保留原有一条上游弃用警告；文档检查 5 合法/17 非法示例与 189 个本地链接通过；`git diff --check` 通过。未改前端，未重复运行前端套件；真实只读检查与自动化 fake 套件分开记录。
