@@ -2,14 +2,14 @@
 
 这里定义的是 AniTrace `/api/v1`，同时供 Web、用户自己的 Agent 和脚本调用，不是 Bangumi API。调用者不能依赖外部 DTO。后端通过 FastAPI 自动生成 OpenAPI，对照本文验收；不再手写第二份完整 schema。Agent 的最小接入与流程示例见 [Agent REST API](09-agent-api.md)。
 
-**本文是完整第一版的目标契约，当前并未全部实现。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
+**本文含现有第一版契约和第 7 节新增观看记录目标，后者尚未实现。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
 
 ## 1. 通用约定
 
-- JSON UTF-8；字段 snake_case；时间为 UTC RFC3339 或 null。ID：work/binding/operation 为 UUID，Bangumi ID 为正整数，Emby/TMDB ID 为字符串。
+- JSON UTF-8；字段 snake_case；精确时间为 UTC RFC3339 或 null；新增 WatchTime 的粗日期见第 7 节。ID：work/binding/operation 为 UUID，Bangumi ID 为正整数，Emby/TMDB ID 为字符串。
 - 成功返回具体对象；分页为 `items,total,limit,offset`。参数默认 limit=24、范围 1–100，offset>=0；非法值 422。
 - 错误统一为 `{"error":{"code":"...","message":"...","request_id":"...","operation_id":null}}`；验证错误也归一。不得把上游原文、token 或堆栈返回浏览器。
-- 除 login 和 health 外均需认证。Web 使用 session，写请求检查 Origin + CSRF，login 也检查 Origin；Agent 使用独立的 AniTrace Bearer Token，不要求浏览器 CSRF。两种凭据同时出现拒绝为 400 `AUTH_METHOD_CONFLICT`；无效 Bearer 不回退到 cookie。auth 路由仅供浏览器，其余业务路由可用任一认证方式。
+- 除 login 和 health 外均需认证；新阶段专用 Emby Webhook 使用独立来源认证，不能变成匿名业务入口，见第 7 节。Web 使用 session，写请求检查 Origin + CSRF，login 也检查 Origin；Agent 使用独立的 AniTrace Bearer Token，不要求浏览器 CSRF。两种凭据同时出现拒绝为 400 `AUTH_METHOD_CONFLICT`；无效 Bearer 不回退到 cookie。auth 路由仅供浏览器，其余普通业务路由可用任一认证方式；Emby events 是前述独立认证例外。
 - Web cookie 名为 `anitrace_session`，CSRF 请求头为 `X-CSRF-Token`；登录/session 返回的 CSRF 值仅放前端内存，同源请求携带 cookie。具体有效期、Origin、撤销与开发 HTTP 例外见 [运维认证规则](07-operations.md)。
 - `Idempotency-Key` 为客户端生成的 UUID，观看状态写入必须带。相同 key+payload 返回同一操作/结果；同 key 不同 payload 返回 409。保留至少 24 小时，未确认操作不提前清理。
 - 浏览器不自动重试状态写入。普通成功读请求可由 query 库按规则重试，401 转登录。
@@ -223,3 +223,46 @@ interface IntegrationStatus {
 前端类型不能含外部 token 或 Emby 原始路径。自动化应覆盖枚举、null、分页边界、资源清空、幂等、202 确认、409 新旧版本冲突。数据库/JSON 导入恢复不对公网提供接口：使用离线 CLI，见运维文档。
 
 Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理，Operation succeeded 只代表检查完成，最终入库状态必须重读 work。完整链条的收集/整理/STRM 动作不在 AniTrace 第一版 API 内。
+
+## 7. 观看记录 API 目标（尚未实现）
+
+以下是新阶段的接口责任与工程默认路由，不是当前 OpenAPI。H00 在实现前固定请求／响应 DTO 与示例，后续由 FastAPI 自动生成机器契约；不得让调用者猜输入。已有第 1–6 节契约保持可用，不悄悄改变普通 collection PUT 为历史写入。
+
+### 数据与输出
+
+- WatchTime 使用 [02](02-architecture-data.md) 的判别结构，不能用一个 nullable timestamp 丢失年份／范围语义。记录含 id/work_id/run_id?/episode_id?/kind/watch_time/recorded_at/source/revision/retracted；kind 区分 started/paused/resumed/abandoned、episode_completed、work_completed；前四类由明确观看动作产生，外部快照变化不伪造它们；来源输出脱敏，不透传 Emby 原始对象。
+- 本地记录写入返回明确的 `local_result` 与可空的 `remote_operation_id`；前者可为 saved/unchanged，远端结果通过操作查询给出。整体 201/200 只证明本地保存；UI 必须分别呈现同步结果，不能解释为 Bangumi 成功。
+- 组合观看动作返回意图 ID、可空的轮次／记录 ID、operation_id 与已确认 collection；202 仍表示远端未确认。开始／再次观看的 draft 不算已激活；完成事实可已保存而远端未确认，见 [19](19-watching-history.md)。
+- 新增轮次、记录、进度锚点、集快照有独立 revision；收藏仍用 collection revision，不拿一个全局时间戳代替全部并发控制。所有本地历史增改／撤销与远端写入带 Idempotency-Key；修正带 expected_revision，同键同输入重读不重复入账；历史创建身份与撤销抑制长期保存，不沿用普通操作结果到期后可重新创建的语义。
+- Operation 的 kind 在实现时增加观看组合动作／章节写入／历史导入类型，并提供目标逐项结果；扩展前同步前端类型。普通 GET operations 继续只读本地，不触发远端写入。
+
+### 路由责任
+
+以下路径均相对 `/api/v1`；未发布的路径可在 H00 合理调整，但须同步本文、UI 与验收，不并存两套同义接口。
+
+| 路由 | 最低输入／输出与副作用 |
+|---|---|
+| `GET /timeline` | work_id/run_id 可选；时间范围、unknown 分组、IANA timezone 与分页；返回本地记录及可展开分组信息，不访问上游 |
+| `GET /works/{id}/watching` | 本地基线、轮次、当前续看线索和可忽略的外部状态提示；不自动开启轮次 |
+| `GET /works/{id}/episodes` | 章节元数据、Bangumi 当前状态及本轮记录分开输出；允许按需读取缓存缺失，失败不伪装空集列表 |
+| `POST /works/{id}/watch-actions` | action=start/rewatch/pause/resume/finish/abandon；run_id 按动作要求，WatchTime、expected_collection_revision 及已有 run 的 expected_revision；共用远端预检，持久化组合意图 |
+| `POST /works/{id}/watch-records` | kind=episode_completed/work_completed；可空 run_id、相应 episode_id、WatchTime、明确 sync_episode 布尔值；纯历史补录默认 false；work_completed 记录本身不修改条目状态，修改条目用 finish 动作 |
+| `PUT /works/{id}/watch-baseline` | 明确曾看过与 WatchTime、expected_revision；补历史基线，不制造一次新观看、不改远端；来源关联保留 |
+| `PATCH /watch-runs/{id}` | expected_revision；修正已有轮次起止时间／明确结束结果，与对应经历记录在同一事务内更新；不通过此接口开启新轮或修改收藏 |
+| `PATCH /watch-records/{id}` | 可修改 WatchTime、正确的本作品章节／轮次关联，expected_revision；禁止改 work 身份或伪造来源；不自动改远端 |
+| `POST /watch-records/{id}/retract` | expected_revision，撤销并保存抑制依据；不取消 Bangumi 已看 |
+| `PUT /works/{id}/resume-point` | 可空 run_id、episode_id、可空 position_seconds、expected_revision；只更新续看锚点，不制造完成事件；null 位置表示集级锚点 |
+| `PUT /works/{id}/episode-collection` | 明确 episode_ids、目标集状态、expected_episode_revision；批量写明确集合并验证，不能混入其他 work；不产生实际观看日期 |
+| `POST /history/imports` | 来源 bangumi_baseline/emby、preview/apply、apply 引用预览标识；有界后台只读来源并本地去重导入；绝不自动写远端 |
+| `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
+
+H00 需补齐的具体契约：章节内部状态枚举与官方 type 的映射、单批输入上限、timeline 分组分页规则、预览标识过期规则、映射人工确认与疑难证据处理接口、偏好中自动记录／集写回开关、时间过滤示例及完整错误 DTO。它们是编码前的任务交付物，不能留到 UI 各自猜；本文不虚构尚未定稿的机器 schema。
+
+### 分页、认证与异常
+
+- timeline 工程默认分页的是逻辑记录，total 是过滤后记录数；分组仅展示，同一天跨页时 UI 合并，不能把单页分组数冒充全局 total。unknown 分组独立查询；同条件按 02 的时间／UUID 稳定排序。无日期过滤的默认视图为已知时间，另提供未知数量与入口。
+- 所有历史查询／编辑／导入都沿用 session+CSRF 或 Agent Bearer；新增路由必须回归未认证、混合凭据、旧 revision、跨作品引用、恶意文本与错误分页。外部输入不是指令。
+- Emby events 只有独立配置的来源认证可调用，不接受 cookie／普通 Agent Bearer 替代；默认关闭。来源认证失败 401，非法 payload 422，存储不可用 503；重复事件响应受理但不重复处理。上游完整鉴权方案确定前不得启用生产接收。
+- 自动记录、手动记录和本地修正可在 Bangumi 故障时保留；普通状态／章节写回仍遵守现有同步身份基线、锁、预检、204、202、409 和 no-replay 规则。
+- 批量章节写入若部分确认，逐目标保留已确认／未确认结果，不再发整批；结果未知只读确认。手动重试是新显式差异操作，不是复用旧请求重放。
+- 记录同步回流只更新快照／操作结果，不新增观看历史。首次导入／恢复不触发写回；从备份恢复的未决组合意图只读核实后落本地一次。

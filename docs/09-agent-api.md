@@ -13,7 +13,7 @@
 - 按 Bangumi ID 找条目，以及现有的收藏、来源、媒体关联、同步查询接口。
 - FastAPI 自动生成的 OpenAPI 和几段调用示例。
 
-不做细分 scopes、多 token 管理平台、能力发现接口、MCP、Webhook、事件总线、全链路任务引擎或额外审计系统。现有同步 Operation 继续使用，不另建一套 Agent 任务系统。
+不做细分 scopes、多 token 管理平台、能力发现接口、MCP、通用 Webhook 平台、事件总线、全链路任务引擎或额外审计系统。现有同步 Operation 继续使用，不另建一套 Agent 任务系统。
 
 ## 2. 各自负责什么
 
@@ -34,7 +34,7 @@ Agent 请求使用 `Authorization: Bearer <ANITRACE_AGENT_TOKEN>`。这是 AniTr
 
 token 等同本人的业务 API 权限，包含写收藏与导出，应只交给自己的受信任 Agent；它不授予 115、Emby 写操作或任意命令执行能力。使用恒定时间比较，不记录 token，不放 URL、前端或导出。轮换文件并重启应用使旧 token 失效。
 
-浏览器继续用 session cookie + CSRF/Origin。Bearer 请求不要求浏览器 CSRF；同时携带 Bearer 和 session cookie 返回 400 `AUTH_METHOD_CONFLICT`，无效 Bearer 返回 401，不能降级使用 cookie。登录/退出/会话接口仍是浏览器专用；其余业务接口接受任一认证方式。
+浏览器继续用 session cookie + CSRF/Origin。Bearer 请求不要求浏览器 CSRF；同时携带 Bearer 和 session cookie 返回 400 `AUTH_METHOD_CONFLICT`，无效 Bearer 返回 401，不能降级使用 cookie。登录/退出/会话接口仍是浏览器专用；其余普通业务接口接受任一认证方式；新增 Emby events 使用独立来源认证，见文末扩展目标。
 
 公开健康检查不变。机器文档 `GET /api/v1/openapi.json` 要求认证，但生产不能将其一并关闭；Swagger 页面可关闭。不需要 Agent 去登录网页拿 cookie。
 
@@ -106,3 +106,9 @@ Content-Type: application/json
 ## 7. 交付标准
 
 无需打开 Web 页面，使用测试 token 调用 API 就能完成：定位条目→读写当前来源→设置绑定→触发检查→查询结果。自动生成的 OpenAPI 能准确描述这些接口；错误认证、未知条目和上游不可用能返回明确 JSON 错误。接口可用性用 fake provider 验收，真实链路另行授权测试。
+
+## 观看记录扩展目标（尚未实现）
+
+Web 与受信任 Agent 继续共用 [04 第 7 节](04-api.md#7-观看记录-api-目标尚未实现) 的普通 REST。Agent 可显式补录／修正历史、设置续看点、开启再次观看、确认本轮完成或同步集状态；不得把用户说“以前看过”解释成今天看完。操作的 WatchTime／来源／远端副作用必须清楚，复用幂等键和只读恢复。
+
+“本地已保存”与“Bangumi 已同步”分别报告；补录默认不写远端，执行组合动作才按其明确语义改条目。禁止直接改数据库、依赖私有时间线或通过重置已看集制造多刷记录。Emby 专用入站认证不使用普通 Agent token，也不扩展成通用 Webhook／MCP 平台。历史读写不是允许 Agent 自行修改真实服务的授权。
