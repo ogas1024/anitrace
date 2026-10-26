@@ -136,7 +136,7 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 
 ## 4. 新增观看接入目标（尚未实现）
 
-以下只用于 [观看记录阶段](19-watching-history.md)，不宣称现有 provider 已支持。2026-10-26 查阅公开资料；真实章节写入和播放器事件均未验收。
+以下只用于 [观看记录阶段](19-watching-history.md)，不宣称现有 provider 已支持。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；真实章节读写和播放器事件均未验收。
 
 ### Bangumi 章节协议
 
@@ -150,7 +150,20 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 | `PUT /v0/users/-/collections/-/episodes/{episode_id}` | 只写 `{type}`；所属条目须已收藏，成功 204 |
 | `PATCH /v0/users/-/collections/{subject_id}/episodes` | 一次明确操作批量写 `{episode_id:[...],type}`；文档说明会重新计算条目完成度，实际副作用需验收 |
 
-依据：[官方 v0 定义](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)。章节集合的 type 与条目五态是不同枚举，H00 应按官方当前定义固定原始 fixture／内部映射，不混用。章节收藏 updated_at 的公开定义为 Unix 秒，0 表示未知／未记录；这是状态更新时间，不自动转为观看时间。动画进度使用章节接口，不通过条目 ep_status 写数字；批量操作提交明确 ID，不假定“看到”是独立的上游枚举。
+依据：[官方 v0 定义](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)。章节集合的 type 与条目五态是不同枚举，H00 固定的 fixture／内部映射见下表，不混用。章节收藏 updated_at 的公开定义为 Unix 秒，0 表示未知／未记录；这是状态更新时间，不自动转为观看时间。动画进度使用章节接口，不通过条目 ep_status 写数字；批量操作提交明确 ID，不假定“看到”是独立的上游枚举。
+
+H00 协议基线固定为官方提交 [65d29cff](https://github.com/bangumi/api/blob/65d29cff2331e08c0110d30d515f7f1b6488f845/open-api/v0.yaml)，SHA-256 `5a7ddb7ddec132293b1aa08102e6ac63e31b2925574658e927d6f931df2519da`；[合成原始响应与写入样本](contracts/bangumi-episodes.fixture.json) 是按该协议编写的 fixture，不是真实账户抓包。章节内部枚举固定如下，禁止复用条目五态映射：
+
+| 上游 EpisodeCollectionType | 内部 episode_status | 含义 |
+|---|---|---|
+| 0 | uncollected | 未收藏；不是快照缺失或读取失败 |
+| 1 | wish | 想看 |
+| 2 | completed | 看过 |
+| 3 | dropped | 抛弃；不是条目枚举中的在看 |
+
+章节内容类型另存 `episode_type`：0 正篇、1 SP、2 OP、3 ED、4 预告／宣传／广告、5 MAD、6 其他。`sort` 保留有限非整数值，身份始终用 episode ID。未知状态值使本次快照失败并保旧，不映射成未看。列表中的 `Episode` schema 未声明必需 `subject_id`，归属由按 subject 查询的完整集合建立；若响应带该字段则必须一致。独立来源的 episode ID 必须通过该集合或 `GET /v0/episodes/{episode_id}` 的 `EpisodeDetail.subject_id` 核验，不能信任客户端归属或列表下标。
+
+单集 PUT 与批量 PATCH 成功均为无 JSON 的 204。PATCH 文档明确会重算条目完成度，但没有保证五态是否不变；PUT 也不能据文档沉默推断没有副作用。H02 用替身验证前后条目读取及保护路径；真实写入副作用仍是独立未验项。观察到五态意外变化时保存实际快照、标记 `EPISODE_SIDE_EFFECT` 并停用该写路径，不自动改回五态。没有证据前不宣称真实集写回已安全验收。
 
 [官方时间线讨论](https://github.com/bangumi/api/issues/210) 提及 next.bgm.tv/p1 的时间线；[官方分层说明](https://github.com/bangumi/dev-docs/blob/master/README.md) 将其归为网站私有接口、无兼容性保证。当前查阅的公开 v0 没有 timeline 端点。新功能不调用 p1、不采集网站 Cookie、不抓取时间线页面，不按重复动态推断多刷；可保留用户可访问的官网外链。
 
@@ -163,6 +176,18 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 - 本地时间线查询零上游请求；Emby 心跳／暂停／拖动零 Bangumi 请求；只有有效完成引发必要的章节差异同步。轮询、导入、恢复均不发送远端写入。
 - 共享限流冷却，429 遵守 Retry-After；未提供时沿已有退避。无官方固定速率配额结论。写入前持久化意图，未知结果只读核实，不自动重放；已明确未同步由用户另发显式差异同步。
 - 集写入必须验证没有意外修改条目五态；若官方实际副作用不满足手动完成要求，停用有问题的自动路径并记录，不用反复纠正五态维持表面一致。
+
+H00 固定以下本地预算，均为工程默认，不是官方配额：
+
+| 场景 | 上限与失败处理 |
+|---|---|
+| 单作品完整章节读取 | page size=100；最多 20 页／2000 章；整段 15 秒、最多 24 次 HTTP 尝试（含重试），先到者结束；单响应沿用 2,000,000 bytes。offset 按实际行数推进；重复 ID、总量／offset 矛盾、提前空页一律失败保旧；合法的 total=0 可提交空集合 |
+| 缓存与同目标合并 | 元数据 24 小时、章节状态 15 分钟；相同 work 的并发读取共用一次结果。已收藏作品的章节收藏页含元数据，无需再读一套列表；未收藏只读公开元数据，状态为未知而非全 0 |
+| 15 分钟后台周期 | 仅当前 watching 且有 active 本轮的作品，按最早检查时间轮转；每轮最多 3 个 work／30 次 HTTP 尝试／45 秒；不额外扫描全部旧看过。未开始 work 保留待刷新；某 work 中途超限不提交半份快照 |
+| 显式集写入 | 单次 1–100 个唯一 ID；整段 30 秒、最多 24 次 HTTP 尝试；全量归属核验超预算时写前拒绝，允许先显式刷新。预检无差异则零写；一个 ID 用 PUT、多个差异 ID 用一次 PATCH；写请求永不重试／拆批自动续写 |
+| 写后与未决确认 | 目标集合及条目五态均读回；逐目标 confirmed/unchanged/failed/uncertain，不因 204 宣布全部成功。超过预算未读回则 uncertain；每 30 秒最多一次、每进程每意图最多 3 轮自动只读确认，沿现有手动刷新恢复入口，不由普通 GET operation 发起 |
+
+重试同时受次数和总时限约束，不能为每页重置整段 deadline。共享现有 Bangumi provider 的冷却与串行协调；章节、收藏扫描和状态写入不能各有一把互不相干的写锁。所有时间线查询、基线预览／应用都只读本地快照，零上游请求。
 
 ### Emby 输入、映射与安全
 

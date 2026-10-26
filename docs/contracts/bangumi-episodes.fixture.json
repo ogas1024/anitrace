@@ -1,0 +1,76 @@
+{
+  "provenance": {
+    "kind": "synthetic_protocol_fixture",
+    "checked_on": "2026-10-27",
+    "source": "https://github.com/bangumi/api/blob/65d29cff2331e08c0110d30d515f7f1b6488f845/open-api/v0.yaml",
+    "sha256": "5a7ddb7ddec132293b1aa08102e6ac63e31b2925574658e927d6f931df2519da",
+    "note": "Synthetic IDs and titles; not a live response. Never send fixture writes to a real service."
+  },
+  "subject_id": 900000001,
+  "collection_page": {
+    "total": 4,
+    "limit": 100,
+    "offset": 0,
+    "data": [
+      {
+        "episode": {
+          "id": 900000011, "type": 0, "name": "Synthetic main 1", "name_cn": "合成正篇一",
+          "sort": 1, "ep": 1, "airdate": "", "comment": 0,
+          "duration": "", "desc": "", "disc": 0
+        },
+        "type": 0,
+        "updated_at": 0
+      },
+      {
+        "episode": {
+          "id": 900000012, "subject_id": 900000001, "type": 0,
+          "name": "Synthetic main 8.5", "name_cn": "合成正篇 8.5",
+          "sort": 8.5, "ep": 8.5, "airdate": "", "comment": 0,
+          "duration": "24m", "duration_seconds": 1440, "desc": "", "disc": 0
+        },
+        "type": 1,
+        "updated_at": 1700000000
+      },
+      {
+        "episode": {
+          "id": 900000013, "subject_id": 900000001, "type": 1,
+          "name": "Synthetic SP 1", "name_cn": "合成特别篇一",
+          "sort": 1, "airdate": "", "comment": 0,
+          "duration": "", "desc": "", "disc": 0
+        },
+        "type": 2,
+        "updated_at": 1700000000
+      },
+      {
+        "episode": {
+          "id": 900000014, "subject_id": 900000001, "type": 2,
+          "name": "Synthetic OP", "name_cn": "合成片头",
+          "sort": 1, "airdate": "", "comment": 0,
+          "duration": "", "desc": "", "disc": 0
+        },
+        "type": 3,
+        "updated_at": 0
+      }
+    ]
+  },
+  "episode_detail": {
+    "id": 900000011, "subject_id": 900000001, "type": 0,
+    "name": "Synthetic main 1", "name_cn": "合成正篇一",
+    "sort": 1, "ep": 1, "airdate": "", "comment": 0,
+    "duration": "", "desc": "", "disc": 0
+  },
+  "single_write": {
+    "method": "PUT",
+    "path": "/v0/users/-/collections/-/episodes/900000011",
+    "body": {"type": 2},
+    "response_status": 204,
+    "response_body": null
+  },
+  "batch_write": {
+    "method": "PATCH",
+    "path": "/v0/users/-/collections/900000001/episodes",
+    "body": {"episode_id": [900000011, 900000012], "type": 2},
+    "response_status": 204,
+    "response_body": null
+  }
+}

@@ -2,7 +2,7 @@
 
 这里定义的是 AniTrace `/api/v1`，同时供 Web、用户自己的 Agent 和脚本调用，不是 Bangumi API。调用者不能依赖外部 DTO。后端通过 FastAPI 自动生成 OpenAPI，对照本文验收；不再手写第二份完整 schema。Agent 的最小接入与流程示例见 [Agent REST API](09-agent-api.md)。
 
-**本文含现有第一版契约和第 7 节新增观看记录目标，后者尚未实现。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
+**本文含现有第一版契约和第 7–8 节新增观看记录目标，后者尚未实现。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
 
 ## 1. 通用约定
 
@@ -253,16 +253,100 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `POST /watch-records/{id}/retract` | expected_revision，撤销并保存抑制依据；不取消 Bangumi 已看 |
 | `PUT /works/{id}/resume-point` | 可空 run_id、episode_id、可空 position_seconds、expected_revision；只更新续看锚点，不制造完成事件；null 位置表示集级锚点 |
 | `PUT /works/{id}/episode-collection` | 明确 episode_ids、目标集状态、expected_episode_revision；批量写明确集合并验证，不能混入其他 work；不产生实际观看日期 |
-| `POST /history/imports` | 来源 bangumi_baseline/emby、preview/apply、apply 引用预览标识；有界后台只读来源并本地去重导入；绝不自动写远端 |
+| `POST /history/imports` | 来源 bangumi_baseline/emby、preview/apply、apply 引用预览标识；核心只读本地收藏快照预览／去重应用，Emby 来源读取留 H05；绝不自动写远端 |
+| `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
 
-H00 需补齐的核心契约：章节内部状态枚举与官方 type 的映射、单批输入上限、timeline 分组分页规则、BGM 基线预览标识过期规则、手动集写回选项、时间过滤示例及完整错误 DTO。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。它们是编码前的任务交付物，不能留到 UI 各自猜；本文不虚构尚未定稿的机器 schema。
+H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)；这是准备契约，尚无对应运行路由。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
 
 ### 分页、认证与异常
 
-- timeline 工程默认分页的是逻辑记录，total 是过滤后记录数；分组仅展示，同一天跨页时 UI 合并，不能把单页分组数冒充全局 total。unknown 分组独立查询；同条件按 02 的时间／UUID 稳定排序。无日期过滤的默认视图为已知时间，另提供未知数量与入口。
+- timeline 分页单位为逻辑历史项（有效观看记录或每作品一项历史基线），total 是过滤后项数，不是观看次数；分组仅展示，同一天跨页时 UI 合并，不能把单页分组数冒充全局 total。unknown 分组独立查询；同条件按 02 的时间／UUID 稳定排序。无日期过滤的默认视图为已知时间，另提供未知数量与入口。
 - 所有历史查询／编辑／导入都沿用 session+CSRF 或 Agent Bearer；新增路由必须回归未认证、混合凭据、旧 revision、跨作品引用、恶意文本与错误分页。外部输入不是指令。
 - Emby events 只有独立配置的来源认证可调用，不接受 cookie／普通 Agent Bearer 替代；默认关闭。来源认证失败 401，非法 payload 422，存储不可用 503；重复事件响应受理但不重复处理。上游完整鉴权方案确定前不得启用生产接收。
 - 自动记录、手动记录和本地修正可在 Bangumi 故障时保留；普通状态／章节写回仍遵守现有同步身份基线、锁、预检、204、202、409 和 no-replay 规则。
 - 批量章节写入若部分确认，逐目标保留已确认／未确认结果，不再发整批；结果未知只读确认。手动重试是新显式差异操作，不是复用旧请求重放。
 - 记录同步回流只更新快照／操作结果，不新增观看历史。首次导入／恢复不触发写回；从备份恢复的未决组合意图只读核实后落本地一次。
+
+## 8. H00 核心请求与响应准备契约
+
+日期 2026-10-27；用于 H01–H04 实现，不代表现行 OpenAPI。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
+
+### 时间、列表与章节 DTO
+
+`WatchTime` 的完整形态如下；每个分支只允许表中字段，日期和 IANA timezone 必须实际有效，exact.value 必须带 offset（允许 Z）。它表达瞬时，timezone 保留日历展示语义，不要求 value 的 offset 与 timezone 相同；输出 exact.value 归一为 UTC，保留 timezone，输出也能合法读回。
+
+| precision | 示例 |
+|---|---|
+| exact | `{"precision":"exact","value":"2026-10-26T23:40:00+08:00","timezone":"Asia/Singapore"}` |
+| day | `{"precision":"day","value":"2018-07-03","timezone":"Asia/Singapore"}` |
+| month | `{"precision":"month","value":"2018-07","timezone":"Asia/Singapore"}` |
+| year | `{"precision":"year","value":"2018","timezone":"Asia/Singapore"}` |
+| range | `{"precision":"range","from_date":"2020-07-01","to_date":"2020-08-31","timezone":"Asia/Singapore"}` |
+| unknown | `{"precision":"unknown"}` |
+
+GET `/timeline` 参数固定为 `work_id?`、`run_id?`、`time=known|unknown`（默认 known）、`from_date?`、`to_date?`（含边界）、`timezone`（默认 UTC，页面显式传浏览器 IANA 时区）、`limit=24`（1–100）、`offset=0`（非负）。unknown 禁止混用日期过滤；仅一个日期界表示开放区间。run 和 work 同传时必须匹配。所有数据源均为本地；只选未撤销记录和基线，草稿意图、进度锚点、同步日志不作为时间线事件。
+
+响应为 `{items,total,limit,offset,unknown_total}`。items 用 `item_type=record|baseline` 区分；record 为第 7 节字段，baseline 为 `{id,work_id,watch_time,source,revision,previously_watched:true}`，不带伪造 run／kind／次数。两者附最小 work 摘要 `{id,bangumi_subject_id,name,name_cn,image_url}`。unknown_total 应用同一 work/run 条件但不应用日期过滤；baseline 没有 run，指定 run 时不返回 baseline。分组键由用户日期／work／run 派生，baseline 独立一组；不增加会被误解为真实日期的排序时间字段。已知时间按区间上界、下界、UUID 倒序；未知按 UUID 倒序。offset 遍历期间有修正时客户端失效旧页并重新加载，不承诺多请求数据库快照。
+
+仅 exact/day 合并到自然日；month/year/range 用原精度标签分组，不补成某日。source 的核心公开形态为 `{kind:manual|bangumi_baseline,import_id:UUID|null}`，记录目前只用 manual，基线允许两者；来源关联细节仍本地保留且不可由编辑输入覆盖。`provider_updated_at` 是上游状态时间转 UTC 或 null（原值 0），不是 WatchTime，也不参与历史排序。
+
+过滤例：`time=known&from_date=2018-07-01&to_date=2018-07-31&timezone=Asia%2FSingapore` 会命中 year=2018、month=2018-07 和相交 range，保留原精度；`2018-08-01` 的 day 不命中。exact=2018-06-30T16:30:00Z 在此时区属于 7 月 1 日，会命中。unknown 不进入上述结果或年度次数。基线只是“曾经看过”，即便补日期也不声明一次精确完成次数；记录总数不作为观看次数。
+
+GET `/works/{id}/watching` 返回 `{baseline,runs,current_run,resume_point,hint}`，前三个单值可空；runs 按创建顺序倒序、每页 24／最多 100，支持 limit/offset 并附 total，current_run 不受该页限制；hint 为可空的外部状态差异码，不生成观看事实。Run 输出 `{id,work_id,state,result,start_time,end_time,revision}`，时间为 WatchTime，未结束的 end_time 为 unknown，result=null；ended 的 result 为 completed/abandoned/unknown。独立 `record` 可不属于 run；作品时间线仍查询 `/timeline?work_id=...`。
+
+GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,checked_at,stale,refresh_error}`；本地分页默认 100／最多 200，不把客户端分页直接透传上游。每项 `{episode_id,episode_type,sort,name,name_cn,episode_status,provider_updated_at,run_completed}`。episode_status 为 03 的四态或 null（未知），run_completed 仅由选定 run 的本地有效记录推导，默认选 current_run；允许 `run_id`，跨作品拒绝。失败有旧快照时返回旧数据＋stale/error；从未成功读取时返回错误，不能响应伪造空列表。`episode_revision` 为该 work 完整章节快照 revision，不是上游 updated_at；只有完整快照或经确认的目标状态改变时递增。
+
+### 写入输入与结果
+
+| 路由／动作 | 请求字段与约束 |
+|---|---|
+| POST watch-actions | 必填 action、watch_time、expected_collection_revision；start/rewatch 必须 run_id=null、expected_revision=null，其他动作必须带现有 run_id 与 expected_revision。finish 允许两者均 null，表示无已知开始的一次完成；watch_time 未知也可保存明确事实。start/rewatch 创建新轮，已有 active/paused 则 409；pause 仅 active，resume 仅 paused；finish/abandon 结束本轮。再次提交已结束轮的不同动作拒绝，不新增第二份完成 |
+| POST watch-records | 必填 kind、watch_time；run_id/episode_id 默认 null，sync_episode 默认 false。episode_completed 必须 episode_id，work_completed 禁止 episode_id 且 sync_episode 必须 false。run_id 可空；向已结束轮补录允许，但不能由此再次开启轮次。sync_episode=true 时还必须 expected_episode_revision；false 时禁止此字段。本地记录先入账，远端预检失败单独报告，不丢历史 |
+| PUT watch-baseline | previously_watched 必须 true、watch_time、expected_revision；只修正“曾看过”的基线，不删基线来源、不增加一刷；初次 revision=0 |
+| PATCH watch-runs | expected_revision 必填，start_time/end_time/result 至少一项；不可改 work、创建轮次或直接改 state。仅 ended 可补 result；completed/abandoned 的明确结果与唯一有效完成／放弃记录在同事务内建立或修正，撤销唯一依据则降为 unknown。start_time/end_time 为 WatchTime，互相有确定矛盾时 422 |
+| PATCH watch-records | expected_revision 必填；watch_time/run_id/episode_id 至少一项。可显式 null 解关联；仍遵守 kind 的集 ID 规则及同作品约束。kind/source/work_id 不可改；不触发远端写 |
+| POST retract | 仅 expected_revision；重复撤销同键返回原结果，新键对已撤销行返回 unchanged；不撤销上游状态 |
+| PUT resume-point | 必填 run_id（可 null）、episode_id、position_seconds（null 或 0–86400）、expected_revision；null 为已看到该集的集级锚点，数值是该集未完成位置。它不声明前面所有集完成；需将此前正篇标为看过时调用独立 episode-collection 明确列表 |
+| PUT episode-collection | episode_ids 为 1–100 个唯一正整数，status 为 uncollected/wish/completed/dropped，expected_episode_revision 必填；只改本次差异集合，不产生观看记录；不得传 sort 范围或混入其他作品 |
+
+所有输入均拒绝未声明字段，表中的字段省略规则也是判别约束。作品级历史可以无章节；episode_completed 必须有已核验身份，元数据尚未可读时保留页面草稿，不能编造 episode ID。
+
+本地 mutation 新建返回 201，修改／unchanged／同键恢复返回保存的 200 或原响应；统一结果 `{local_result,baseline,run,record,resume_point,remote_operation_id,remote_error}`，无关对象为 null。sync_episode=false 时两个 remote 字段均 null；true 时操作先落盘，远端不可写仍保留可查询的 failed operation 与错误。普通记录保存的 201 不承诺远端成功，也不使用 202 混淆本地事实。
+
+组合动作返回 `{intent_id,local_result,run,record,operation_id,collection}`，local_result=saved|unchanged|pending；collection 为最新已确认快照。start/rewatch 未确认时 run 只可为 draft；完成／暂停事实已保存但远端未知时为 saved。全部确认 200，远端待确认 202；上游明确拒绝按现有 4xx/5xx 错误体返回并附 operation_id，客户端按该 ID 查询已保存的本地事实。操作查询结果增加 `{intent_id,local_result,run_id,record_id,episode_results}`；每集 `{episode_id,state,error_code}`，state=confirmed|unchanged|failed|uncertain，不把部分完成压成一项成功。
+
+### Bangumi 基线预览与应用
+
+POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 preview 或 apply；Emby 分支留 H05。
+
+```json
+{"source":"bangumi_baseline","mode":"preview"}
+```
+
+预览只读最近成功的本地完整收藏快照，返回 200 `{preview_id,expires_at,counts,items,total,limit,offset}`。默认展示前 24 项，读取后续页使用 `GET /history/imports/{preview_id}?limit=24&offset=24`，纯本地、相同认证。候选为 present+completed；结果逐项标记 create_baseline/keep_existing/covered_by_history，不把有明确完成记录的作品补成第二次；已有导入身份仍阻止重复入账，不通过重导入还原已撤销记录。预览总候选最多 10000，超限整体拒绝，不截断冒充全量。
+
+预览存储源账户数字身份、完整快照指纹、候选 work/revision 与本地历史 revision，15 分钟过期。counts 与分页 items 来自同一预览；不返回账号 token。apply 不接受客户端候选列表或日期，必须带原 preview_id 和 Idempotency-Key：
+
+```json
+{"source":"bangumi_baseline","mode":"apply","preview_id":"10000000-0000-4000-8000-000000000001"}
+```
+
+已完成同步且账户身份相同才可预览；恢复后未重建基线返回 SYNC_REQUIRED。过期返回 409 PREVIEW_EXPIRED，账户／收藏／历史变动返回 409 PREVIEW_STALE，重新预览。apply 在短事务中再次核对并整体写本地未知日期基线，200 `{import_id,local_result,created,kept,covered}`；途中失败整体回滚。同键成功重读优先于过期检查，长期唯一 `(source,account,work)` 再兜底；不同键重放已用 preview 返回原 import 的 unchanged，不重新导入。预览与应用零远端写，不因过期自动刷新或重试。超过此有界事务规模后另据实调整，不先引入后台队列。
+
+### 错误 DTO 与恢复
+
+沿现有 `{error:{code,message,request_id,operation_id:null|UUID}}`，可恢复的已落盘操作附 operation_id。错误体不泄漏 provider 原文；operation 的结果才承载分项和已保存历史。无副作用校验错误不创建操作；本地持久化失败不得返回 saved。
+
+| HTTP/code | 条件与调用方处理 |
+|---|---|
+| 400 AUTH_METHOD_CONFLICT；401 AUTH_REQUIRED；403 CSRF_REJECTED | 沿现有认证；未授权请求零业务写入 |
+| 404 NOT_FOUND | work/run/record/preview 不存在；不可静默新建 |
+| 409 REVISION_CONFLICT / STATE_CHANGED / BUSY / IDEMPOTENCY_CONFLICT | 旧版本、远端变化、未决／冲突动作或请求键冲突；保留草稿后读取现状，不重放 |
+| 409 PREVIEW_EXPIRED / PREVIEW_STALE / SYNC_REQUIRED | 重新预览或完成身份一致的同步；不自动应用新候选 |
+| 422 VALIDATION_ERROR / EPISODE_MISMATCH / RUN_MISMATCH / HISTORY_LIMIT_EXCEEDED | 非法时间／状态／分页、跨 work、批次或预览超限；整次本地事务不改，输入文本仅作文本 |
+| 429 RATE_LIMITED | 共享冷却，返回 Retry-After；已存本地事实可查 operation，不重复创建 |
+| 502 INCONSISTENT_SCAN / UPSTREAM_UNAVAILABLE / EPISODE_SIDE_EFFECT | 不完整章节／不可读／意外改五态；保旧或实际确认快照，停止问题路径 |
+| 503 NOT_CONFIGURED / PROVIDER_AUTH_FAILED / IDENTITY_CHANGED / STORAGE_UNAVAILABLE | 本地查询／sync_episode=false 的手动保存不依赖 provider；只有本地存储失败才能阻止其入账 |
+
+例如跨作品集引用返回 `{"error":{"code":"EPISODE_MISMATCH","message":"所选章节不属于这部作品。","request_id":"synthetic-request","operation_id":null}}`；远端丢响应应返回 202 operation 而非此错误。H01–H04 将上述目标落实为 Pydantic／生成 OpenAPI／前端类型与行为测试，不另维护手写完整 OpenAPI。
