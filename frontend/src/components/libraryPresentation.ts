@@ -8,7 +8,18 @@ export function mediaLabel(media: WorkCard['media']) {
 export function readScoresPreference() {
   try { return localStorage.getItem('anitrace-show-scores') === 'true' } catch { return false }
 }
+export function searchPath(q: string) {
+  const query = q.trim().slice(0, 200)
+  return query ? `/search?${new URLSearchParams({q: query})}` : '/search'
+}
+
+export function returnLabel(path: string) {
+  if (path.startsWith('/search')) return '搜索结果'
+  if (path.startsWith('/history')) return '观看记录'
+  return '媒体墙'
+}
+
 export function safeReturnPath(value: unknown): string {
-  return typeof value === 'string' && /^\/(library\/(watching|wish|completed|on_hold|dropped)|search)(\?[^#]*)?$/.test(value)
+  return typeof value === 'string' && /^\/(library\/(watching|wish|completed|on_hold|dropped)|search|history)(\?[^#]*)?$/.test(value)
     ? value : '/library/watching'
 }

@@ -89,7 +89,7 @@ curl --fail-with-body --silent --show-error \
 
 ## 媒体墙与搜索范例
 
-2026-10-25 用户明确媒体墙应是类似 Flux 的优雅 Bangumi 前端，详情再承担媒体维护。默认首页现为 `/library/watching`，还有 wish/completed/on_hold/dropped 与 `/search?q=...`。手机底栏保留前三态和搜索；其他分类从分类选择框进入。评分/排名默认关闭；正式入口使用服务端偏好，独立 demo 仍只保存在本浏览器。
+2026-10-25 用户明确媒体墙应是类似 Flux 的优雅 Bangumi 前端，详情再承担媒体维护。默认首页现为 `/library/watching`，还有 wish/completed/on_hold/dropped 与 `/search?q=...`。主导航为在看/想看/看过与预留的观看记录；搜索收在桌面顶栏，手机为底栏上方悬浮球。其他分类从分类选择框进入。`/history` 目前仅为占位，不是观看记录功能。评分/排名默认关闭；正式入口使用服务端偏好，独立 demo 仍只保存在本浏览器。
 
 阅读顺序：[LibraryPage](../frontend/src/pages/LibraryPage.tsx) → [PosterCard](../frontend/src/components/PosterCard.tsx) → [demoLibrary 客户端](../frontend/src/api/demoLibrary.ts) → [demo 路由/读取器](../backend/app/providers/demo_library.py)。收藏筛选在有限示范集合上先执行后分页；原始分类、筛选、搜索词、分页存 URL，详情返回保留这些条件。正式搜索接上游分页后不要沿用全量示范过滤的假设，见产品文档。
 

@@ -27,7 +27,7 @@ def mount_frontend(app, root: Path) -> None:
             raise HTTPException(404)
         # Only explicit React routes fall back to index.html.
         parts = path.split('/')
-        is_page = (path in {'', 'login', 'settings', 'search'} or
+        is_page = (path in {'', 'login', 'settings', 'search', 'history'} or
                    len(parts) == 2 and (parts[0] == 'subjects' or
                    parts[0] == 'library' and parts[1] in {'wish', 'watching', 'completed', 'on_hold', 'dropped'}))
         if is_page:

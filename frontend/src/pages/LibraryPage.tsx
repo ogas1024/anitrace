@@ -35,7 +35,6 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0
   const validStatus = Object.hasOwn(collectionLabels, routeStatus)
   const status = routeStatus as CollectionStatus
-  const [draft, setDraft] = useState(q)
   const [demoScores, setShowScores] = useState(readScoresPreference)
   const cache = useQueryClient()
   const preferences = useQuery({...preferencesQuery, enabled: !isDemoMode})
@@ -44,7 +43,6 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   const initialized = isDemoMode || Boolean(bangumi?.last_success_at || bangumi?.has_collection_snapshot)
   const showScores = isDemoMode ? demoScores : preferences.data?.show_ratings ?? false
   const saveScores = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}), onSuccess: value => cache.setQueryData(['preferences'], value), retry: false})
-  useEffect(() => { setDraft(q) }, [q])
   const filters = {status: search ? undefined : status, q, media, offset}
   const query = useQuery({queryKey: [isDemoMode ? 'demo-catalog' : 'catalog', filters], queryFn: ({signal}) => isDemoMode ? getDemoCatalog(filters, signal) : search ? searchWorks(q, offset, signal) : getLibrary(filters, signal),
     enabled: search ? Boolean(q) : validStatus && initialized, retry: false, refetchOnWindowFocus: false})
@@ -67,13 +65,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   return <div className="library-page content-width">
     <div className="library-heading">
       <div><p className="library-eyebrow">{search ? '发现下一部喜欢的作品' : '我的动画收藏'}</p><h1 tabIndex={-1}>{title}<span className="library-count">{query.data && !isSearchStart ? query.data.total : ''}</span></h1></div>
-      {!search && <Link className="library-search-shortcut" to="/search" aria-label="搜索作品"><Icon name="search" size={18} /><span>搜索作品</span></Link>}
     </div>
-    {search && <form className="library-search" role="search" onSubmit={event => { event.preventDefault(); updateParams({q: draft.trim()}) }}>
-      <Icon name="search" size={22} /><label className="sr-only" htmlFor="library-query">作品名称</label>
-      <input id="library-query" type="search" value={draft} maxLength={200} placeholder="输入作品名称…" autoComplete="off" onChange={event => setDraft(event.target.value)} />
-      <button className="button primary" type="submit">搜索</button>
-    </form>}
     <div className="library-toolbar">
       {(!search || isDemoMode) && <div className="media-filters" role="group" aria-label="入库筛选">
         {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <button key={value} aria-pressed={media === value} onClick={() => updateParams({media: value === 'all' ? '' : value})}>{label}</button>)}

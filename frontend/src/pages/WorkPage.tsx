@@ -9,7 +9,7 @@ import { ResourceEditor } from '../components/ResourceEditor'
 import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
-import { safeReturnPath } from '../components/libraryPresentation'
+import { returnLabel, safeReturnPath } from '../components/libraryPresentation'
 import { isDemoMode } from '../api/mode'
 
 const DEMO_WORK_ID = '11111111-1111-4111-8111-111111111111'
@@ -49,7 +49,7 @@ export function WorkPage() {
       {visibleArtwork && <img className="hero-art" referrerPolicy="no-referrer" src={visibleArtwork} alt="" fetchPriority="high" onError={() => setFailedArtwork(visibleArtwork)} />}
       <div className="hero-shade" />
       <div className="hero-content content-width">
-        <Link className="back-link" to={returnPath}><Icon name="back" size={16} />返回{returnPath.startsWith('/search') ? '搜索结果' : '媒体墙'}</Link>
+        <Link className="back-link" to={returnPath}><Icon name="back" size={16} />返回{returnLabel(returnPath)}</Link>
         {!isDemo && (visibleArtwork
           ? <img className="detail-poster" referrerPolicy="no-referrer" src={visibleArtwork} alt={`${title}海报`} onError={() => setFailedArtwork(visibleArtwork)} />
           : <div className="detail-poster poster-placeholder" role="img" aria-label={`${title}暂无海报`}><Icon name="library" size={40} /><span>暂无海报</span></div>)}

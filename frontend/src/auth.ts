@@ -12,6 +12,6 @@ export function useAuth() {
 }
 
 export function safeNext(value: string | null): string {
-  return value && /^\/(library(?:\/|$)|subjects\/|settings(?:\?|$)|search(?:\?|$))/.test(value)
+  return value && /^\/(library(?:\/|$)|subjects\/|settings(?:\?|$)|search(?:\?|$)|history(?:\?|$))/.test(value)
     && !/[\\\r\n]/.test(value) ? value : '/library/watching'
 }

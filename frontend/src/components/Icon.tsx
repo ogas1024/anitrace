@@ -14,6 +14,7 @@ const paths = {
   watching: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   back: 'M19 12H5 m5-5-5 5 5 5',
   external: 'M14 3h7v7 M21 3l-10 10 M10 5H4v15h15v-6',
+  history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l4 2',
 } as const
 
 export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {

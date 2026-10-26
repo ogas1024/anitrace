@@ -155,7 +155,7 @@ def test_export_api_auth_no_secrets_and_spa_routing(tmp_path, document):
         assert semantic(validate_document(response.json())) == semantic(document)
         for private in ['token', 'sessions', 'password_hash', 'operations', 'observations']:
             assert private not in response.json()
-        for route in ['/', '/login', '/library/watching', '/settings', '/subjects/abc', '/search']:
+        for route in ['/', '/login', '/library/watching', '/settings', '/subjects/abc', '/search', '/history']:
             assert client.get(route).status_code == 200
         for route in ['/api/v1/not-real', '/api/not-real', '/assets/missing.js', '/.env', '/unknown']:
             result = client.get(route)
