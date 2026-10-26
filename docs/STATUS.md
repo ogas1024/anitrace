@@ -14,7 +14,7 @@
 | P2 | T10/T11 必需项本地验收完成；正式资源流程、草稿/人工标签保真、桌面/手机/键盘矩阵见[自审](reviews/p2-resources-ui-2026-10-26.md)。T11a 蜜柑/Nyaa 自动读取仍为可选待办 |
 | P3 | T12–T14 本地实现与 fake HTTP 验收完成；人工绑定、范围/聚合、失败/过期、重建和筛选/外链，见[自审](reviews/p3-emby-2026-10-26.md)。追加在看单条目与 11 个多季/分部/特别篇真实只读链路已验，浏览器对象路由未验 |
 | P4/P5 | 导出恢复、Docker 与整体交付仍待实现 |
-| 真实 Bangumi/Emby/115 | Bangumi 历史全量只读扫描通过（12 页、570 条）；当前在看核实为 1 条，见[单条目联调](reviews/p3-real-readonly-2026-10-26.md)。另完成《进击的巨人》11 条目的正式 API 分段绑定/观察与公开 TMDB 季号核对，见[多季联调](reviews/p3-multiseason-readonly-2026-10-26.md)。仅写临时验收库，未写远端；115 未连接 |
+| 真实 Bangumi/Emby/115 | Bangumi 历史全量只读扫描通过（12 页、570 条）；当前在看核实为 1 条，见[单条目联调](reviews/p3-real-readonly-2026-10-26.md)。另完成《进击的巨人》11 条目的正式 API 分段绑定/观察与公开 TMDB 季号核对，见[多季联调](reviews/p3-multiseason-readonly-2026-10-26.md)。仅写临时验收库，未写远端；外部 Codex 已配置 115-lite-Web MCP，握手/52 工具发现/配额只读查询通过，AniTrace 未接入 115 provider，真实写入未执行 |
 | Docker/NAS/Caddy、公网 | 未实现或未执行 |
 | Git | 签名基线 333551e、P0 bb1ee58、P1 3705ec4；P2 f51a449；P3 使用 codex/p3-emby，已验证结果按工作流签名提交并本地整合，最终哈希见交付消息；无远端、未推送 |
 
@@ -26,6 +26,15 @@
 4. 当前 API、UI 与文档已接通本地媒体流程；导出/完整恢复、Docker 和公网仍待 P4/P5。日常本地 Git 与远端/部署分别处理。
 
 完整任务与接手提示词见 [任务清单](14-development-tasks.md)，阶段门槛见 [实施与交接](05-implementation.md)。
+
+## 2026-10-26 外部 115 MCP 与整理 Skill 待办
+
+- 授权：接入用户提供的 NAS 115-lite-Web MCP，并记录以后用复杂样本归纳整理 Skill 的待办；不继续 P4 或实现应用联动。
+- 本机配置：未受 chezmoi 管理的全局 Codex 配置新增 `115-lite-web` Streamable HTTP 与用户提供的 Authorization；保留全部已有配置，并在 XDG state 下建立 0600 备份，配置自身保持 0600。凭据、配置与备份均不进入本仓库。
+- 真实只读：MCP initialize（2025-03-26）、initialized、tools/list 成功，发现 52 个工具；`get_offline_quota` 调用返回 result 且 isError=false。Codex CLI 定向读取确认 enabled、传输类型和 Authorization 已配置，输出已脱敏。当前聊天尚未通过重载后的原生 MCP 工具调用验收；需在客户端重启 MCP 后使用。
+- 需求与待办：产品文档记录“按个人选择判断收藏范围”；任务清单保存合季偏移、每季 OVA/OAD、S00 选择和用户报告的最终季对应混乱。暂不创建 Skill；需要时用外部 Agent 联动现有 REST，未新增 115 provider 或完整度判断。既有 present/absent 不等于个人目标已收全/缺集，先前只读实验的映射不作为永久整理规则。
+- 数据与边界：没有修改网盘、Bangumi、Emby 或现用数据库；未运行重命名、移动、复制、删除、分享、离线下载，也未修改 NAS Docker、代理或部署。未推送。应用源码未变，仅验证文档与配置，不重复运行应用测试。
+- 检查：文档 Schema 有效，5 个合法示例通过、17 个非法输入拒绝、211 个本地链接通过；`git diff --check` 通过。本 Agent 自审需求取舍、连接证据与应用能力边界，无独立审查。本地任务分支 `codex/115-mcp-resource-todo` 按工作流签名提交并整合，最终提交见交付消息。
 
 ## 2026-10-26 多季、分部与特别篇只读联调
 
