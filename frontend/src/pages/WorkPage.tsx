@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { getWork, workKey } from '../api/works'
 import { Icon } from '../components/Icon'
 import { ResourceEditor } from '../components/ResourceEditor'
+import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
 import { safeReturnPath } from '../components/libraryPresentation'
@@ -17,6 +18,7 @@ export function WorkPage() {
   const location = useLocation()
   const showScores = useScores()
   const editor = useRef<HTMLDialogElement>(null)
+  const [failedArtwork, setFailedArtwork] = useState<string | null>(null)
   const query = useQuery({
     queryKey: workKey(workId),
     queryFn: ({ signal }) => getWork(workId, signal),
@@ -36,17 +38,20 @@ export function WorkPage() {
   const title = work.title
   const originalTitle = work.original_title
   const artwork = work.image_url ?? (isDemo ? '/artwork/summer-window.png' : null)
+  const visibleArtwork = artwork === failedArtwork ? null : artwork
   const collectionLabels = { wish: '想看', watching: '在看', completed: '看过', on_hold: '搁置', dropped: '抛弃' }
   const mediaLabels = { unlinked: '待关联', present: '已入库', absent: '未入库', unknown: '状态未知' }
   const returnPath = safeReturnPath(location.state?.from)
 
   return <>
-    <section id="overview" className={`work-hero ${!isDemo ? 'poster-hero' : ''} ${artwork ? '' : 'without-artwork'}`} aria-labelledby="work-title">
-      {artwork && <img className="hero-art" referrerPolicy="no-referrer" src={artwork} alt="" fetchPriority="high" />}
+    <section id="overview" className={`work-hero ${!isDemo ? 'poster-hero' : ''} ${visibleArtwork ? '' : 'without-artwork'}`} aria-labelledby="work-title">
+      {visibleArtwork && <img className="hero-art" referrerPolicy="no-referrer" src={visibleArtwork} alt="" fetchPriority="high" onError={() => setFailedArtwork(visibleArtwork)} />}
       <div className="hero-shade" />
       <div className="hero-content content-width">
         <Link className="back-link" to={returnPath}><Icon name="back" size={16} />返回{returnPath.startsWith('/search') ? '搜索结果' : '媒体墙'}</Link>
-        {!isDemo && artwork && <img className="detail-poster" referrerPolicy="no-referrer" src={artwork} alt={`${title}海报`} />}
+        {!isDemo && (visibleArtwork
+          ? <img className="detail-poster" referrerPolicy="no-referrer" src={visibleArtwork} alt={`${title}海报`} onError={() => setFailedArtwork(visibleArtwork)} />
+          : <div className="detail-poster poster-placeholder" role="img" aria-label={`${title}暂无海报`}><Icon name="library" size={40} /><span>暂无海报</span></div>)}
         <p className="hero-category">我的动画记录 <span />作品详情</p>
         <h1 id="work-title">{title}</h1>
         <p className="original-title">{originalTitle}</p>
@@ -55,15 +60,16 @@ export function WorkPage() {
           {work.air_date && <span>{work.air_date}</span>}
           {isDemo && <span>原创示范作品</span>}
           {isDemoMode && !isDemo && <span>演示收藏状态</span>}
-          {showScores && work.score !== null && <span>★ {work.score.toFixed(1)}{work.rank ? ` · #${work.rank}` : ''}</span>}
+          {showScores && work.score !== null && <span>★ {work.score.toFixed(1)}</span>}
+          {showScores && work.rank !== null && <span>#{work.rank}</span>}
         </div>
         <nav className="work-links" aria-label="作品相关链接">
-          {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noreferrer">Bangumi<Icon name="external" size={13} /></a>}
-          {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
-          {work.resource.source_url && <a href={work.resource.source_url} target="_blank" rel="noreferrer">资源来源<Icon name="external" size={13} /></a>}
-          {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+          {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noopener noreferrer">Bangumi<Icon name="external" size={13} /></a>}
+          {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+          {work.resource.source_url && <a href={work.resource.source_url} target="_blank" rel="noopener noreferrer">资源来源<Icon name="external" size={13} /></a>}
+          {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
-        <p className="hero-summary">{work.summary || '暂无作品简介。'}</p>
+        <WorkSummary key={work.id} summary={work.summary} />
         <CollectionControl work={work} />
         <div className="hero-actions">
           <button className="button secondary" onClick={() => editor.current?.showModal()}>

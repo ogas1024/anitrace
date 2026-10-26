@@ -11,7 +11,7 @@ export function PosterCard({work, showScores = false, showStatus = false}: {work
     <Link to={`/subjects/${work.id}`} state={{from: location.pathname + location.search}} aria-label={`查看《${work.title}》`}>
       <div className="poster-frame">
         <span className="poster-fallback" aria-hidden="true"><Icon name="library" size={32} /></span>
-        {work.image_url && <img referrerPolicy="no-referrer" src={work.image_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.visibility = 'hidden' }} />}
+        {work.image_url && <img key={work.image_url} referrerPolicy="no-referrer" src={work.image_url} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.visibility = 'hidden' }} />}
         <span className={`poster-availability ${present ? 'is-present' : ''}`}><Icon name={present ? 'check' : 'box'} size={12} />{mediaLabel(work.media)}</span>
         {showScores && work.score !== null && <span className="poster-score" aria-label={`Bangumi 评分 ${work.score}`}>★ {work.score.toFixed(1)}</span>}
       </div>

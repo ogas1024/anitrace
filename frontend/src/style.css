@@ -71,10 +71,13 @@ button { color: inherit; }
 .hero-category { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; margin: 0 0 22px; }
 .hero-category > span { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .65; }
 h1 { font-size: clamp(36px, 4.6vw, 62px); font-weight: 650; letter-spacing: -1.6px; line-height: 1.22; margin: 0 0 14px; max-width: 14ch; overflow-wrap: anywhere; }
-.original-title { font-size: 15px; letter-spacing: .2px; color: var(--muted); margin: 0; }
+.original-title { font-size: 15px; letter-spacing: .2px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; color: var(--muted); font-size: 12px; }
 .hero-meta > span:first-child { border: 1px solid color-mix(in srgb, var(--fg) 23%, transparent); border-radius: 4px; padding: 0 7px; font-size: 11px; }
-.hero-summary { max-width: 430px; color: color-mix(in srgb, var(--fg) 80%, var(--bg)); margin: 20px 0 28px; font-size: 14px; line-height: 1.9; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-summary { max-width: 430px; color: color-mix(in srgb, var(--fg) 80%, var(--bg)); margin: 20px 0 28px; font-size: 14px; line-height: 1.9; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.hero-summary.is-expanded { display: block; overflow: visible; }
+.summary-toggle { min-height: 44px; margin: -20px 0 14px; }
+.detail-poster.poster-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--subtle); background: var(--panel); font-size: 13px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; border: 0; padding: 10px 22px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: background .15s, transform .15s; }
 .button:active:not(:disabled) { transform: scale(.98); }

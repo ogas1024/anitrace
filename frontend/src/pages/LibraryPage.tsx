@@ -67,7 +67,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   return <div className="library-page content-width">
     <div className="library-heading">
       <div><p className="library-eyebrow">{search ? '发现下一部喜欢的作品' : '我的动画收藏'}</p><h1 tabIndex={-1}>{title}<span className="library-count">{query.data && !isSearchStart ? query.data.total : ''}</span></h1></div>
-      {!search && <Link className="library-search-shortcut" to="/search"><Icon name="search" size={18} /><span>搜索作品</span></Link>}
+      {!search && <Link className="library-search-shortcut" to="/search" aria-label="搜索作品"><Icon name="search" size={18} /><span>搜索作品</span></Link>}
     </div>
     {search && <form className="library-search" role="search" onSubmit={event => { event.preventDefault(); updateParams({q: draft.trim()}) }}>
       <Icon name="search" size={22} /><label className="sr-only" htmlFor="library-query">作品名称</label>
@@ -79,7 +79,7 @@ export function LibraryPage({search = false}: {search?: boolean}) {
         {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <button key={value} aria-pressed={media === value} onClick={() => updateParams({media: value === 'all' ? '' : value})}>{label}</button>)}
       </div>}
       <div className="library-tools">
-        <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}>★ <span>评分</span></button>
+        <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-label="显示评分与排名" aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}>★ <span>评分</span></button>
         {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><select id="collection-category" value={status} onChange={event => navigate(`/library/${event.target.value}`)}>
           {Object.entries(collectionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></>}

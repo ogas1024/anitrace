@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '../api/client'
@@ -8,6 +8,21 @@ import { inspectResource, replaceResource, workKey } from '../api/works'
 import { Icon } from './Icon'
 import { ResourceTagsEditor, TagChips } from './ResourceTagsEditor'
 import { changeSource, emptyTags, canInspectUrl, normalizedInput, resourceInput } from './resourceDraft'
+
+function trapDialogFocus(event: KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab') return
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [tabindex]')]
+    .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
+  const first = controls[0]
+  const last = controls.at(-1)
+  if (!first || !last) { event.preventDefault(); return }
+  const active = event.currentTarget.ownerDocument.activeElement
+  if ((event.shiftKey && active === first) || (!event.shiftKey && active === last) || !controls.includes(active as HTMLElement)) {
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target.focus()
+  }
+}
 
 export function ResourceEditor({ work, dialogRef }: {
   work: WorkDetail
@@ -32,6 +47,9 @@ export function ResourceEditor({ work, dialogRef }: {
     retry: false,
     onSuccess: (resource) => {
       setDraft(null)
+      setInspectError('')
+      setWarnings([])
+      setUnsupportedSource(false)
       // Confirmed server data only; errors keep the editor and draft intact.
       cache.setQueryData<WorkDetail>(workKey(work.id), (current) => (
         current ? { ...current, resource } : current
@@ -123,6 +141,7 @@ export function ResourceEditor({ work, dialogRef }: {
     <p className="save-feedback" role="status">{save.isSuccess && !dirty ? '已保存当前资源。' : ''}</p>
 
     <dialog ref={dialogRef} className="resource-dialog" aria-labelledby="editor-heading"
+      onKeyDown={trapDialogFocus}
       onCancel={(event) => { if (save.isPending) event.preventDefault(); else cancelInspection() }}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return
@@ -142,7 +161,7 @@ export function ResourceEditor({ work, dialogRef }: {
           <input id="source-url" type="url" value={sourceUrl} maxLength={4096} autoFocus
             autoComplete="off" placeholder="https://example.com/resource" aria-describedby="source-help"
             onChange={(event) => { edit(changeSource(value, event.target.value)); lastUrlAttempt.current = ''; lastTitleAttempt.current = '' }}
-            onBlur={() => { if (sourceUrl !== work.resource.source_url || !value.source_title) void inspect('url') }} />
+            onBlur={() => { if (sourceUrl !== (work.resource.source_url ?? '')) void inspect('url') }} />
           <p id="source-help" className="field-hint">支持的资源页会自动读取标题，其他来源可粘贴标题；换链接会清空旧标题和标签。</p>
           {canInspectUrl(sourceUrl) && <button type="button" className="text-button read-title" disabled={inspecting}
             onClick={() => void inspect('url', true)}>{inspecting ? '正在读取标题…' : '重新读取标题与标签'}</button>}
