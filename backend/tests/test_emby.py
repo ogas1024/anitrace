@@ -76,6 +76,8 @@ class ServerFixture:
             rows = [x for x in rows if x.get('SeasonId') == params['ParentId']]
         else:
             rows = [x for x in rows if x['Type'] in params.get('IncludeItemTypes', '').split(',')]
+            if params.get('ParentId') == 'library':
+                rows = [x for x in rows if not x['Id'].startswith('outside')]
             if 'AnyProviderIdEquals' in params:
                 rows = [x for x in rows if x.get('ProviderIds', {}).get('Tmdb') == params['AnyProviderIdEquals'].split('.')[1]]
         offset = int(params['StartIndex'])
@@ -541,7 +543,7 @@ def test_restart_interrupts_scan_without_replaying_and_keeps_confirmed_media(med
     assert len(fixture.requests) == before
 
 
-def test_scope_only_requires_folder_identity_and_rejects_conflicting_parent(media_app):
+def test_scope_only_requires_folder_identity_and_rejects_invalid_series(media_app):
     _, _, fixture, _ = media_app
     def handle(request):
         if request.url.path.endswith('/Library/MediaFolders'):
@@ -553,6 +555,6 @@ def test_scope_only_requires_folder_identity_and_rejects_conflicting_parent(medi
     assert provider.libraries() == ['library']
     assert provider.item('movie', ['library']).Id == 'movie'
     provider.close()
-    fixture.rows['s1']['ParentId'] = 'different-series'
+    fixture.rows['s1']['SeriesId'] = 'movie'
     assert bind(media_app, ('s1', None, None)).status_code == 502
     assert detail(media_app)['bindings'] == []

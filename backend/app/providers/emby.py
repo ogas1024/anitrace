@@ -23,6 +23,14 @@ class DTO(BaseModel):
     model_config = ConfigDict(strict=True, extra='ignore')
 
 
+class MediaSource(DTO):
+    # Deliberately omit paths, URLs and request headers from the internal DTO.
+    Type: str | None = None
+    Id: str | None = None
+    Protocol: str | None = None
+    ItemId: str | None = None
+
+
 class Item(DTO):
     Id: str = Field(min_length=1, max_length=200)
     Name: str = ''
@@ -38,6 +46,7 @@ class Item(DTO):
     SeasonId: str | None = None
     LocationType: str | None = None
     IsVirtualItem: bool | None = None
+    MediaSources: list[MediaSource] | None = None
 
     @property
     def tmdb(self):
@@ -50,6 +59,13 @@ class Item(DTO):
             return False
         if self.LocationType in {'FileSystem', 'Remote'}:
             return True
+        if self.MediaSources:
+            protocols = {'File', 'Http', 'Rtmp', 'Rtsp', 'Udp', 'Rtp', 'Ftp', 'Mms'}
+            if any(source.Type == 'Default' and source.Id and source.Protocol in protocols
+                   and source.ItemId in {None, self.Id} for source in self.MediaSources):
+                return True
+            if all(source.Type == 'Placeholder' for source in self.MediaSources):
+                return False
         return None
 
 
@@ -137,14 +153,15 @@ class Emby:
         except ValidationError:
             raise EmbyError() from None
 
-    def all_items(self, **params):
+    def all_items(self, *, media_details=False, **params):
         rows, total, offset = [], None, 0
         seen = set()
         for _ in range(1000):
             try:
                 page = Page.model_validate(self.read('Items', params | {
                     'StartIndex': offset, 'Limit': 100, 'EnableTotalRecordCount': 'true',
-                    'Fields': 'ProviderIds', 'SortBy': 'SortName', 'SortOrder': 'Ascending'}))
+                    'Fields': 'ProviderIds,MediaSources' if media_details else 'ProviderIds',
+                    'SortBy': 'SortName', 'SortOrder': 'Ascending'}))
             except ValidationError:
                 raise EmbyError() from None
             if total is None:
@@ -184,12 +201,26 @@ class Emby:
             return True
         try:
             parents = [FolderReference.model_validate(x) for x in self.read('Items/' + quote(item.Id, safe='') + '/Ancestors')]
-            return bool({x.Id for x in parents} & set(libraries))
+            if {x.Id for x in parents} & set(libraries):
+                return True
         except (ValidationError, TypeError):
             raise EmbyError() from None
+        # CollectionFolder IDs can represent logical views, while Ancestors
+        # returns physical folders. Ask the server to scope the name search,
+        # then require the exact item ID/type; names alone never confirm scope.
+        if item.Type in {'Movie', 'Series'} and item.Name.strip():
+            return any(row.Id == item.Id for row in self.search(libraries, item.Name, kinds=item.Type))
+        if item.Type == 'Season' and item.SeriesId:
+            series = self.all_items(Ids=item.SeriesId)
+            # Do not recursively follow an untrusted chain of Season IDs.
+            if len(series) != 1 or series[0].Id != item.SeriesId or series[0].Type != 'Series':
+                return False
+            return self.in_scope(series[0], libraries) and any(
+                row.Id == item.Id and row.IndexNumber == item.IndexNumber for row in self.seasons(series[0].Id))
+        return False
 
     def item(self, item_id, libraries):
-        items = self.all_items(Ids=item_id)
+        items = self.all_items(Ids=item_id, media_details=True)
         if not items:
             return None
         if len(items) != 1 or items[0].Id != item_id or not self.in_scope(items[0], libraries):
@@ -217,7 +248,7 @@ class Emby:
         return rows
 
     def episodes(self, season_id):
-        rows = self.all_items(ParentId=season_id, IncludeItemTypes='Episode', Recursive='false')
+        rows = self.all_items(ParentId=season_id, IncludeItemTypes='Episode', Recursive='false', media_details=True)
         if any(x.Type != 'Episode' or x.SeasonId != season_id for x in rows):
             raise EmbyError('INCONSISTENT_SCAN')
         return rows

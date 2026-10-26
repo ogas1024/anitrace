@@ -111,7 +111,9 @@ class MediaLibrary:
             raise ApiError(422, 'TARGET_INVALID', '只能关联电影或具体季。')
         if kind == 'movie':
             return item, item.tmdb
-        if item.IndexNumber is None or not item.SeriesId or (item.ParentId is not None and item.ParentId != item.SeriesId):
+        # ParentId can refer to a physical directory rather than the logical
+        # series. SeriesId and the scoped season listing establish identity.
+        if item.IndexNumber is None or not item.SeriesId:
             raise EmbyError('TARGET_UNREADABLE', '季号或所属系列不可确认。')
         series = provider.item(item.SeriesId, libraries)
         if not series or series.Type != 'Series':

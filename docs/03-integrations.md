@@ -93,7 +93,7 @@
 
 从 NAS 内部访问配置的 Emby API 地址，不走公网播放 302 链路。使用专用 API key 放入 `X-Emby-Token` 请求头，禁止放查询参数。只读访问；第一版不读播放进度、不写已播放标记、不修改媒体库、不触发扫描。[官方认证说明](https://dev.emby.media/doc/restapi/API-Key-Authentication.html)
 
-可配置媒体库 ID 白名单，空值默认可见的所有媒体库。首次连接记录服务器 ID；地址改变但身份相同可以继续，服务器身份改变则旧绑定变为待重确认。Emby Item ID、TMDB ID、Bangumi ID 是不同命名空间。
+可配置媒体库 ID 白名单，空值默认可见的所有媒体库。首次连接记录服务器 ID；地址改变但身份相同可以继续，服务器身份改变则旧绑定变为待重确认。Emby Item ID、TMDB ID、Bangumi ID 是不同命名空间。CollectionFolder 可为逻辑库，祖先接口则可能返回物理目录；ID 不相交时，用限定 ParentId 的库内查询并核对精确对象 ID/类型确认范围，不靠名称或文件路径猜测，也不取消白名单。
 
 ### 2.2 候选与人工确认
 
@@ -113,6 +113,7 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 - 电影：匹配到非虚拟 Movie 媒体项即 present。
 - 季/范围：在目标季或范围内找到至少一个非虚拟 Episode 即 present；只有空 Season/Series 壳或虚拟缺集占位不算。
 - STRM 为 Remote 类型也可以算存在；不发起播放、不请求其真实媒体 URL，不验证能否播或字幕质量。
+- 部署版本未返回旧 LocationType 时，显式请求 MediaSources；只保留 Type/Id/Protocol/ItemId，不保留或输出路径、媒体 URL、额外认证头。带有效 ID、支持协议且对象身份一致的 Default 描述可证明存在；全为 Placeholder 为虚拟，只有 Grouping、空或不完整描述仍为 unknown。显式虚拟标记优先，不能被媒体描述覆盖。
 - 集范围按 Episode 的编号区间相交计算；合并多集文件使用结束编号。数据缺少必要编号、分页不完整或服务响应矛盾时记 unknown，不能猜 absent。
 - 成功完整读取目标范围后找不到任何实际媒体，才记 absent。
 - 多绑定聚合：任一新鲜 present→present；全部新鲜 absent→absent；其余→unknown。这里只代表“有匹配资源”，不承诺全部绑定齐全。

@@ -68,7 +68,7 @@ ANITRACE_EMBY_BASE_URL=http://10.1.1.10:8096
 ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 ```
 
-地址和 Emby key 已配置不等于 Emby 已连接；P3 provider 已用 fake HTTP 验证，真实只读联调仍未执行。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
+地址和 Emby key 已配置不等于 Emby 已连接；P3 provider 已用 fake HTTP 验证，后续追加的[单条目真实只读链路](reviews/p3-real-readonly-2026-10-26.md)也已通过，浏览器对象路由仍未核对。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
 
 ### Bangumi 令牌过期与换新
 

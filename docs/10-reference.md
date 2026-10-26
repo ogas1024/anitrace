@@ -31,7 +31,7 @@
 | `GET /api/v1/openapi.json` | 实际生成的当前接口说明，正常入口仍要求认证；未实现的路由不假装存在 |
 | 数据表 | 原三表保留；`0003_p0_foundation` 新增 instance、sessions、provider_state、operations、preferences；`0004_emby_media` 新增 media_bindings 与 media_observations |
 | 收藏 | 正式 /collections、/search、/recommendations 与状态 PUT 已接通官方 provider；完整同步、预检/type-only/读回、幂等、uncertain 已用 fake 账户验收。独立 demo 仍只修改人工状态 |
-| 媒体 | 正式入口已实现只读 Emby 适配器、人工多目标绑定、完整分页观察、范围/聚合、过期/身份保护和先筛选后分页；fake HTTP 验收通过，真实服务尚未联调。demo 仍为人工状态 |
+| 媒体 | 正式入口已实现只读 Emby 适配器、人工多目标绑定、完整分页观察、范围/聚合、过期/身份保护和先筛选后分页；fake HTTP 验收及单条目真实只读链路通过，浏览器对象页未验。demo 仍为人工状态 |
 | 前端 | 正式登录/设置/退出、收藏媒体墙/搜索/详情、五态修改、同步、服务端偏好及次级媒体关联弹窗已接通。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
 | 认证 | Argon2id、7 天 session/撤销、Origin/CSRF、5 次/分钟限流、可选 Agent Bearer、混合凭据拒绝、认证 OpenAPI 已验；缺凭据生产配置拒绝启动 |
 | 部署与恢复 | init/migrate 与升级前 SQLite backup、重启未决恢复已实现；尚无 Docker、JSON 导出/导入、完整备份恢复 CLI 或公网交付 |
