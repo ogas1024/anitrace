@@ -405,3 +405,22 @@ def test_automatic_confirmation_budget_is_shared_with_automatic_scans(app, monke
     service.confirm_pending(automatic=False)
     assert reads == 4
     assert client.get(f'/api/v1/operations/{key}').json()['state'] == 'succeeded'
+
+
+def test_search_summary_does_not_prevent_full_bangumi_detail_fetch(app):
+    application, client, fake = app
+    fake.search = lambda q, limit, offset: SearchPage(total=1, limit=limit, offset=offset,
+        data=[Subject.model_validate(slim(999) | {'short_summary': '搜索摘要'})])
+    calls = []
+    original = fake.subject
+    def subject(subject_id):
+        calls.append(subject_id)
+        return original(subject_id)
+    fake.subject = subject
+    response = client.get('/api/v1/search?q=fixture')
+    assert response.status_code == 200
+    key = response.json()['items'][0]['id']
+    detail = client.get('/api/v1/works/' + key)
+    assert detail.status_code == 200
+    assert detail.json()['summary'] == '完整简介'
+    assert calls == [999]

@@ -239,11 +239,33 @@ class Bangumi:
         return value
 
     def search(self, q: str, limit: int, offset: int) -> SearchPage:
-        result = self._read(SearchPage, 'POST', '/v0/search/subjects', params={'limit': limit, 'offset': offset},
-                            body={'keyword': q, 'sort': 'match', 'filter': {'type': [2]}}, ttl=60)
-        if result.offset != offset or result.limit != limit or len(result.data) > limit or any(x.type != 2 for x in result.data) or len({x.id for x in result.data}) != len(result.data) or (result.data and offset + len(result.data) > result.total):
-            raise ProviderError()
-        return result
+        # The experimental upstream can cap a page at 20 even when asked for
+        # 24/50. Assemble the requested local page without skipping those rows.
+        rows, total, cursor, seen = [], None, offset, set()
+        deadline = self.clock() + 15
+        while len(rows) < limit:
+            result = self._read(SearchPage, 'POST', '/v0/search/subjects',
+                params={'limit': min(20, limit - len(rows)), 'offset': cursor},
+                body={'keyword': q, 'sort': 'match', 'filter': {'type': [2]}}, ttl=60, deadline=deadline)
+            if total is None:
+                total = result.total
+            if (result.total != total or result.offset != cursor or result.limit > 50
+                    or len(result.data) > result.limit or any(x.type != 2 for x in result.data)
+                    or len({x.id for x in result.data}) != len(result.data)
+                    or any(x.id in seen for x in result.data)
+                    or (result.data and cursor + len(result.data) > total)):
+                raise ProviderError()
+            if not result.data:
+                if cursor < total:
+                    raise ProviderError()
+                break
+            selected = result.data[:limit - len(rows)]
+            rows.extend(selected)
+            seen.update(x.id for x in selected)
+            cursor += len(selected)
+            if cursor >= total:
+                break
+        return SearchPage(total=total, limit=limit, offset=offset, data=rows)
 
     def write(self, subject_id: int, status: CollectionStatus, *, exists: bool, deadline=None):
         self._request('PATCH' if exists else 'POST', f'/v0/users/-/collections/{subject_id}',

@@ -159,3 +159,32 @@ def test_opt_in_environment_proxy_routes_requests_and_honors_no_proxy(monkeypatc
     assert provider.me().id == 7
     assert calls == [expected]
     provider.close()
+
+
+def test_search_assembles_requested_page_when_upstream_caps_at_twenty():
+    offsets = []
+    def handler(request):
+        offset = int(request.url.params['offset'])
+        offsets.append(offset)
+        return httpx.Response(200, json={'total': 90, 'limit': 20, 'offset': offset,
+            'data': [slim(100 + index) for index in range(offset, min(offset + 20, 90))]})
+    provider = make(handler)
+    result = provider.search('fixture', 50, 24)
+    assert result.total == 90 and result.limit == 50 and result.offset == 24
+    assert [x.id for x in result.data] == list(range(124, 174))
+    assert offsets == [24, 44, 64]
+    provider.close()
+
+
+@pytest.mark.parametrize('failure', ['duplicate', 'total_change', 'offset_change', 'empty'])
+def test_search_rejects_incomplete_or_inconsistent_assembled_page(failure):
+    def handler(request):
+        offset = int(request.url.params['offset'])
+        data = [slim(100 + x) for x in range(offset, offset + 20)]
+        if offset and failure == 'duplicate': data[0] = slim(100)
+        if offset and failure == 'empty': data = []
+        return httpx.Response(200, json={'total': 60 + (1 if offset and failure == 'total_change' else 0),
+            'limit': 20, 'offset': offset + (1 if offset and failure == 'offset_change' else 0), 'data': data})
+    provider = make(handler)
+    with pytest.raises(ProviderError): provider.search('fixture', 24, 0)
+    provider.close()

@@ -244,7 +244,9 @@ class Collections:
     def search(self, q, limit, offset):
         result = self.require_provider().search(q, limit, offset)
         with self.metadata_lock, self.database.sessions() as session:
-            works = [cache_subject(session, subject, full=True) for subject in result.data]
+            # Search returns a short summary, not a complete subject payload.
+            # Opening a result must still fetch the full Bangumi detail.
+            works = [cache_subject(session, subject) for subject in result.data]
             session.commit()
             return WorkPageResult(items=[card(session, work.id) for work in works], total=result.total, limit=limit, offset=offset)
 
