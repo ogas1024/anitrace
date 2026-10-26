@@ -463,7 +463,9 @@ def test_full_agent_chain_by_bangumi_without_ui_and_partial_failure(media_app):
     app, client, fixture, _ = media_app
     bangumi = Fake()
     app.state.collections.provider = bangumi
-    work = client.get('/api/v1/works/by-bangumi/987654').json()
+    response = client.get('/api/v1/works/by-bangumi/987654')
+    assert response.status_code == 200, response.text
+    work = response.json()
     key = work['id']
     assert work['collection']['present'] is False
     assert client.put(f'/api/v1/works/{key}/resource', json={'source_url': 'https://example.org/current', 'note': 'agent-current'}).status_code == 200
