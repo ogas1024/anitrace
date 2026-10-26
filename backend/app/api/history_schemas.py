@@ -1,0 +1,351 @@
+"""Strict local history contracts; no provider state is accepted as a fact."""
+import calendar
+import re
+from datetime import date, datetime, time, timezone
+from typing import Annotated, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid', allow_inf_nan=False)
+
+
+def canonical_id(value: str) -> str:
+    return str(UUID(value))
+
+
+Id = Annotated[str, AfterValidator(canonical_id)]
+Revision = Annotated[int, Field(ge=0)]
+EpisodeId = Annotated[int, Field(gt=0)]
+
+
+def valid_zone(value: str) -> str:
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValueError('Invalid IANA timezone') from None
+    return value
+
+
+Zone = Annotated[str, AfterValidator(valid_zone)]
+
+
+def valid_timestamp(value: str) -> str:
+    parsed = datetime.fromisoformat(value)
+    if 'T' not in value or parsed.tzinfo is None:
+        raise ValueError('Offset required')
+    try:
+        return parsed.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+    except OverflowError:
+        raise ValueError('UTC timestamp outside supported calendar') from None
+
+
+Timestamp = Annotated[str, AfterValidator(valid_timestamp), Field(json_schema_extra={'format': 'date-time'})]
+
+
+class UnknownTime(StrictModel):
+    precision: Literal['unknown']
+
+
+class ExactTime(StrictModel):
+    precision: Literal['exact']
+    value: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$',
+                       json_schema_extra={'format': 'date-time'})
+    timezone: Zone
+
+    @model_validator(mode='after')
+    def normalize(self):
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})', self.value, flags=re.ASCII):
+            raise ValueError('Expected RFC3339 instant')
+        value = datetime.fromisoformat(self.value)
+        if value.tzinfo is None:
+            raise ValueError('Offset required')
+        try:
+            self.value = value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+        except OverflowError:
+            raise ValueError('UTC timestamp outside supported calendar') from None
+        return self
+
+
+class CalendarTime(StrictModel):
+    model_config = ConfigDict(strict=True, extra='forbid', allow_inf_nan=False, json_schema_extra={
+        'allOf': [
+            {'if': {'properties': {'precision': {'const': precision}}},
+             'then': {'properties': {'value': rule}}}
+            for precision, rule in (
+                ('day', {'pattern': r'^\d{4}-\d{2}-\d{2}$', 'format': 'date'}),
+                ('month', {'pattern': r'^\d{4}-(0[1-9]|1[0-2])$'}),
+                ('year', {'pattern': r'^\d{4}$'}))]})
+    precision: Literal['day', 'month', 'year']
+    value: str
+    timezone: Zone
+
+    @model_validator(mode='after')
+    def check_date(self):
+        expected = {'day': 10, 'month': 7, 'year': 4}[self.precision]
+        suffix = {'day': '', 'month': '-01', 'year': '-01-01'}[self.precision]
+        if len(self.value) != expected or not (self.value + suffix).isascii():
+            raise ValueError('Invalid calendar value')
+        parsed = date.fromisoformat(self.value + suffix)
+        if parsed.isoformat()[:expected] != self.value:
+            raise ValueError('Noncanonical date')
+        return self
+
+
+class RangeTime(StrictModel):
+    precision: Literal['range']
+    from_date: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$', json_schema_extra={'format': 'date'})
+    to_date: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$', json_schema_extra={'format': 'date'})
+    timezone: Zone
+
+    @model_validator(mode='after')
+    def check_range(self):
+        start, end = date.fromisoformat(self.from_date), date.fromisoformat(self.to_date)
+        if start.isoformat() != self.from_date or end.isoformat() != self.to_date or start > end:
+            raise ValueError('Invalid date range')
+        return self
+
+
+WatchTime = Annotated[UnknownTime | ExactTime | CalendarTime | RangeTime, Field(discriminator='precision')]
+UNKNOWN = {'precision': 'unknown'}
+
+
+def bounds(value: dict) -> tuple[float | None, float | None, str | None, str | None]:
+    """UTC bounds for ordering; calendar bounds retain their literal meaning."""
+    precision = value['precision']
+    if precision == 'unknown':
+        return None, None, None, None
+    if precision == 'exact':
+        stamp = datetime.fromisoformat(value['value']).timestamp()
+        return stamp, stamp, None, None
+    if precision == 'range':
+        start, end = date.fromisoformat(value['from_date']), date.fromisoformat(value['to_date'])
+    else:
+        raw = value['value']
+        start = date.fromisoformat(raw + {'day': '', 'month': '-01', 'year': '-01-01'}[precision])
+        month = 12 if precision == 'year' else start.month
+        end = date(start.year, month, calendar.monthrange(start.year, month)[1]) if precision != 'day' else start
+    zone = ZoneInfo(value['timezone'])
+    return (datetime.combine(start, time.min, zone).timestamp(),
+            datetime.combine(end, time.max, zone).timestamp(), start.isoformat(), end.isoformat())
+
+
+class Source(StrictModel):
+    kind: Literal['manual', 'bangumi_baseline']
+    import_id: Id | None = None
+
+
+class BaselineInput(StrictModel):
+    previously_watched: Literal[True]
+    watch_time: WatchTime
+    expected_revision: Revision
+
+    @model_validator(mode='before')
+    @classmethod
+    def strict_true(cls, value):
+        if isinstance(value, dict) and value.get('previously_watched') is not True:
+            raise ValueError('Explicit true required')
+        return value
+
+
+class RecordInput(StrictModel):
+    kind: Literal['episode_completed', 'work_completed']
+    watch_time: WatchTime
+    run_id: Id | None = None
+    episode_id: EpisodeId | None = None
+    # H02 introduces explicit chapter write intentions. H01 is local only.
+    sync_episode: Literal[False] = False
+
+    @model_validator(mode='before')
+    @classmethod
+    def strict_false(cls, value):
+        if isinstance(value, dict) and 'sync_episode' in value and value['sync_episode'] is not False:
+            raise ValueError('H01 only supports local facts')
+        return value
+
+    @model_validator(mode='after')
+    def check_kind(self):
+        if (self.kind == 'episode_completed') != (self.episode_id is not None):
+            raise ValueError('Episode identity must match kind')
+        return self
+
+
+class RecordPatch(StrictModel):
+    expected_revision: Revision
+    watch_time: WatchTime | None = None
+    run_id: Id | None = None
+    episode_id: EpisodeId | None = None
+
+    @model_validator(mode='after')
+    def nonempty(self):
+        if not self.model_fields_set - {'expected_revision'}:
+            raise ValueError('Empty patch')
+        if 'watch_time' in self.model_fields_set and self.watch_time is None:
+            raise ValueError('Use unknown time instead of null')
+        return self
+
+
+class RetractInput(StrictModel):
+    expected_revision: Revision
+
+
+class RunPatch(StrictModel):
+    expected_revision: Revision
+    start_time: WatchTime | None = None
+    end_time: WatchTime | None = None
+    result: Literal['completed', 'abandoned', 'unknown'] | None = None
+
+    @model_validator(mode='after')
+    def nonempty(self):
+        if not self.model_fields_set - {'expected_revision'} or any(
+                getattr(self, key) is None for key in self.model_fields_set - {'expected_revision'}):
+            raise ValueError('Empty or null patch')
+        return self
+
+
+class ResumeInput(StrictModel):
+    run_id: Id | None
+    episode_id: EpisodeId
+    position_seconds: Annotated[float, Field(ge=0, le=86400)] | None
+    expected_revision: Revision
+
+
+class Baseline(StrictModel):
+    id: Id
+    work_id: Id
+    watch_time: WatchTime
+    source: Source
+    revision: Annotated[int, Field(ge=1)]
+    previously_watched: Literal[True] = True
+
+
+class Run(StrictModel):
+    id: Id
+    work_id: Id
+    state: Literal['draft', 'active', 'paused', 'ended']
+    result: Literal['completed', 'abandoned', 'unknown'] | None
+    start_time: WatchTime
+    end_time: WatchTime
+    revision: Annotated[int, Field(ge=1)]
+
+    @model_validator(mode='after')
+    def lifecycle(self):
+        if (self.state == 'ended') != (self.result is not None):
+            raise ValueError('Invalid run lifecycle')
+        if self.state != 'ended' and self.end_time.precision != 'unknown':
+            raise ValueError('Unfinished run cannot have end time')
+        start, end = bounds(self.start_time.model_dump()), bounds(self.end_time.model_dump())
+        if start[0] is not None and end[1] is not None and start[0] > end[1]:
+            raise ValueError('Start definitely later than end')
+        return self
+
+
+class Record(StrictModel):
+    id: Id
+    work_id: Id
+    run_id: Id | None
+    episode_id: EpisodeId | None
+    kind: Literal['started', 'paused', 'resumed', 'abandoned', 'episode_completed', 'work_completed']
+    watch_time: WatchTime
+    recorded_at: Timestamp
+    source: Source
+    revision: Annotated[int, Field(ge=1)]
+    retracted: bool
+
+    @model_validator(mode='after')
+    def identity(self):
+        if (self.kind == 'episode_completed') != (self.episode_id is not None) or self.source.kind != 'manual':
+            raise ValueError('Invalid record identity/source')
+        return self
+
+
+class ResumePoint(StrictModel):
+    id: Id
+    work_id: Id
+    run_id: Id | None
+    episode_id: EpisodeId
+    position_seconds: Annotated[float, Field(ge=0, le=86400)] | None
+    revision: Annotated[int, Field(ge=1)]
+    updated_at: Timestamp
+    source: Literal['manual'] = 'manual'
+
+
+class MutationResult(StrictModel):
+    local_result: Literal['saved', 'unchanged']
+    baseline: Baseline | None = None
+    run: Run | None = None
+    record: Record | None = None
+    resume_point: ResumePoint | None = None
+    remote_operation_id: None = None
+    remote_error: None = None
+
+
+class EpisodeIdentity(StrictModel):
+    episode_id: EpisodeId
+    work_id: Id
+    episode_type: Annotated[int, Field(ge=0, le=6)]
+    sort: float
+    name: str
+    name_cn: str
+
+
+class PortableRun(Run):
+    created_at: Timestamp
+    state_reason: Literal['explicit', 'external_state']
+
+
+class PortableMutation(StrictModel):
+    request_key: Id
+    work_id: Id
+    payload_hash: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
+    result_http_status: Literal[200, 201]
+    result_body: MutationResult
+
+
+class PortableHistory(StrictModel):
+    episodes: list[EpisodeIdentity]
+    baselines: list[Baseline]
+    runs: list[PortableRun]
+    records: list[Record]
+    resume_points: list[ResumePoint]
+    mutations: list[PortableMutation]
+
+
+class WorkSummary(StrictModel):
+    id: Id
+    bangumi_subject_id: int
+    name: str
+    name_cn: str
+    image_url: str | None
+
+
+class TimelineRecord(Record):
+    item_type: Literal['record'] = 'record'
+    work: WorkSummary
+
+
+class TimelineBaseline(Baseline):
+    item_type: Literal['baseline'] = 'baseline'
+    work: WorkSummary
+
+
+class Timeline(StrictModel):
+    items: list[Annotated[TimelineRecord | TimelineBaseline, Field(discriminator='item_type')]]
+    total: int
+    limit: int
+    offset: int
+    unknown_total: int
+
+
+class Watching(StrictModel):
+    baseline: Baseline | None
+    runs: list[Run]
+    current_run: Run | None
+    resume_point: ResumePoint | None
+    hint: Literal['external_state'] | None
+    total: int
+    limit: int
+    offset: int

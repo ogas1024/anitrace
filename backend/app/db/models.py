@@ -1,4 +1,5 @@
-from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import (Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint,
+                        Index, Integer, JSON, String, Text, UniqueConstraint, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -55,7 +56,7 @@ class ResourceNote(Base):
     note: Mapped[str] = mapped_column(Text)
     source_title: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    updated_at: Mapped[str] = mapped_column(String(40))
+    updated_at: Mapped[str | None] = mapped_column(String(40))
 
 
 class Instance(Base):
@@ -162,3 +163,111 @@ class MediaObservation(Base):
     attempted_at: Mapped[str] = mapped_column(String(40))
     reason: Mapped[str | None] = mapped_column(String(64))
     config_fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class WatchEpisode(Base):
+    """Verified identity retained independently of disposable chapter snapshots."""
+    __tablename__ = 'watch_episodes'
+    __table_args__ = (UniqueConstraint('episode_id', 'work_id'),
+                      CheckConstraint('episode_id > 0 AND episode_type BETWEEN 0 AND 6'))
+    episode_id: Mapped[int] = mapped_column(primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    episode_type: Mapped[int]
+    sort: Mapped[float] = mapped_column(Float)
+    name: Mapped[str] = mapped_column(Text)
+    name_cn: Mapped[str] = mapped_column(Text)
+
+
+class WatchBaseline(Base):
+    __tablename__ = 'watch_baselines'
+    __table_args__ = (CheckConstraint('revision >= 1'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), unique=True)
+    watch_time: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int]
+    time_lower: Mapped[float | None] = mapped_column(Float)
+    time_upper: Mapped[float | None] = mapped_column(Float)
+    date_lower: Mapped[str | None] = mapped_column(String(10))
+    date_upper: Mapped[str | None] = mapped_column(String(10))
+
+
+class WatchRun(Base):
+    __tablename__ = 'watch_runs'
+    __table_args__ = (
+        UniqueConstraint('id', 'work_id'),
+        CheckConstraint("state IN ('draft','active','paused','ended')"),
+        CheckConstraint("(state = 'ended' AND result IS NOT NULL AND result IN ('completed','abandoned','unknown')) OR "
+                        "(state != 'ended' AND result IS NULL)"),
+        CheckConstraint('revision >= 1'),
+        CheckConstraint("state_reason IN ('explicit','external_state')"),
+        Index('uq_watch_runs_current', 'work_id', unique=True,
+              sqlite_where=text("state IN ('active','paused')")),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    state: Mapped[str] = mapped_column(String(16))
+    result: Mapped[str | None] = mapped_column(String(16))
+    start_time: Mapped[dict] = mapped_column(JSON)
+    end_time: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int]
+    created_at: Mapped[str] = mapped_column(String(40))
+    state_reason: Mapped[str] = mapped_column(String(24), default='explicit')
+
+
+class WatchRecord(Base):
+    __tablename__ = 'watch_records'
+    __table_args__ = (
+        ForeignKeyConstraint(['run_id', 'work_id'], ['watch_runs.id', 'watch_runs.work_id']),
+        ForeignKeyConstraint(['episode_id', 'work_id'], ['watch_episodes.episode_id', 'watch_episodes.work_id']),
+        CheckConstraint("kind IN ('started','paused','resumed','abandoned','episode_completed','work_completed')"),
+        CheckConstraint("(kind = 'episode_completed' AND episode_id IS NOT NULL) OR "
+                        "(kind != 'episode_completed' AND episode_id IS NULL)"),
+        CheckConstraint('revision >= 1'),
+        Index('uq_watch_records_completion', 'run_id', unique=True,
+              sqlite_where=text("kind = 'work_completed' AND retracted = 0 AND run_id IS NOT NULL")),
+        Index('ix_watch_records_timeline', 'retracted', 'time_upper', 'time_lower', 'id'),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    episode_id: Mapped[int | None]
+    kind: Mapped[str] = mapped_column(String(24))
+    watch_time: Mapped[dict] = mapped_column(JSON)
+    recorded_at: Mapped[str] = mapped_column(String(40))
+    source: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int]
+    retracted: Mapped[bool]
+    time_lower: Mapped[float | None] = mapped_column(Float)
+    time_upper: Mapped[float | None] = mapped_column(Float)
+    date_lower: Mapped[str | None] = mapped_column(String(10))
+    date_upper: Mapped[str | None] = mapped_column(String(10))
+
+
+class ResumePoint(Base):
+    __tablename__ = 'resume_points'
+    __table_args__ = (
+        ForeignKeyConstraint(['run_id', 'work_id'], ['watch_runs.id', 'watch_runs.work_id']),
+        ForeignKeyConstraint(['episode_id', 'work_id'], ['watch_episodes.episode_id', 'watch_episodes.work_id']),
+        CheckConstraint('revision >= 1'),
+        CheckConstraint('position_seconds IS NULL OR position_seconds BETWEEN 0 AND 86400'),
+        Index('uq_resume_points_run', 'work_id', 'run_id', unique=True, sqlite_where=text('run_id IS NOT NULL')),
+        Index('uq_resume_points_independent', 'work_id', unique=True, sqlite_where=text('run_id IS NULL')),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'))
+    run_id: Mapped[str | None] = mapped_column(String(36))
+    episode_id: Mapped[int]
+    position_seconds: Mapped[float | None] = mapped_column(Float)
+    revision: Mapped[int]
+    updated_at: Mapped[str] = mapped_column(String(40))
+
+
+class HistoryMutation(Base):
+    __tablename__ = 'history_mutations'
+    __table_args__ = (CheckConstraint('result_http_status IN (200,201)'),)
+    request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'))
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    result_http_status: Mapped[int]
+    result_body: Mapped[dict] = mapped_column(JSON)

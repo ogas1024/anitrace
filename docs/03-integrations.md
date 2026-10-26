@@ -136,7 +136,7 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 
 ## 4. 新增观看接入目标（尚未实现）
 
-以下只用于 [观看记录阶段](19-watching-history.md)，不宣称现有 provider 已支持。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；真实章节读写和播放器事件均未验收。
+以下只用于 [观看记录阶段](19-watching-history.md)，不宣称现有 provider 已支持。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 仅增加按需 GET /v0/episodes/{episode_id} 的最小归属核验，复用既有协调锁、24 小时只读缓存与冷却；已核验身份本地保留。完整章节快照和写回留 H02，真实章节读写和播放器事件均未验收。
 
 ### Bangumi 章节协议
 

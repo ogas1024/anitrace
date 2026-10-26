@@ -4,7 +4,7 @@
 
 AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体墙专注作品和观看状态，详情承载当前资源、媒体关联与外链。当前 P0–P4 必需项已完成本地验收，正式收藏/来源/媒体流程使用 fake provider 验证；另保留独立本机示范。追加真实 Bangumi 收藏只读、在看单条目及多季 Emby 关联只读检查已通过，范围见 STATUS；本地恢复和容器验收已完成；真实收藏写入与部署尚未完成。文档完整不代表完整产品已经实现。
 
-新增范围：2026-10-26 已确认 [观看记录与时间线](19-watching-history.md)；2026-10-27 已完成 H00 的[开发准备](reviews/h00-history-preparation-2026-10-27.md)，核心协议与请求契约可供 H01 实现使用，历史功能仍未实现。旧 P0–P4 证据与 P5 待办保持独立。新功能以无 Emby 的页面闭环为核心，H05 是可选辅助，不阻塞 H06 核心验收。
+新增范围：2026-10-26 已确认 [观看记录与时间线](19-watching-history.md)；2026-10-27 已完成 H00 的[开发准备](reviews/h00-history-preparation-2026-10-27.md)，H01 历史后端与 v2 可迁移闭环已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02–H04/H06 和可选 H05 未实现，页面仍为占位。旧 P0–P4 证据与 P5 待办保持独立。新功能以无 Emby 的页面闭环为核心，H05 是可选辅助，不阻塞 H06 核心验收。
 
 ## 从哪里开始
 
@@ -35,9 +35,9 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 | [13 界面实现规范](13-ui-specification.md) | 布局、名称、状态控件、缓存与异常反馈 | 前端实现及视觉验收 |
 | [14 开发任务清单](14-development-tasks.md) | 可顺序执行的小任务、依赖、交付物、检查 | 给执行 Agent 分配工作 |
 | [15 验证与发布](15-validation-release.md) | 覆盖现状、证据格式、发布/恢复门槛 | 测试、阶段评审、发布 |
-| [19 观看记录与时间线](19-watching-history.md) | 补录、多次观看、两层时间线、集记录与同步边界；新阶段尚未实现 | 新功能设计与实现开始前 |
+| [19 观看记录与时间线](19-watching-history.md) | 补录、多次观看、两层时间线、集记录与同步边界；H01 后端完成，余项待实现 | 新功能设计与实现开始前 |
 | [STATUS](STATUS.md) | 已做过什么、何时验证、当前缺口 | 每次接手与交付 |
-| [导出 Schema](contracts/export-v1.schema.json) / [示例](contracts/export-v1.example.json) | 可移植 JSON 的机器约束 | 导出、导入和重构 |
+| [导出 v2 Schema](contracts/export-v2.schema.json) / [示例](contracts/export-v2.example.json)（保留 v1 读取器） | 可移植 JSON 的机器约束 | 导出、导入和重构 |
 
 ## 阅读任务包
 

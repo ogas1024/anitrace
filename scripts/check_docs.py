@@ -127,8 +127,29 @@ def main() -> None:
             continue
         raise AssertionError(f"Invalid case accepted: {name}")
 
+    v2_schema = json.loads((ROOT / 'docs/contracts/export-v2.schema.json').read_text())
+    v2_example = json.loads((ROOT / 'docs/contracts/export-v2.example.json').read_text())
+    Draft202012Validator.check_schema(v2_schema)
+    v2_validator = Draft202012Validator(v2_schema, format_checker=FormatChecker())
+    v2_validator.validate(v2_example)
+    semantic_check(v2_example)
+    invalid_v2 = []
+    for field, value in [('format_version', 999), ('token', 'forbidden')]:
+        invalid_v2.append({**v2_example, field: value})
+    missing = copy.deepcopy(v2_example); missing.pop('history'); invalid_v2.append(missing)
+    for value in ({'precision': 'unknown', 'value': '2018'},
+                  {'precision': 'day', 'value': '2018-02-29', 'timezone': 'UTC'},
+                  {'precision': 'exact', 'value': '2018-01-01T00:00:00', 'timezone': 'UTC'}):
+        invalid_time = copy.deepcopy(v2_example)
+        invalid_time['history']['records'][0]['watch_time'] = value
+        invalid_v2.append(invalid_time)
+    for data in invalid_v2:
+        if v2_validator.is_valid(data):
+            raise AssertionError('Invalid v2 machine-contract example accepted')
+
     links = check_links()
     print(f"PASS: schema valid; 5 valid examples; {len(invalid)} invalid cases rejected; {links} local links checked.")
+    print(f'PASS: v2 schema/example valid; {len(invalid_v2)} invalid v2 cases rejected. History relational checks run in backend tests.')
     print("Documentation checks only; no application tests or external account calls.")
 
 

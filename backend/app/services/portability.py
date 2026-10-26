@@ -20,7 +20,7 @@ from app.db.session import BACKEND_ROOT, Database, migration_config
 from app.services.resources import utc_now
 
 MAX_EXPORT_BYTES = 20 * 1024 * 1024
-SCHEMA_PATH = BACKEND_ROOT.parent / 'docs/contracts/export-v1.schema.json'
+SCHEMA_ROOT = BACKEND_ROOT.parent / 'docs/contracts'
 
 
 class PortabilityError(ValueError):
@@ -57,7 +57,10 @@ def check_database(connection, *, allow_older: bool = False) -> str:
 
 
 def validate_document(document: object) -> dict:
-    validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text()), format_checker=FormatChecker())
+    version = document.get('format_version') if isinstance(document, dict) else None
+    if type(version) is not int or version not in (1, 2):
+        raise PortabilityError('JSON Schema 校验失败：不支持的导出版本。')
+    validator = Draft202012Validator(json.loads((SCHEMA_ROOT / f'export-v{version}.schema.json').read_text()), format_checker=FormatChecker())
     errors = sorted(validator.iter_errors(document), key=lambda e: str(list(e.absolute_path)))
     if errors:
         path = '.'.join(map(str, errors[0].absolute_path)) or '$'
@@ -86,6 +89,13 @@ def validate_document(document: object) -> dict:
             binding_ids.add(binding['id'])
             if binding['episode_start'] is not None and binding['episode_start'] > binding['episode_end']:
                 raise PortabilityError(f'{prefix}.bindings.{offset}: 集范围顺序错误。')
+    from app.services.history_portability import empty_history, validate_history
+    if version == 1:
+        document = {**document, 'format_version': 2, 'history': empty_history()}
+    try:
+        document['history'] = validate_history(document['history'], work_ids)
+    except (ValidationError, ValueError, OverflowError):
+        raise PortabilityError('history: 时间、身份或跨作品关系校验失败。') from None
     return document
 
 
@@ -121,10 +131,12 @@ def export_database(path: Path) -> dict:
     with readonly(path) as connection:
         check_database(connection)
         identity = connection.execute("SELECT identity FROM provider_state WHERE provider='bangumi'").fetchone()[0]
-        document = {'format_version': 1, 'exported_at': utc_now(),
+        document = {'format_version': 2, 'exported_at': utc_now(),
                     'bangumi_user_id': int(identity) if identity else None,
                     'preferences': {'show_ratings': bool(connection.execute('SELECT show_ratings FROM preferences WHERE id=1').fetchone()[0])},
                     'works': []}
+        from app.services.history_portability import export_history
+        document['history'] = export_history(connection)
         collections = {row['work_id']: dict(row) for row in connection.execute('SELECT * FROM collection_snapshots')}
         resources = {row['work_id']: dict(row) for row in connection.execute('SELECT * FROM resource_notes')}
         bindings = {}
@@ -145,7 +157,10 @@ def export_database(path: Path) -> dict:
                              'updated_at': resource.get('updated_at')},
                 'bindings': bindings.get(work['id'], []),
             })
-    return validate_document(document)
+    document = validate_document(document)
+    if len(encode_document(document)) > MAX_EXPORT_BYTES:
+        raise PortabilityError('导出文件超过 20 MiB；请使用完整 SQLite 备份保留数据。')
+    return document
 
 
 def write_new(path: Path, value: bytes) -> None:
@@ -157,7 +172,7 @@ def write_new(path: Path, value: bytes) -> None:
 
 
 def encode_document(document: dict) -> bytes:
-    return (json.dumps(document, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode()
+    return (json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n').encode()
 
 
 def ensure_new(path: Path) -> None:
@@ -178,6 +193,8 @@ def publish_database(staged: Path, target: Path) -> None:
 
 def import_document(document: dict, target: Path, *, dry_run: bool = False) -> int:
     document = validate_document(document)
+    if len(encode_document(document)) > MAX_EXPORT_BYTES:
+        raise PortabilityError('导入文件超过 20 MiB。')
     ensure_new(target)
     if dry_run:
         return len(document['works'])
@@ -201,10 +218,13 @@ def import_document(document: dict, target: Path, *, dry_run: bool = False) -> i
                 session.flush()
                 for item in document['works']:
                     session.add(CollectionSnapshot(work_id=item['id'], revision=0, missing_runs=0, **item['collection']))
-                    resource = {**item['resource'], 'updated_at': item['resource']['updated_at'] or utc_now()}
+                    resource = dict(item['resource'])
                     session.add(ResourceNote(work_id=item['id'], **resource))
                     for binding in item['bindings']:
                         session.add(MediaBinding(work_id=item['id'], **binding))
+                session.flush()
+                from app.services.history_portability import import_history
+                import_history(session, document['history'])
         finally:
             database.engine.dispose()
         publish_database(staged, target)

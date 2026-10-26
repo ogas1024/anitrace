@@ -22,6 +22,7 @@ docs/**
 !docs/contracts/
 docs/contracts/**
 !docs/contracts/export-v1.schema.json
+!docs/contracts/export-v2.schema.json
 !docker/
 docker/**
 !docker/entrypoint.sh

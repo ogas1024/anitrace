@@ -1,0 +1,1469 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:anitrace:export:v2",
+  "title": "AniTrace portable export v2",
+  "description": "Complete local business data. Importer additionally validates calendar/timezone values, unique identities, cross-work references, run bases, revisions and durable mutation associations.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 2
+    },
+    "exported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bangumi_user_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "show_ratings": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "show_ratings"
+      ]
+    },
+    "works": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/work"
+      }
+    },
+    "history": {
+      "$ref": "#/$defs/history"
+    }
+  },
+  "required": [
+    "format_version",
+    "exported_at",
+    "bangumi_user_id",
+    "preferences",
+    "works",
+    "history"
+  ],
+  "$defs": {
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "bangumi_subject_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "collection": {
+          "$ref": "#/$defs/collection"
+        },
+        "resource": {
+          "$ref": "#/$defs/resource"
+        },
+        "bindings": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "bangumi_subject_id",
+        "created_at",
+        "metadata",
+        "collection",
+        "resource",
+        "bindings"
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_cn": {
+          "type": "string"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "air_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "name_cn",
+        "image_url",
+        "summary",
+        "air_date",
+        "score",
+        "rank",
+        "checked_at"
+      ]
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "wish",
+                "watching",
+                "completed",
+                "on_hold",
+                "dropped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_collected_locally_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "present",
+        "status",
+        "confirmed_at",
+        "first_collected_locally_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "present": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "wish",
+                  "watching",
+                  "completed",
+                  "on_hold",
+                  "dropped"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "status": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "\\S"
+        },
+        "tags": {
+          "$ref": "#/$defs/resource_tags"
+        }
+      },
+      "required": [
+        "source_url",
+        "note",
+        "updated_at"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "enum": [
+            "movie",
+            "season"
+          ]
+        },
+        "emby_server_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emby_item_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "tmdb_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "season_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "episode_start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "episode_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "emby_server_id",
+        "emby_item_id",
+        "tmdb_id",
+        "season_number",
+        "episode_start",
+        "episode_end",
+        "confirmed_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "movie"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "season_number": {
+                "type": "null"
+              },
+              "episode_start": {
+                "type": "null"
+              },
+              "episode_end": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "season_number": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "episode_start": {
+                  "type": "null"
+                },
+                "episode_end": {
+                  "type": "null"
+                }
+              }
+            },
+            {
+              "properties": {
+                "episode_start": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "episode_end": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "emby_item_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "tmdb_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "resource_tags": {
+      "additionalProperties": false,
+      "properties": {
+        "release_groups": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "maxItems": 8,
+          "title": "Release Groups",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "enum": [
+                "480p",
+                "576p",
+                "720p",
+                "1080i",
+                "1080p",
+                "1440p",
+                "2160p",
+                "4320p"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "WebRip",
+                "WEB-DL",
+                "BDRip",
+                "Blu-ray",
+                "DVD",
+                "HDTV"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "video_codec": {
+          "anyOf": [
+            {
+              "enum": [
+                "AVC",
+                "HEVC",
+                "AV1",
+                "VP9"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video Codec"
+        },
+        "video_bit_depth": {
+          "anyOf": [
+            {
+              "enum": [
+                8,
+                10,
+                12
+              ],
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video Bit Depth"
+        },
+        "audio_codecs": {
+          "items": {
+            "enum": [
+              "AAC",
+              "FLAC",
+              "Opus",
+              "AC3",
+              "EAC3",
+              "DTS",
+              "TrueHD",
+              "MP3",
+              "PCM"
+            ],
+            "type": "string"
+          },
+          "maxItems": 9,
+          "title": "Audio Codecs",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "subtitle_languages": {
+          "items": {
+            "enum": [
+              "zh-Hans",
+              "zh-Hant",
+              "ja",
+              "en",
+              "ko"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Subtitle Languages",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "subtitle_types": {
+          "items": {
+            "enum": [
+              "softsub",
+              "hardsub",
+              "external"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Subtitle Types",
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "title": "ResourceTags",
+      "type": "object"
+    },
+    "Baseline": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "watch_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "Watch Time"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "previously_watched": {
+          "const": true,
+          "default": true,
+          "title": "Previously Watched",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "watch_time",
+        "source",
+        "revision"
+      ],
+      "title": "Baseline",
+      "type": "object"
+    },
+    "CalendarTime": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "precision": {
+                "const": "day"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "precision": {
+                "const": "month"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "precision": {
+                "const": "year"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "pattern": "^\\d{4}$"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "precision": {
+          "enum": [
+            "day",
+            "month",
+            "year"
+          ],
+          "title": "Precision",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "precision",
+        "value",
+        "timezone"
+      ],
+      "title": "CalendarTime",
+      "type": "object"
+    },
+    "EpisodeIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_id": {
+          "exclusiveMinimum": 0,
+          "title": "Episode Id",
+          "type": "integer"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "episode_type": {
+          "maximum": 6,
+          "minimum": 0,
+          "title": "Episode Type",
+          "type": "integer"
+        },
+        "sort": {
+          "title": "Sort",
+          "type": "number"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "name_cn": {
+          "title": "Name Cn",
+          "type": "string"
+        }
+      },
+      "required": [
+        "episode_id",
+        "work_id",
+        "episode_type",
+        "sort",
+        "name",
+        "name_cn"
+      ],
+      "title": "EpisodeIdentity",
+      "type": "object"
+    },
+    "ExactTime": {
+      "additionalProperties": false,
+      "properties": {
+        "precision": {
+          "const": "exact",
+          "title": "Precision",
+          "type": "string"
+        },
+        "value": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Value",
+          "type": "string"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "precision",
+        "value",
+        "timezone"
+      ],
+      "title": "ExactTime",
+      "type": "object"
+    },
+    "MutationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "local_result": {
+          "enum": [
+            "saved",
+            "unchanged"
+          ],
+          "title": "Local Result",
+          "type": "string"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Baseline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Run"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Record"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "resume_point": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumePoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "remote_operation_id": {
+          "default": null,
+          "title": "Remote Operation Id",
+          "type": "null"
+        },
+        "remote_error": {
+          "default": null,
+          "title": "Remote Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "local_result"
+      ],
+      "title": "MutationResult",
+      "type": "object"
+    },
+    "PortableMutation": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "title": "Request Key",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "result_http_status": {
+          "enum": [
+            200,
+            201
+          ],
+          "title": "Result Http Status",
+          "type": "integer"
+        },
+        "result_body": {
+          "$ref": "#/$defs/MutationResult"
+        }
+      },
+      "required": [
+        "request_key",
+        "work_id",
+        "payload_hash",
+        "result_http_status",
+        "result_body"
+      ],
+      "title": "PortableMutation",
+      "type": "object"
+    },
+    "PortableRun": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "active",
+            "paused",
+            "ended"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "enum": [
+                "completed",
+                "abandoned",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result"
+        },
+        "start_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "Start Time"
+        },
+        "end_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "End Time"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "state_reason": {
+          "enum": [
+            "explicit",
+            "external_state"
+          ],
+          "title": "State Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "state",
+        "result",
+        "start_time",
+        "end_time",
+        "revision",
+        "created_at",
+        "state_reason"
+      ],
+      "title": "PortableRun",
+      "type": "object"
+    },
+    "RangeTime": {
+      "additionalProperties": false,
+      "properties": {
+        "precision": {
+          "const": "range",
+          "title": "Precision",
+          "type": "string"
+        },
+        "from_date": {
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "From Date",
+          "type": "string"
+        },
+        "to_date": {
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "To Date",
+          "type": "string"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "precision",
+        "from_date",
+        "to_date",
+        "timezone"
+      ],
+      "title": "RangeTime",
+      "type": "object"
+    },
+    "Record": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run Id"
+        },
+        "episode_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Episode Id"
+        },
+        "kind": {
+          "enum": [
+            "started",
+            "paused",
+            "resumed",
+            "abandoned",
+            "episode_completed",
+            "work_completed"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "watch_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "Watch Time"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "retracted": {
+          "title": "Retracted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "run_id",
+        "episode_id",
+        "kind",
+        "watch_time",
+        "recorded_at",
+        "source",
+        "revision",
+        "retracted"
+      ],
+      "title": "Record",
+      "type": "object"
+    },
+    "ResumePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run Id"
+        },
+        "episode_id": {
+          "exclusiveMinimum": 0,
+          "title": "Episode Id",
+          "type": "integer"
+        },
+        "position_seconds": {
+          "anyOf": [
+            {
+              "maximum": 86400,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Position Seconds"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "source": {
+          "const": "manual",
+          "default": "manual",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "run_id",
+        "episode_id",
+        "position_seconds",
+        "revision",
+        "updated_at"
+      ],
+      "title": "ResumePoint",
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "active",
+            "paused",
+            "ended"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "enum": [
+                "completed",
+                "abandoned",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result"
+        },
+        "start_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "Start Time"
+        },
+        "end_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "End Time"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "state",
+        "result",
+        "start_time",
+        "end_time",
+        "revision"
+      ],
+      "title": "Run",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "manual",
+            "bangumi_baseline"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "import_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Import Id"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "UnknownTime": {
+      "additionalProperties": false,
+      "properties": {
+        "precision": {
+          "const": "unknown",
+          "title": "Precision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "precision"
+      ],
+      "title": "UnknownTime",
+      "type": "object"
+    },
+    "history": {
+      "additionalProperties": false,
+      "properties": {
+        "episodes": {
+          "items": {
+            "$ref": "#/$defs/EpisodeIdentity"
+          },
+          "title": "Episodes",
+          "type": "array"
+        },
+        "baselines": {
+          "items": {
+            "$ref": "#/$defs/Baseline"
+          },
+          "title": "Baselines",
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/PortableRun"
+          },
+          "title": "Runs",
+          "type": "array"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/Record"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "resume_points": {
+          "items": {
+            "$ref": "#/$defs/ResumePoint"
+          },
+          "title": "Resume Points",
+          "type": "array"
+        },
+        "mutations": {
+          "items": {
+            "$ref": "#/$defs/PortableMutation"
+          },
+          "title": "Mutations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "episodes",
+        "baselines",
+        "runs",
+        "records",
+        "resume_points",
+        "mutations"
+      ],
+      "title": "PortableHistory",
+      "type": "object"
+    }
+  }
+}

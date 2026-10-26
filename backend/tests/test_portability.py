@@ -68,7 +68,7 @@ def test_legacy_null_operational_times_and_removed_collection(tmp_path, document
 @pytest.mark.parametrize('case', ['version', 'duplicate_work', 'duplicate_subject', 'duplicate_binding', 'status', 'range', 'url', 'image', 'unknown'])
 def test_invalid_document_dry_run_zero_writes(tmp_path, document, case):
     work = document['works'][0]
-    if case == 'version': document['format_version'] = 2
+    if case == 'version': document['format_version'] = 999
     elif case in {'duplicate_work', 'duplicate_subject'}:
         duplicate = copy.deepcopy(work)
         if case == 'duplicate_subject': duplicate['id'] = str(uuid4())
@@ -122,7 +122,7 @@ def test_active_wal_backup_restore_revokes_sessions_never_replays(tmp_path, docu
     assert Path(str(source) + '-wal').stat().st_size > 0
     backup = tmp_path / 'backup.sqlite3'
     manifest = backup_database(source, backup)
-    assert manifest['database_revision'] == '0004_emby_media'
+    assert manifest['database_revision'] == '0005_watch_history'
     restored = tmp_path / 'restored.sqlite3'; restore_database(backup, restored)
     assert semantic(export_database(restored)) == semantic(export_database(source))
     recovered = Database(restored)

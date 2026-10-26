@@ -117,11 +117,11 @@ work UUID 不等于 Bangumi ID；当前外部身份单独保存，未来增加�
 
 SQLite 备份负责原样恢复；版本化 JSON 负责跨实现迁移，两者不同。导出包含已取消收藏但仍有本地数据的 work，禁止导出 session、密码哈希、API 凭据、原始响应或日志。导入默认写新数据库，不调用任何外部写 API。契约见 [运维文档](07-operations.md)。
 
-## 7. 观看记录扩展目标（尚未实现）
+## 7. 观看记录扩展目标（分阶段实现）
 
 产品语义以 [19](19-watching-history.md) 为准。核心记录只依赖 work／Bangumi 章节身份与本地数据；Emby 身份、映射、事件和媒体绑定均不得成为手动记录的必填项。下表是分阶段逻辑职责，核心表在 H00/H01 固定，Emby 证据／映射在可选 H05 增加，不提前引入通用事件溯源框架。允许日后彻底更换模型，验证语义迁移即可。
 
-2026-10-27 的 H00 开发准备已固定核心协议、请求与约束，见 [04](04-api.md#8-h00-核心请求与响应准备契约) 和[准备记录](reviews/h00-history-preparation-2026-10-27.md)。以下仍是待实现模型，没有新增表或升级现用库。
+2026-10-27 的 H00 开发准备已固定核心协议、请求与约束，见 [04](04-api.md#8-h00-核心请求与响应准备契约) 和[准备记录](reviews/h00-history-preparation-2026-10-27.md)。H01 已新增 `0005_watch_history`，实现下述核心表与最小核验章节身份；自动采集／映射／组合意图仍待后续阶段。现用库未升级，证据见[H01 自审](reviews/h01-history-foundation-2026-10-27.md)。
 
 | 数据 | 最低约束与归属 |
 |---|---|
@@ -161,11 +161,11 @@ recorded_at／修正时间是独立的精确 UTC 时间。精确观看按展示�
 
 ### H01 首批持久化约束
 
-沿现有 `0004_emby_media` 新增迁移，不改旧 revision。首批模型为 `watch_baselines`（每 work 唯一）、`watch_runs`、`watch_records`、`resume_points`、`history_mutations`；表名是工程默认，语义不依赖它们永久存在。
+沿现有 `0004_emby_media` 新增迁移，不改旧 revision。首批模型已实现为 `watch_episodes`（核验后保留的最小身份，不是集状态快照）、`watch_baselines`（每 work 唯一）、`watch_runs`、`watch_records`、`resume_points`、`history_mutations`；表名是工程默认，语义不依赖它们永久存在。
 
 - `watch_runs` 以部分唯一索引限制每 work 最多一个 active/paused 轮；draft 不进入当前轮，也不抢占成功轮次。H02 的组合意图同时受同 work 未决操作限制，避免产生多个可激活 draft。
 - record/run/anchor 的 work 关系使用复合唯一键／外键或等效事务内校验；章节引用在已验证的本作品章节集合核验。H01 如需补录集身份，只读调用 03 的协议边界，不发送状态写入。导出保留被记录引用的最小章节身份／名称／类型／sort，即使快照失效仍能解释历史。
 - baseline 和 anchor 首次写入的 expected_revision=0；已存在从 1 递增；run/record 创建为 1。每个 `(work, run 或独立观看)` 有独立人工锚点，不能以 NULL 唯一性漏洞创建多个；轮次切换不继承旧锚点。
 - `history_mutations` 全局唯一 request key，保存规范化输入摘要及稳定结果关联；涵盖创建、修正、撤销和导入应用，JSON 往返须保留最小去重身份，24 小时后同键仍不重建历史。与普通 Operation 的可清理结果分开；撤销行保留身份和 revision，不硬删除。
 - 同一 run 只有一个有效 work_completed 依据；其余重复完成请求返回原依据或冲突，不增加次数。无 run 的两次明确完成可分别记录，不以同集／同日去重。修改关联使其违反此约束时拒绝整次修改。
-- 本地写事务覆盖事实、revision、去重身份和派生进度；HTTP 在事务之外。完整 v2 导出／v1 读取器／备份恢复同期交付，再进入 H02。先不增加 Emby 事件／映射表。
+- 本地写事务覆盖事实、revision、去重身份和派生进度；HTTP 在事务之外。H01 已同期交付完整 v2 导出／v1 读取器／备份恢复；H02 才增加观看组合动作和章节状态快照。先不增加 Emby 事件／映射表。

@@ -106,4 +106,6 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app.include_router(foundation_router)
     from app.api.media import router as media_router
     app.include_router(media_router)
+    from app.api.history import router as history_router
+    app.include_router(history_router)
     return app

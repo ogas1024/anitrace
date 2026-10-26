@@ -18,12 +18,19 @@ router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_auth)],
 
 
 @router.get('/export', operation_id='exportData', response_class=Response,
-            responses={200: {'content': {'application/json': {'schema': {'type': 'object', 'description': 'AniTrace portable export v1; docs/contracts/export-v1.schema.json'}}}}})
+            responses={200: {'content': {'application/json': {'schema': {'type': 'object', 'description': 'AniTrace portable export v2; docs/contracts/export-v2.schema.json'}}}},
+                       413: {'model': ErrorResponse}})
 def export_data(request: Request, session: DbSession):
-    from app.services.portability import encode_document, export_database
-    return Response(encode_document(export_database(request.app.state.database.path)),
+    from app.services.portability import PortabilityError, encode_document, export_database
+    try:
+        data = encode_document(export_database(request.app.state.database.path))
+    except PortabilityError as error:
+        if '20 MiB' in str(error):
+            raise ApiError(413, 'EXPORT_TOO_LARGE', '导出超过 20 MiB，请使用离线 SQLite 备份。') from None
+        raise ApiError(503, 'EXPORT_UNAVAILABLE', '导出校验失败，请使用离线备份并检查数据。') from None
+    return Response(data,
                     media_type='application/json', headers={
-                        'Content-Disposition': 'attachment; filename="anitrace-export-v1.json"',
+                        'Content-Disposition': 'attachment; filename="anitrace-export-v2.json"',
                         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
 

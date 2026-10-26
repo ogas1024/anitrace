@@ -2,7 +2,7 @@
 
 这里定义的是 AniTrace `/api/v1`，同时供 Web、用户自己的 Agent 和脚本调用，不是 Bangumi API。调用者不能依赖外部 DTO。后端通过 FastAPI 自动生成 OpenAPI，对照本文验收；不再手写第二份完整 schema。Agent 的最小接入与流程示例见 [Agent REST API](09-agent-api.md)。
 
-**本文含现有第一版契约和第 7–8 节新增观看记录目标，后者尚未实现。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
+**本文含现有第一版契约和第 7–8 节观看记录目标；H01 本地历史路由已实现，其余按阶段交付。** 现行可运行范围见 [范例](10-reference.md) 与 [STATUS](STATUS.md)；不要据路由表假定正式认证/同步已经可用。
 
 ## 1. 通用约定
 
@@ -224,7 +224,7 @@ interface IntegrationStatus {
 
 Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理，Operation succeeded 只代表检查完成，最终入库状态必须重读 work。完整链条的收集/整理/STRM 动作不在 AniTrace 第一版 API 内。
 
-## 7. 观看记录 API 目标（尚未实现）
+## 7. 观看记录 API 目标（分阶段实现）
 
 以下是新阶段的接口责任与工程默认路由，不是当前 OpenAPI。页面操作与本地历史是核心；Emby events、来源 emby 的历史导入与映射／证据处理属于可选 H05，缺少这些端点或配置不阻塞核心。H00 在实现前固定核心请求／响应 DTO 与示例，后续由 FastAPI 自动生成机器契约；不得让调用者猜输入。已有第 1–6 节契约保持可用，不悄悄改变普通 collection PUT 为历史写入。
 
@@ -257,7 +257,7 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
 
-H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)；这是准备契约，尚无对应运行路由。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
+H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；其余为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
 
 ### 分页、认证与异常
 
@@ -270,7 +270,7 @@ H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)
 
 ## 8. H00 核心请求与响应准备契约
 
-日期 2026-10-27；用于 H01–H04 实现，不代表现行 OpenAPI。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
+日期 2026-10-27；用于 H01–H04 分阶段实现。H01 已发布上一节列明的本地路由；watch-actions、episodes／episode-collection、imports 仍为目标，不在当前 OpenAPI。H01 的 POST watch-records 只接受 sync_episode=false；true／expected_episode_revision 均 422，H02 再接独立远端结果。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
 
 ### 时间、列表与章节 DTO
 
@@ -312,6 +312,8 @@ GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,ch
 
 所有输入均拒绝未声明字段，表中的字段省略规则也是判别约束。作品级历史可以无章节；episode_completed 必须有已核验身份，元数据尚未可读时保留页面草稿，不能编造 episode ID。
 
+H01 补录关联轮次的 work_completed 会在同一事务结束该本地轮次并建立唯一完成依据；不改变 Bangumi 收藏。撤销或移走依据使旧轮结果回到 unknown，不重开轮次。watch-runs 的修正同步修改对应开始／结束记录，不允许用修正接口创建轮次。创建键重读返回最初保存的结果快照，可能包含后来已修正／撤销的旧 revision；它不代表当前状态，调用方须重读 timeline／watching。
+
 本地 mutation 新建返回 201，修改／unchanged／同键恢复返回保存的 200 或原响应；统一结果 `{local_result,baseline,run,record,resume_point,remote_operation_id,remote_error}`，无关对象为 null。sync_episode=false 时两个 remote 字段均 null；true 时操作先落盘，远端不可写仍保留可查询的 failed operation 与错误。普通记录保存的 201 不承诺远端成功，也不使用 202 混淆本地事实。
 
 组合动作返回 `{intent_id,local_result,run,record,operation_id,collection}`，local_result=saved|unchanged|pending；collection 为最新已确认快照。start/rewatch 未确认时 run 只可为 draft；完成／暂停事实已保存但远端未知时为 saved。全部确认 200，远端待确认 202；上游明确拒绝按现有 4xx/5xx 错误体返回并附 operation_id，客户端按该 ID 查询已保存的本地事实。操作查询结果增加 `{intent_id,local_result,run_id,record_id,episode_results}`；每集 `{episode_id,state,error_code}`，state=confirmed|unchanged|failed|uncertain，不把部分完成压成一项成功。
@@ -342,7 +344,7 @@ POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 
 |---|---|
 | 400 AUTH_METHOD_CONFLICT；401 AUTH_REQUIRED；403 CSRF_REJECTED | 沿现有认证；未授权请求零业务写入 |
 | 404 NOT_FOUND | work/run/record/preview 不存在；不可静默新建 |
-| 409 REVISION_CONFLICT / STATE_CHANGED / BUSY / IDEMPOTENCY_CONFLICT | 旧版本、远端变化、未决／冲突动作或请求键冲突；保留草稿后读取现状，不重放 |
+| 409 REVISION_CONFLICT / STATE_CHANGED / BUSY / IDEMPOTENCY_CONFLICT / HISTORY_CONFLICT | 旧版本、远端变化、未决／冲突动作或请求键冲突；保留草稿后读取现状，不重放 |
 | 409 PREVIEW_EXPIRED / PREVIEW_STALE / SYNC_REQUIRED | 重新预览或完成身份一致的同步；不自动应用新候选 |
 | 422 VALIDATION_ERROR / EPISODE_MISMATCH / RUN_MISMATCH / HISTORY_LIMIT_EXCEEDED | 非法时间／状态／分页、跨 work、批次或预览超限；整次本地事务不改，输入文本仅作文本 |
 | 429 RATE_LIMITED | 共享冷却，返回 Retry-After；已存本地事实可查 operation，不重复创建 |

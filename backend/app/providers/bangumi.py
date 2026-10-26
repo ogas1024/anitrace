@@ -99,6 +99,15 @@ class SearchPage(DTO):
     data: list[Subject]
 
 
+class EpisodeDetail(DTO):
+    id: int = Field(gt=0)
+    subject_id: int = Field(gt=0)
+    type: int = Field(ge=0, le=6)
+    sort: float
+    name: str
+    name_cn: str = ''
+
+
 def validate_ua(value: str | None) -> bool:
     return bool(value and value.isascii() and not any(ord(c) < 32 or ord(c) == 127 for c in value) and len(value) <= 256 and
                 re.match(r'^[A-Za-z0-9_.-]+/AniTrace(?:/[A-Za-z0-9_.-]+)?(?: .*|$)', value))
@@ -236,6 +245,12 @@ class Bangumi:
             raise ProviderError()
         if value.type != 2:
             raise ProviderError(422, 'VALIDATION_ERROR', '仅支持 Bangumi 动画条目。')
+        return value
+
+    def episode(self, episode_id: int) -> EpisodeDetail:
+        value = self._read(EpisodeDetail, 'GET', f'/v0/episodes/{episode_id}', ttl=86400)
+        if value.id != episode_id:
+            raise ProviderError()
         return value
 
     def search(self, q: str, limit: int, offset: int) -> SearchPage:

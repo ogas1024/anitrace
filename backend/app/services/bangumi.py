@@ -50,6 +50,9 @@ def cache_subject(session, subject: Subject, *, full=False):
 
 
 def apply_snapshot(row, status, *, explicit=False):
+    from sqlalchemy.orm import object_session
+    from app.services.history import reconcile_run
+    reconcile_run(object_session(row), row.work_id, status)
     present = status is not None
     if explicit or (row.present, row.status) != (present, status):
         row.revision += 1

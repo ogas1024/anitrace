@@ -26,6 +26,7 @@ COPY --from=backend /app/backend/.venv ./.venv
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY docs/contracts/export-v1.schema.json /app/docs/contracts/export-v1.schema.json
+COPY docs/contracts/export-v2.schema.json /app/docs/contracts/export-v2.schema.json
 COPY --from=frontend /build/dist /app/static
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/anitrace-entrypoint
 USER 10001:10001

@@ -105,8 +105,8 @@ P0/P1 已完成认证、收藏/搜索/详情、可靠状态写入和服务端偏
 
 不要仅写“测试通过”“已完成 P1”，也不要把缺真实凭据等同于无法继续做 fake provider、导出或认证测试。
 
-## 观看记录阶段入口（目标，尚未实现）
+## 观看记录阶段入口（分阶段实现）
 
-先读 [19](19-watching-history.md) 和 [H00 准备记录](reviews/h00-history-preparation-2026-10-27.md)，按 [H01–H06](14-development-tasks.md) 与当前实现授权执行。2026-10-27 只完成开发准备，历史功能尚未实现。复用现有 works、provider、operations、认证和导出流程，新增历史不能绕过正式 API 或落在 demo 内。不要按旧“不做逐集”规则拒绝新范围，也不要把准备契约当作集 API／Webhook 已可调用。
+先读 [19](19-watching-history.md) 和 [H00 准备记录](reviews/h00-history-preparation-2026-10-27.md)，按 [H01–H06](14-development-tasks.md) 与当前实现授权执行。2026-10-27 已完成 H00 和 H01 的后端／迁移／导出恢复；下一步 H02，页面仍为 H03 待办。复用现有 works、provider、operations、认证和导出流程，新增历史不能绕过正式 API 或落在 demo 内。不要按旧“不做逐集”规则拒绝新范围，也不要把准备契约当作集 API／Webhook 已可调用。
 
 H00 已固定核心 DTO／字段与 BGM 协议清单，Emby 相关调查留到可选 H05；H06 核心验收不依赖 H05，无 Emby 时页面必须完整可用。每次迁移先备份、副本验收，连同 export v2／v1 导入器完成交付。本地源码、fixture 和临时库可按授权开发；读取真实播放数据、改 Bangumi 集状态、配置 Emby 通知或部署分别需要具体授权。
