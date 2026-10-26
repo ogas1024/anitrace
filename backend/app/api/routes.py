@@ -35,9 +35,13 @@ def openapi(request: Request):
 
 
 @private.get("/works/{work_id}", response_model=WorkDetail, operation_id="getWork")
-def get_work(work_id: UUID, session: DbSession, read_work=Depends(get_work_reader)):
-    """读取本地条目；不查询或修改 Bangumi，不触发收藏。"""
-    return read_work(session, str(work_id))
+def get_work(request: Request, work_id: UUID, session: DbSession, read_work=Depends(get_work_reader)):
+    """读取缓存详情；已配置时按需补齐官方元数据，不自动收藏。"""
+    detail = read_work(session, str(work_id))
+    if request.app.state.settings.auth_enabled and request.app.state.settings.bangumi_token:
+        session.rollback()  # Release the read transaction before external I/O.
+        return request.app.state.collections.work_by_subject(detail.bangumi_subject_id)
+    return detail
 
 
 @private.put("/works/{work_id}/resource", response_model=Resource,

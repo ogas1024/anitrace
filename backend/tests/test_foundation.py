@@ -269,7 +269,7 @@ def test_secret_file_validation_and_optional_providers(configured_env, monkeypat
     monkeypatch.setenv("ANITRACE_BANGUMI_TOKEN_FILE", str(path))
     with pytest.raises(ConfigurationError):
         Settings.from_env()
-    monkeypatch.setenv("ANITRACE_BANGUMI_USER_AGENT", "test-admin AniTrace/0.1")
+    monkeypatch.setenv("ANITRACE_BANGUMI_USER_AGENT", "test-admin/AniTrace/0.1")
     monkeypatch.setenv("ANITRACE_EMBY_TOKEN_FILE", str(path))
     monkeypatch.setenv("ANITRACE_EMBY_BASE_URL", "http://nas.example/emby")
     assert Settings.from_env().emby_base_url == "http://nas.example/emby"
@@ -290,7 +290,7 @@ def test_source_ip_trusts_only_configured_proxy_chain(settings, peer, forwarded,
 
 def test_configured_provider_is_not_a_successful_connection(settings):
     initialize_production(settings)
-    settings = replace(settings, bangumi_token="synthetic-not-used", bangumi_user_agent="test-admin AniTrace/0.1")
+    settings = replace(settings, bangumi_token="synthetic-not-used", bangumi_user_agent="test-admin/AniTrace/0.1")
     with TestClient(create_app(settings=settings), headers={"Authorization": f"Bearer {settings.agent_token}"}) as client:
         item = client.get("/api/v1/integrations").json()[0]
         assert item["configured"] is True and item["state"] == "error" and item["error_code"] == "NOT_CONNECTED"

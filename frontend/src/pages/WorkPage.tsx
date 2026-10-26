@@ -6,7 +6,8 @@ import { getWork, workKey } from '../api/works'
 import { Icon } from '../components/Icon'
 import { ResourceEditor } from '../components/ResourceEditor'
 import { CollectionControl } from '../components/CollectionControl'
-import { readScoresPreference, safeReturnPath } from '../components/libraryPresentation'
+import { useScores } from '../api/preferences'
+import { safeReturnPath } from '../components/libraryPresentation'
 import { isDemoMode } from '../api/mode'
 
 const DEMO_WORK_ID = '11111111-1111-4111-8111-111111111111'
@@ -14,6 +15,7 @@ const DEMO_WORK_ID = '11111111-1111-4111-8111-111111111111'
 export function WorkPage() {
   const { workId = '' } = useParams()
   const location = useLocation()
+  const showScores = useScores()
   const editor = useRef<HTMLDialogElement>(null)
   const query = useQuery({
     queryKey: workKey(workId),
@@ -40,11 +42,11 @@ export function WorkPage() {
 
   return <>
     <section id="overview" className={`work-hero ${!isDemo ? 'poster-hero' : ''} ${artwork ? '' : 'without-artwork'}`} aria-labelledby="work-title">
-      {artwork && <img className="hero-art" src={artwork} alt="" fetchPriority="high" />}
+      {artwork && <img className="hero-art" referrerPolicy="no-referrer" src={artwork} alt="" fetchPriority="high" />}
       <div className="hero-shade" />
       <div className="hero-content content-width">
         <Link className="back-link" to={returnPath}><Icon name="back" size={16} />返回{returnPath.startsWith('/search') ? '搜索结果' : '媒体墙'}</Link>
-        {!isDemo && artwork && <img className="detail-poster" src={artwork} alt={`${title}海报`} />}
+        {!isDemo && artwork && <img className="detail-poster" referrerPolicy="no-referrer" src={artwork} alt={`${title}海报`} />}
         <p className="hero-category">我的动画记录 <span />作品详情</p>
         <h1 id="work-title">{title}</h1>
         <p className="original-title">{originalTitle}</p>
@@ -53,7 +55,7 @@ export function WorkPage() {
           {work.air_date && <span>{work.air_date}</span>}
           {isDemo && <span>原创示范作品</span>}
           {isDemoMode && !isDemo && <span>演示收藏状态</span>}
-          {readScoresPreference() && work.score !== null && <span>★ {work.score.toFixed(1)}{work.rank ? ` · #${work.rank}` : ''}</span>}
+          {showScores && work.score !== null && <span>★ {work.score.toFixed(1)}{work.rank ? ` · #${work.rank}` : ''}</span>}
         </div>
         <nav className="work-links" aria-label="作品相关链接">
           {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noreferrer">Bangumi<Icon name="external" size={13} /></a>}
@@ -62,7 +64,7 @@ export function WorkPage() {
           {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
         <p className="hero-summary">{work.summary || '暂无作品简介。'}</p>
-        {isDemoMode && <CollectionControl work={work} />}
+        <CollectionControl work={work} />
         <div className="hero-actions">
           <button className="button secondary" onClick={() => editor.current?.showModal()}>
             <Icon name="edit" size={18} />编辑资源

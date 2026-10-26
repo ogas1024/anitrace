@@ -51,7 +51,9 @@ def operation_result(operation: Operation | None, session: Session) -> Operation
     if operation is None:
         raise ApiError(404, "NOT_FOUND", "未找到请求记录，请刷新状态后确认。")
     work = None
-    if operation.work_id:
+    if operation.state == 'succeeded' and operation.result_body and operation.result_body.get('work'):
+        work = WorkCard.model_validate(operation.result_body['work'])
+    elif operation.work_id:
         from app.services.resources import get_work
         detail = get_work(session, operation.work_id)
         work = WorkCard.model_validate(detail.model_dump())
@@ -80,9 +82,10 @@ def get_integrations(request: Request, session: DbSession):
         configured = bool(settings.bangumi_token) if provider == "bangumi" else bool(settings.emby_base_url and settings.emby_token)
         record = session.get(ProviderState, provider)
         active = session.scalar(select(Operation.id).where(Operation.kind == f"{provider}_sync", Operation.state.in_(["queued", "running"])).limit(1))
-        # Configuration is not evidence of a successful connection. T05/T12 will
-        # replace NOT_CONNECTED only after a provider identity/read succeeds.
+        # A cached success belongs to the credentials used for that complete scan.
         error_code = (record.error_code or ("NOT_CONNECTED" if not record.last_success_at else None)) if configured else None
+        if configured and provider == 'bangumi' and record.last_success_at and record.config_fingerprint != request.app.state.collections.fingerprint:
+            error_code = 'SYNC_REQUIRED'
         state = "not_configured" if not configured else "syncing" if active else "error" if error_code else "ready"
         output.append(IntegrationStatus(provider=provider, configured=configured, state=state,
             last_attempt_at=record.last_attempt_at, last_success_at=record.last_success_at,

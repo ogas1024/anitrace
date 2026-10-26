@@ -1,0 +1,250 @@
+"""Official public v0 protocol boundary. No database or collection policy here."""
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import json
+import math
+import random
+import re
+import threading
+import time
+from typing import Literal
+from urllib.parse import quote, urlsplit
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.api.errors import ApiError
+from app.api.schemas import CollectionStatus
+
+STATES: dict[int, CollectionStatus] = {1: 'wish', 2: 'completed', 3: 'watching', 4: 'on_hold', 5: 'dropped'}
+TYPES = {value: key for key, value in STATES.items()}
+
+
+class ProviderError(ApiError):
+    def __init__(self, status=502, code='UPSTREAM_UNAVAILABLE', message='Bangumi 暂时不可读，请稍后重试。', *, uncertain=False):
+        super().__init__(status, code, message)
+        self.uncertain = uncertain
+
+
+class DTO(BaseModel):
+    model_config = ConfigDict(strict=True, extra='ignore', allow_inf_nan=False)
+
+
+class Identity(DTO):
+    id: int = Field(gt=0)
+    username: str = Field(min_length=1)
+
+
+class Images(DTO):
+    large: str = ''
+    common: str = ''
+    medium: str = ''
+
+
+class Rating(DTO):
+    score: float | None = None
+    rank: int | None = None
+    total: int = 0
+
+
+class Subject(DTO):
+    id: int = Field(gt=0)
+    type: int
+    name: str
+    name_cn: str = ''
+    summary: str | None = None
+    short_summary: str = ''
+    date: str | None = None
+    images: Images | None = None
+    rating: Rating | None = None
+    score: float | None = None
+    rank: int | None = None
+
+    @property
+    def image_url(self) -> str | None:
+        if not self.images:
+            return None
+        for value in (self.images.large, self.images.common, self.images.medium):
+            try:
+                parsed = urlsplit(value)
+            except ValueError:
+                continue
+            if parsed.scheme == 'https' and parsed.hostname == 'lain.bgm.tv' and parsed.username is None and parsed.password is None:
+                return value
+        return None
+
+
+class RemoteCollection(DTO):
+    subject_id: int = Field(gt=0)
+    subject_type: Literal[2]
+    type: Literal[1, 2, 3, 4, 5]
+    subject: Subject | None = None
+
+    @property
+    def status(self) -> CollectionStatus:
+        return STATES[self.type]
+
+
+class CollectionPage(DTO):
+    total: int = Field(ge=0, le=100000)
+    limit: int = Field(ge=1, le=50)
+    offset: int = Field(ge=0)
+    data: list[RemoteCollection]
+
+
+class SearchPage(DTO):
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    offset: int = Field(ge=0)
+    data: list[Subject]
+
+
+def validate_ua(value: str | None) -> bool:
+    return bool(value and value.isascii() and not any(ord(c) < 32 or ord(c) == 127 for c in value) and len(value) <= 256 and
+                re.match(r'^[A-Za-z0-9_.-]+/AniTrace(?:/[A-Za-z0-9_.-]+)?(?: .*|$)', value))
+
+
+class Bangumi:
+    def __init__(self, token: str, user_agent: str, *, transport=None, sleep=time.sleep, clock=time.monotonic):
+        if not validate_ua(user_agent):
+            raise ValueError('Bangumi User-Agent 须含开发者标识和 AniTrace 应用名。')
+        self.client = httpx.Client(base_url='https://api.bgm.tv', follow_redirects=False,
+                                   headers={'Authorization': f'Bearer {token}', 'User-Agent': user_agent, 'Accept': 'application/json'},
+                                   timeout=httpx.Timeout(15, connect=5), transport=transport, trust_env=False)
+        self.sleep, self.clock = sleep, clock
+        self.cooldown_until = 0.0
+        self.auth_failed = False
+        self.cache: dict[tuple, tuple[float, object]] = {}
+        # One read lock coalesces identical reads; credentials never enter cache keys.
+        self.read_lock = threading.RLock()
+
+    def close(self):
+        self.client.close()
+
+    def _request(self, method, path, *, params=None, body=None, write=False, deadline=None):
+        deadline = min(deadline or self.clock() + 15, self.clock() + 15)
+        for attempt in range(1 if write else 3):
+            if self.clock() < self.cooldown_until:
+                error = ProviderError(429, 'RATE_LIMITED', 'Bangumi 请求过于频繁，请稍后刷新。')
+                error.retry_after = max(1, math.ceil(self.cooldown_until - self.clock()))
+                raise error
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                raise ProviderError()
+            try:
+                with self.client.stream(method, path, params=params, json=body,
+                        timeout=httpx.Timeout(remaining, connect=min(5, remaining))) as response:
+                    status = response.status_code
+                    if status == 429:
+                        delay = 60.0
+                        raw = response.headers.get('Retry-After', '')
+                        try:
+                            delay = max(0, float(raw))
+                        except ValueError:
+                            try:
+                                delay = max(0, (parsedate_to_datetime(raw) - datetime.now(timezone.utc)).total_seconds())
+                            except (ValueError, TypeError, OverflowError):
+                                pass
+                        if not math.isfinite(delay):
+                            delay = 60
+                        self.cooldown_until = self.clock() + max(1, delay) + random.uniform(0, 1)
+                        error = ProviderError(429, 'RATE_LIMITED', 'Bangumi 请求过于频繁，请稍后刷新。')
+                        error.retry_after = max(1, math.ceil(delay + 1))
+                        raise error
+                    if status in (401, 403):
+                        self.auth_failed = True
+                        raise ProviderError(503, 'PROVIDER_AUTH_FAILED', 'Bangumi 凭据失效或权限不足，请检查连接。')
+                    if status == 404:
+                        raise ProviderError(404, 'NOT_FOUND', 'Bangumi 条目或收藏不可读。')
+                    if 400 <= status < 500:
+                        raise ProviderError(502, 'UPSTREAM_REJECTED', 'Bangumi 拒绝了此次请求。')
+                    if status >= 500:
+                        if write:
+                            raise ProviderError(uncertain=True)
+                        raise httpx.ReadError('transient')
+                    if status not in (200, 204):
+                        raise ProviderError(uncertain=write)
+                    if write:
+                        if status != 204:
+                            raise ProviderError(uncertain=True)
+                        return None  # Official collection success has no JSON body.
+                    if status != 200 or 'application/json' not in response.headers.get('content-type', ''):
+                        raise ProviderError()
+                    content = bytearray()
+                    for chunk in response.iter_bytes():
+                        content.extend(chunk)
+                        if len(content) > 2_000_000 or self.clock() >= deadline:
+                            raise ProviderError()
+                    return json.loads(content)
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                if write:
+                    raise ProviderError() from None  # No request was transmitted.
+            except (httpx.HTTPError, OSError):
+                if write:
+                    raise ProviderError(uncertain=True) from None
+            except (ValueError, UnicodeError):
+                raise ProviderError(uncertain=write) from None
+            if attempt < 2 and self.clock() + 0.25 * (2 ** attempt) < deadline:
+                self.sleep(0.25 * (2 ** attempt))
+            else:
+                break
+        raise ProviderError()
+
+    def _read(self, model, method, path, *, params=None, body=None, ttl=0, deadline=None):
+        key = (method, path, json.dumps(params, sort_keys=True), json.dumps(body, sort_keys=True))
+        deadline = deadline or self.clock() + 15
+        if not self.read_lock.acquire(timeout=max(0, deadline - self.clock())):
+            raise ProviderError()
+        try:
+            cached = self.cache.get(key)
+            if cached and cached[0] > self.clock():
+                return cached[1]
+            try:
+                result = model.model_validate(self._request(method, path, params=params, body=body, deadline=deadline))
+            except ValidationError:
+                raise ProviderError() from None
+            if ttl:
+                # Bounded process cache; persistence is managed by the service layer.
+                if len(self.cache) >= 128:
+                    self.cache.pop(next(iter(self.cache)))
+                self.cache[key] = (self.clock() + ttl, result)
+            return result
+        finally:
+            self.read_lock.release()
+
+    def me(self, *, deadline=None) -> Identity:
+        return self._read(Identity, 'GET', '/v0/me', deadline=deadline)
+
+    def collections(self, username: str, offset: int) -> CollectionPage:
+        return self._read(CollectionPage, 'GET', f'/v0/users/{quote(username, safe="")}/collections',
+                          params={'subject_type': 2, 'limit': 50, 'offset': offset})
+
+    def collection(self, username: str, subject_id: int, *, deadline=None) -> RemoteCollection | None:
+        try:
+            value = self._read(RemoteCollection, 'GET', f'/v0/users/{quote(username, safe="")}/collections/{subject_id}', deadline=deadline)
+            if value.subject_id != subject_id:
+                raise ProviderError()
+            return value
+        except ProviderError as error:
+            if error.status == 404:
+                return None  # Service decides whether absence can be established.
+            raise
+
+    def subject(self, subject_id: int) -> Subject:
+        value = self._read(Subject, 'GET', f'/v0/subjects/{subject_id}', ttl=86400)
+        if value.id != subject_id:
+            raise ProviderError()
+        if value.type != 2:
+            raise ProviderError(422, 'VALIDATION_ERROR', '仅支持 Bangumi 动画条目。')
+        return value
+
+    def search(self, q: str, limit: int, offset: int) -> SearchPage:
+        result = self._read(SearchPage, 'POST', '/v0/search/subjects', params={'limit': limit, 'offset': offset},
+                            body={'keyword': q, 'sort': 'match', 'filter': {'type': [2]}}, ttl=60)
+        if result.offset != offset or result.limit != limit or len(result.data) > limit or any(x.type != 2 for x in result.data) or len({x.id for x in result.data}) != len(result.data) or (result.data and offset + len(result.data) > result.total):
+            raise ProviderError()
+        return result
+
+    def write(self, subject_id: int, status: CollectionStatus, *, exists: bool, deadline=None):
+        self._request('PATCH' if exists else 'POST', f'/v0/users/-/collections/{subject_id}',
+                      body={'type': TYPES[status]}, write=True, deadline=deadline)

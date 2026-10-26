@@ -20,19 +20,19 @@
 
 ## 当前已实现与尚未实现
 
-2026-10-26：下表已更新 P0 正式能力；媒体墙/搜索的人工演示与真实收藏仍严格区分。正常 factory 读取显式配置，使用独立生产库；通过临时库实测，不代表已部署。
+2026-10-26：下表已更新 P0/P1 正式能力；媒体墙/搜索的人工演示与真实收藏仍严格区分。正常 factory 读取显式配置，使用独立生产库；通过临时库实测，不代表已部署。
 
 | 范围 | 当前情况 |
 |---|---|
 | `GET /api/v1/health` | 检查数据库已迁移到当前 head；不创建数据库、不输出配置 |
-| `GET /api/v1/works/{work_id}` | 读取本地详情；不会访问 Bangumi 或自动收藏 |
+| `GET /api/v1/works/{work_id}` | 优先读取 24 小时内完整缓存；已配置 Bangumi 时按需补齐动画详情，失败不删除旧缓存；不会自动收藏 |
 | `PUT /api/v1/works/{work_id}/resource` | 完整的本地来源替换流程；正式入口使用 session/CSRF 或 Bearer，示范入口仍受独立本机限制 |
 | `POST /api/v1/resources/inspect` | dmhy 标题读取或粘贴标题解析；仅返回建议、不写数据库；正式入口要求认证 |
 | `GET /api/v1/openapi.json` | 实际生成的当前接口说明，正常入口仍要求认证；未实现的路由不假装存在 |
 | 数据表 | 原三表保留；`0003_p0_foundation` 新增 instance、sessions、provider_state、operations、preferences；绑定/观察留待 P3 |
-| 收藏 | 独立 demo API 展示 21 个公开作品的人工收藏状态，提供列表、限定集合搜索、筛选/分页与随机想看；可保存本地五态并联动列表；没有账户同步或真实 Bangumi 写入 |
+| 收藏 | 正式 /collections、/search、/recommendations 与状态 PUT 已接通官方 provider；完整同步、预检/type-only/读回、幂等、uncertain 已用 fake 账户验收。独立 demo 仍只修改人工状态 |
 | 媒体 | 尚无真实绑定/观察数据；普通详情为 unlinked，demo 覆盖为人工状态。P3 必须接真实持久化语义，不能拿示范标签当入库证据 |
-| 前端 | 正式登录/连接状态/设置/退出、本地详情与资源；正式收藏页/搜索待 P1。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
+| 前端 | 正式登录/设置/退出、收藏媒体墙/搜索/详情、五态修改、同步与服务端偏好已接通。dev:demo 保留媒体墙与资源编辑、深浅外观，不在生产构建启用 |
 | 认证 | Argon2id、7 天 session/撤销、Origin/CSRF、5 次/分钟限流、可选 Agent Bearer、混合凭据拒绝、认证 OpenAPI 已验；缺凭据生产配置拒绝启动 |
 | 部署与恢复 | init/migrate 与升级前 SQLite backup、重启未决恢复已实现；尚无 Docker、JSON 导出/导入、完整备份恢复 CLI 或公网交付 |
 
@@ -89,7 +89,7 @@ curl --fail-with-body --silent --show-error \
 
 ## 媒体墙与搜索范例
 
-2026-10-25 用户明确媒体墙应是类似 Flux 的优雅 Bangumi 前端，详情再承担媒体维护。默认首页现为 `/library/watching`，还有 wish/completed/on_hold/dropped 与 `/search?q=...`。手机底栏保留前三态和搜索；其他分类从分类选择框进入。评分/排名默认关闭，当前只保存在本浏览器，P1 仍需替换为服务端偏好。
+2026-10-25 用户明确媒体墙应是类似 Flux 的优雅 Bangumi 前端，详情再承担媒体维护。默认首页现为 `/library/watching`，还有 wish/completed/on_hold/dropped 与 `/search?q=...`。手机底栏保留前三态和搜索；其他分类从分类选择框进入。评分/排名默认关闭；正式入口使用服务端偏好，独立 demo 仍只保存在本浏览器。
 
 阅读顺序：[LibraryPage](../frontend/src/pages/LibraryPage.tsx) → [PosterCard](../frontend/src/components/PosterCard.tsx) → [demoLibrary 客户端](../frontend/src/api/demoLibrary.ts) → [demo 路由/读取器](../backend/app/providers/demo_library.py)。收藏筛选在有限示范集合上先执行后分页；原始分类、筛选、搜索词、分页存 URL，详情返回保留这些条件。正式搜索接上游分页后不要沿用全量示范过滤的假设，见产品文档。
 
@@ -101,10 +101,10 @@ curl --fail-with-body --silent --show-error \
 
 范例增加的 [后端测试](../backend/tests/test_demo_library.py) 覆盖显式初始化、原资源保留、筛选/分页、两种标题搜索、状态一致、假 ID 不外链、过期不计入已/未入库、demo 隔离与外链脱敏。生产认证、完整收藏搜索、状态写入、真实匹配和跨设备偏好仍是后续任务。
 
-状态操作见 [CollectionControl](../frontend/src/components/CollectionControl.tsx)：卡片和详情共用，想看→在看、在看→看过、未收藏→想看有直接按钮，选择框覆盖五态。按钮与卡片导航分开，触控不依赖 hover。`PUT /api/v1/demo/works/{id}/collection` 只在 demo app 注册，输入 status/expected_revision；SQLite 条件更新阻止旧 revision 覆盖，确认响应后更新详情并失效列表/推荐缓存。失败保留原状态、不自动重发，可刷新后重试。它不是正式收藏接口的幂等/远端确认实现；P1 必须替换此 API 适配，并补正式契约的 uncertain/409 流程。
+状态操作见 [CollectionControl](../frontend/src/components/CollectionControl.tsx)：卡片和详情共用，想看→在看、在看→看过、未收藏→想看有直接按钮，选择框覆盖五态。按钮与卡片导航分开，触控不依赖 hover。`PUT /api/v1/demo/works/{id}/collection` 只在 demo app 注册，输入 status/expected_revision；SQLite 条件更新阻止旧 revision 覆盖，确认响应后更新详情并失效列表/推荐缓存。失败保留原状态、不自动重发，可刷新后重试。它不是正式收藏接口的幂等/远端确认实现；P1 已使用独立正式 API 适配，并补充 uncertain/409 和请求键恢复；正式流程的证据见 STATUS。
 
 标题使用 Bangumi 的 name_cn（无中文则 name），保留完整名称，不自行起别称；搜索示例同样使用完整条目名。海报卡片为标题预留两行，年份和操作区域对齐；长名称卡片可截断显示，但详情、title 与无障碍名称保留原文。
 
 ## 正式开发入口
 
-示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T05/P1 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。
+示范到正式认证/数据流的逐项替换见 [开发指南](12-development-guide.md#4-demo-到正式版的明确替换表)，按 [任务清单](14-development-tasks.md) 从 T10/P2 继续；不能直接更名 demo 数据库或复用演示状态 PUT 作为正式 Bangumi 写入。

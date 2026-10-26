@@ -110,7 +110,8 @@ class Settings:
             raise ConfigurationError("Agent token 须为至少 43 字符的高熵 ASCII 值。")
         bangumi = read_secret(env.get("ANITRACE_BANGUMI_TOKEN_FILE"), "ANITRACE_BANGUMI_TOKEN_FILE")
         user_agent = env.get("ANITRACE_BANGUMI_USER_AGENT") or None
-        if bangumi and (not user_agent or len(user_agent) > 256 or any(ord(c) < 32 for c in user_agent)):
+        from app.providers.bangumi import validate_ua
+        if bangumi and not validate_ua(user_agent):
             raise ConfigurationError("Bangumi 已配置时须提供带开发者标识的 User-Agent。")
         emby_base = service_url(env.get("ANITRACE_EMBY_BASE_URL"), "ANITRACE_EMBY_BASE_URL")
         emby_web = service_url(env.get("ANITRACE_EMBY_WEB_URL"), "ANITRACE_EMBY_WEB_URL")

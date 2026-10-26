@@ -14,11 +14,14 @@ from app.config import Settings
 from app.auth.service import LoginLimiter
 
 
-def create_app(database_path: Path | None = None, *, settings: Settings | None = None) -> FastAPI:
+def create_app(database_path: Path | None = None, *, settings: Settings | None = None, bangumi=None) -> FastAPI:
     # Explicit paths keep reference/tests inert; the production factory loads
     # only the documented environment configuration, never .env discovery.
     settings = settings or (Settings(data_dir=database_path.parent) if database_path else Settings.from_env())
     database = Database(database_path or settings.database_path)
+
+    from app.services.bangumi import Collections
+    collections = Collections(database, settings, bangumi)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -26,12 +29,15 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             if settings.auth_enabled:
                 from app.services.lifecycle import recover_startup
                 recover_startup(database, settings)
+                collections.start()
             yield
         finally:
+            collections.close()
             database.engine.dispose()
 
     app = FastAPI(title="AniTrace", version="0.1.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.collections = collections
     app.state.database = database
     app.state.settings = settings
     app.state.login_limiter = LoginLimiter()
@@ -48,7 +54,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     async def business_error(request: Request, error: ApiError):
         response = error_response(request, error.status, error.code, error.message)
         if error.status == 429:
-            response.headers["Retry-After"] = "60"
+            response.headers["Retry-After"] = str(getattr(error, "retry_after", 60))
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -88,5 +94,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app.include_router(auth_router)
     app.include_router(public)
     app.include_router(private)
+    from app.api.collections import router as collections_router
+    app.include_router(collections_router)
     app.include_router(foundation_router)
     return app

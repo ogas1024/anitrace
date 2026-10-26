@@ -177,9 +177,11 @@ interface IntegrationStatus {
 | 422 | `SOURCE_UNSUPPORTED` | 站点尚无自动读取器；零外网请求，提示粘贴标题，仍可记录来源 |
 | 429 | `RATE_LIMITED` | 遵守 Retry-After，不自动重放写入 |
 | 502 | `SOURCE_UNAVAILABLE` | 读取来源标题失败，保留草稿，可粘贴标题；不影响已有资源 |
-| 502/503 | `UPSTREAM_UNAVAILABLE` / `PROVIDER_AUTH_FAILED` / `IDENTITY_CHANGED` / `NOT_CONFIGURED` | 保留缓存并显示简短提示 |
+| 502/503 | `UPSTREAM_UNAVAILABLE` / `PROVIDER_AUTH_FAILED` / `IDENTITY_CHANGED` / `NOT_CONFIGURED` / `COLLECTION_UNREADABLE` | 保留缓存并显示简短提示 |
 | 503 | `STORAGE_UNAVAILABLE` | 本地数据暂时不可用，保留表单，不报告保存成功 |
 | 500 | `INTERNAL_ERROR` | 显示脱敏错误与请求编号，不展示堆栈或自动重放写入 |
+
+`UPSTREAM_REJECTED` 表示上游明确 4xx 拒绝；`INCONSISTENT_SCAN` 表示分页矛盾，整轮失败且保留完整旧快照。配置凭据变更后连接状态显示 `SYNC_REQUIRED`，成功全量同步后才恢复写入。
 
 不确定写入必须返回 202，不得伪装成确定失败诱导重复点击。对同一 work 有 uncertain 操作时禁止新写入，先只读确认；`POST /sync/bangumi` 应一并处理这些确认。provider_auth_failed 不得撤销用户本地登录。
 
