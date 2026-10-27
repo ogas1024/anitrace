@@ -86,7 +86,7 @@ def operation_result(operation: Operation | None, session: Session) -> Operation
         work = WorkCard.model_validate(detail.model_dump())
     error = OperationError(code=operation.error_code, message=operation.error_message or "操作未完成。") if operation.error_code else None
     from app.db.models import WatchIntent
-    intent = session.get(WatchIntent, operation.id) if operation.kind in {'watch_action', 'episode_write'} else None
+    intent = session.get(WatchIntent, operation.id) if operation.kind in {'collection_write', 'watch_action', 'episode_write'} else None
     return OperationResult(id=operation.id, kind=operation.kind, state=operation.state,
         created_at=operation.created_at, finished_at=operation.finished_at, work=work, error=error,
         intent_id=intent.id if intent else None, local_result=intent.local_result if intent else None,

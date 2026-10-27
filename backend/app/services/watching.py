@@ -26,6 +26,10 @@ KINDS = {'start': 'started', 'rewatch': 'started', 'resume': 'resumed',
 PENDING = ['queued', 'running', 'uncertain']
 
 
+def target_status(payload):
+    return payload['status'] if payload['action'] == 'set_state' else TARGETS[payload['action']]
+
+
 class WatchingActions:
     def __init__(self, collections):
         self.collections = collections
@@ -75,6 +79,9 @@ class WatchingActions:
     def response(self, session, intent):
         if intent.result_body is not None:
             return intent.result_http_status, intent.result_body
+        if intent.kind == 'watch_action' and intent.payload['action'] == 'set_state':
+            from app.api.foundation import operation_result
+            return 202, operation_result(session.get(Operation, intent.id), session).model_dump(mode='json')
         return 202, self.action_result(session, intent)
 
     def action_result(self, session, intent):
@@ -94,12 +101,40 @@ class WatchingActions:
             local_result=local, created_at=utc_now(), remote_before=snapshot.status,
             episode_results=[], result_http_status=None, result_body=None)
         session.add(intent)
-        target = TARGETS[payload['action']] if kind == 'watch_action' else None
+        target = target_status(payload) if kind == 'watch_action' else None
         expected = payload['expected_collection_revision'] if kind == 'watch_action' else payload['expected_episode_revision']
-        session.add(Operation(id=intent.id, kind=kind, state='running', request_key=key,
+        operation_kind = 'collection_write' if kind == 'watch_action' and payload['action'] == 'set_state' else kind
+        session.add(Operation(id=intent.id, kind=operation_kind, state='running', request_key=key,
             work_id=work_id, target_status=target, expected_revision=expected, payload_hash=digest,
             created_at=intent.created_at))
         return intent
+
+    def set_state(self, work_id, status, revision, key, digest):
+        from app.services import watching_state
+        self.collections.require_provider()
+        if not self.collections.lock.acquire(blocking=False):
+            raise ApiError(409, 'BUSY', '正在同步或确认状态，请稍后再试。')
+        try:
+            with self.database.sessions() as session:
+                session.execute(text('BEGIN IMMEDIATE'))
+                previous = self.replay(session, key, digest)
+                if previous:
+                    return previous
+                history.require(session, Work, work_id)
+                snapshot = history.require(session, CollectionSnapshot, work_id)
+                history.revision(snapshot, revision)
+                self.ready(session)
+                self.idle(session, work_id)
+                payload, run = watching_state.prepare(session, work_id, status, snapshot)
+                session.flush()
+                intent = self.create_intent(session, work_id, 'watch_action', payload, key, digest, run=run, local='pending')
+                session.commit()
+                intent_id = intent.id
+            return self.execute(intent_id)
+        except IntegrityError:
+            raise ApiError(409, 'HISTORY_CONFLICT', '状态或请求编号冲突，请刷新后核对。') from None
+        finally:
+            self.collections.lock.release()
 
     def action(self, work_id, value, key):
         payload = value.model_dump(mode='json')
@@ -199,7 +234,7 @@ class WatchingActions:
                 provider, identity, subject_id, actual = self.preflight(intent, deadline)
                 if intent.kind == 'episode_write':
                     return self.execute_episodes(intent, provider, identity, subject_id, actual, deadline)
-                target = TARGETS[intent.payload['action']]
+                target = target_status(intent.payload)
                 if actual != target:
                     transmitted = True
                     try:
@@ -274,9 +309,17 @@ class WatchingActions:
             session.execute(text('BEGIN IMMEDIATE'))
             intent = history.require(session, WatchIntent, intent_id)
             operation = history.require(session, Operation, intent_id)
+            state_change = intent.kind == 'watch_action' and intent.payload['action'] == 'set_state'
+            accepted = error is None and not uncertain
+            if state_change and accepted and intent.local_result == 'pending':
+                from app.services import watching_state
+                watching_state.apply(session, intent)
             if confirmed_status is not None:
-                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), confirmed_status)
-            if intent.kind == 'watch_action' and error is None and not uncertain and intent.local_result == 'pending':
+                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), confirmed_status,
+                    explicit=state_change and accepted, reconcile_history=not (state_change and accepted))
+                if state_change and accepted:
+                    session.get(CollectionSnapshot, intent.work_id).history_hint = None
+            if intent.kind == 'watch_action' and not state_change and accepted and intent.local_result == 'pending':
                 run = history.require(session, WatchRun, intent.run_id)
                 if run.state != 'draft':
                     raise ApiError(409, 'HISTORY_CONFLICT', '待确认轮次已变化。')
@@ -296,12 +339,21 @@ class WatchingActions:
             operation.error_message = error.message if error else None
             status = 202 if uncertain else error.status if error else 200
             if uncertain:
-                body = self.action_result(session, intent)
+                if state_change:
+                    from app.api.foundation import operation_result
+                    body = operation_result(operation, session).model_dump(mode='json')
+                else:
+                    body = self.action_result(session, intent)
                 intent.result_body, intent.result_http_status = None, None
                 operation.result_body, operation.result_http_status = None, 202
             else:
-                body = ({'error': {'code': error.code, 'message': error.message, 'operation_id': intent_id}}
-                        if error else self.action_result(session, intent))
+                if error:
+                    body = {'error': {'code': error.code, 'message': error.message, 'operation_id': intent_id}}
+                elif state_change:
+                    from app.services.bangumi import card
+                    body = {'work': card(session, intent.work_id), 'operation_id': intent_id}
+                else:
+                    body = self.action_result(session, intent)
                 intent.result_body, intent.result_http_status = body, status
                 operation.result_body, operation.result_http_status = body, status
             session.commit()
@@ -377,9 +429,12 @@ class WatchingActions:
             if run_id is None:
                 run_id = session.scalar(select(WatchRun.id).where(WatchRun.work_id == work_id,
                     WatchRun.state.in_(['active', 'paused'])))
-            completed = set(session.scalars(select(WatchRecord.episode_id).where(WatchRecord.work_id == work_id,
-                WatchRecord.run_id == run_id, WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))))
-            rows = [dict(row, run_completed=row['episode_id'] in completed) for row in snapshot.items[offset:offset + limit]]
+            completed = {}
+            for record in session.scalars(select(WatchRecord).where(WatchRecord.work_id == work_id,
+                    WatchRecord.run_id == run_id, WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))):
+                completed.setdefault(record.episode_id, []).append(dict(id=record.id, revision=record.revision))
+            rows = [dict(row, run_completed=bool(completed.get(row['episode_id'])), completed_records=completed.get(row['episode_id'], []))
+                    for row in snapshot.items[offset:offset + limit]]
             return dict(items=rows, total=len(snapshot.items), limit=limit, offset=offset,
                 episode_revision=snapshot.revision, checked_at=snapshot.checked_at,
                 stale=bool(snapshot.refresh_error) or self.stale(snapshot, session.get(CollectionSnapshot, work_id).present),
@@ -519,8 +574,16 @@ class WatchingActions:
                         continue
                     remote = self.collections.require_provider().collection(identity.username, subject_id, deadline=deadline)
                     if remote is None:
+                        if intent.payload['action'] == 'set_state':
+                            with self.database.sessions() as session:
+                                snapshot = session.get(CollectionSnapshot, intent.work_id)
+                                state = session.get(ProviderState, 'bangumi')
+                                absent = (not snapshot.present and state.last_success_at is not None
+                                    and state.last_success_at >= intent.created_at and state.config_fingerprint == self.collections.fingerprint)
+                            if absent:
+                                self.finish(intent.id, error=ApiError(409, 'STATE_CHANGED', '完整同步已确认当前未收藏；没有记录新的观看。'))
                         continue
-                    if remote.status == TARGETS[intent.payload['action']]:
+                    if remote.status == target_status(intent.payload):
                         self.finish(intent.id, confirmed_status=remote.status)
                     else:
                         self.finish(intent.id, confirmed_status=remote.status, error=ApiError(409,

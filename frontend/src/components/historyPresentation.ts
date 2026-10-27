@@ -71,7 +71,5 @@ export function eventSummary(items: TimelineItem[]): string {
     if (kinds.has('paused')) parts.push('暂时搁置')
     if (kinds.has('resumed')) parts.push('继续观看')
   }
-  const repeated = episodes.length - new Set(episodes.map(ep => ep.episode_id)).size
-  if (repeated) parts.push(`含 ${repeated} 次单集重看`)
   return parts.join(' · ')
 }

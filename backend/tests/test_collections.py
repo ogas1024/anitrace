@@ -351,7 +351,7 @@ def test_result_persistence_interruption_is_read_confirmed_never_replayed(app, m
     application, client, fake = app
     sync(app)
     service = application.state.collections
-    original = service.finish
+    original = service.watching.finish
     failed = False
     def fail_once(*args, **kwargs):
         nonlocal failed
@@ -359,7 +359,7 @@ def test_result_persistence_interruption_is_read_confirmed_never_replayed(app, m
             failed = True
             raise RuntimeError('synthetic persistence failure')
         return original(*args, **kwargs)
-    monkeypatch.setattr(service, 'finish', fail_once)
+    monkeypatch.setattr(service.watching, 'finish', fail_once)
     response = put(client, work(client))
     assert response.status_code == 202
     assert response.json()['state'] == 'uncertain'

@@ -60,5 +60,5 @@ it('compresses only genuinely consecutive integer chapters and keeps skips, SP a
   if (base.item_type !== 'record') throw new Error('Expected record fixture')
   const records: TimelineItem[] = [1, 2, 4].map(id => ({...base, id: String(id), item_type: 'record', kind: 'episode_completed', episode_id: id, episode: ep(id, id)}))
   expect(eventSummary(records)).toBe('观看第 1–2、4 集')
-  expect(eventSummary([...records, {...records[0], id: 'repeat'}])).toContain('含 1 次单集重看')
+  expect(eventSummary([...records, {...records[0], id: 'repeat'}])).toBe('观看第 1–2、4 集')
 })

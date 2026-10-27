@@ -11,6 +11,7 @@ import { getWork, workKey } from '../api/works'
 import { collectionLabels } from './libraryPresentation'
 import { Icon } from './Icon'
 import { useCollectionFeedback } from './CollectionFeedback'
+import { StateConfirmation } from './StateConfirmation'
 
 export function CollectionControl({work, compact = false, hideQuick = false}: {work: WorkCard; compact?: boolean; hideQuick?: boolean}) {
   const cache = useQueryClient()
@@ -20,6 +21,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   const announce = useCollectionFeedback()
   const [feedback, setFeedback] = useState('')
   const [failedFeedback, setFailedFeedback] = useState('')
+  const [confirmation, setConfirmation] = useState<{work: WorkCard; status: CollectionStatus} | null>(null)
   const control = useRef<HTMLDivElement>(null)
   const connections = useQuery({...integrationsQuery, enabled: !isDemoMode, staleTime: 30_000})
   const connection = connections.data?.find(item => item.provider === 'bangumi')
@@ -57,9 +59,9 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
     refetchInterval: query => query.state.dataUpdateCount + query.state.errorUpdateCount < 3 ? 5000 : false,
   })
   const save = useMutation({mutationKey,
-    mutationFn: async (status: CollectionStatus) => isDemoMode
-      ? {work: await setDemoCollection(work.id, status, work.collection.revision), operation_id: 'demo'}
-      : setCollection(work, status),
+    mutationFn: async (input: {work: WorkCard; status: CollectionStatus}) => isDemoMode
+      ? {work: await setDemoCollection(input.work.id, input.status, input.work.collection.revision), operation_id: 'demo'}
+      : setCollection(input.work, input.status),
     retry: false,
     onSuccess: result => {
       if (result && 'operation_id' in result) confirmed(result.work)
@@ -73,7 +75,11 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   const next: CollectionStatus | null = current === 'wish' ? 'watching' : current === 'watching' ? 'completed' : current === null ? 'wish' : null
   const quickLabel = current === 'wish' ? '开始看' : current === 'watching' ? '标记看过' : '加入想看'
   function change(status: CollectionStatus) {
-    if (!pending && baseline && status !== current) { setFeedback(''); setFailedFeedback(''); save.mutate(status) }
+    if (!pending && baseline && status !== current) {
+      setFeedback(''); setFailedFeedback('')
+      if (!isDemoMode && (status === 'watching' || status === 'completed')) setConfirmation({work, status})
+      else save.mutate({work, status})
+    }
   }
   return <div ref={control} className={`collection-control ${compact ? 'compact' : ''}`}>
     <div className="collection-buttons">
@@ -104,6 +110,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
       }
       await refresh(); save.reset(); setFailedFeedback('')
     }}>刷新状态</button></div>}
-    {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '五态菜单仅整理收藏；实际观看请在下方记录。')}</p>}
+    {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '')}</p>}
+    {confirmation && <StateConfirmation work={confirmation.work} status={confirmation.status} busy={submitting} onClose={() => {if (!submitting) setConfirmation(null)}} onConfirm={() => {if (!pending) void save.mutateAsync(confirmation).then(() => setConfirmation(null)).catch(() => setConfirmation(null))}} />}
   </div>
 }

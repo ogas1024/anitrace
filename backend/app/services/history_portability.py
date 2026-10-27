@@ -118,7 +118,11 @@ def validate_history(value, work_ids):
             else:
                 raise ValueError('Missing local basis for chapter intent')
         else:
-            digest = digest_input(intent['kind'], intent['work_id'], intent['payload'])
+            if intent['kind'] == 'watch_action' and intent['payload']['action'] == 'set_state':
+                from app.services.bangumi import collection_digest
+                digest = collection_digest(intent['work_id'], intent['payload']['status'], intent['payload']['expected_collection_revision'])
+            else:
+                digest = digest_input(intent['kind'], intent['work_id'], intent['payload'])
         if digest != intent['payload_hash']:
             raise ValueError('Intention payload digest mismatch')
         for field, table in (('run_id', 'runs'), ('record_id', 'records')):
@@ -126,9 +130,12 @@ def validate_history(value, work_ids):
             if identity is not None and (identity not in maps[table] or maps[table][identity]['work_id'] != intent['work_id']):
                 raise ValueError('Invalid intent reference')
         if intent['kind'] == 'watch_action':
-            from app.api.history_schemas import ActionInput
-            ActionInput.model_validate(intent['payload'])
-            if intent['payload']['run_id'] is not None and intent['run_id'] != intent['payload']['run_id']:
+            from app.api.history_schemas import ActionInput, StateInput
+            if intent['payload']['action'] == 'set_state':
+                StateInput.model_validate(intent['payload'])
+            else:
+                ActionInput.model_validate(intent['payload'])
+            if intent['payload'].get('run_id') is not None and intent['run_id'] != intent['payload']['run_id']:
                 raise ValueError('Intention run mismatch')
         else:
             from app.api.history_schemas import EpisodeIntentInput
@@ -151,6 +158,12 @@ def validate_history(value, work_ids):
                 if body['error']['operation_id'] != intent['id']:
                     raise ValueError('Invalid error intention')
             else:
+                if intent['kind'] == 'watch_action' and intent['payload']['action'] == 'set_state':
+                    from app.api.history_schemas import StateResult
+                    parsed = StateResult.model_validate(body)
+                    if parsed.operation_id != intent['id'] or str(parsed.work.id) != intent['work_id']:
+                        raise ValueError('Invalid item-state result identity')
+                    continue
                 parsed = ActionResult.model_validate(body)
                 if parsed.intent_id != intent['id'] or parsed.operation_id != intent['id']:
                     raise ValueError('Invalid intent result identity')
@@ -198,16 +211,17 @@ def import_history(session, value):
         # Explicit dependency order: identities, baselines, runs, records, anchors, mutations.
         session.flush()
     # Portable intentions are recoverable observations, never a queued outbound write.
-    from app.services.watching import TARGETS
+    from app.services.watching import target_status
     for intent in value['intents']:
         status = intent['result_http_status']
         pending = status is None
         error = intent['result_body'].get('error') if status and status >= 400 else None
         payload = intent['payload']
-        session.add(Operation(id=intent['id'], kind=intent['kind'],
+        operation_kind = 'collection_write' if intent['kind'] == 'watch_action' and payload['action'] == 'set_state' else intent['kind']
+        session.add(Operation(id=intent['id'], kind=operation_kind,
             state='uncertain' if pending else 'failed' if error else 'succeeded',
             request_key=intent['request_key'], work_id=intent['work_id'], payload_hash=intent['payload_hash'],
-            target_status=TARGETS[payload['action']] if intent['kind'] == 'watch_action' else None,
+            target_status=target_status(payload) if intent['kind'] == 'watch_action' else None,
             expected_revision=payload.get('expected_collection_revision', payload.get('expected_episode_revision')),
             created_at=intent['created_at'], finished_at=None if pending else intent['created_at'],
             result_http_status=202 if pending else status, result_body=intent['result_body'],

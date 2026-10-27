@@ -372,7 +372,7 @@ def test_moving_completion_recalculates_both_runs_and_rejects_occupied_target(hi
 
 
 @pytest.mark.parametrize('status,expected', [('wish','paused'),('on_hold','paused'),
-    ('watching','active'),('completed','ended'),('dropped','ended'),(None,'ended')])
+    ('watching','active'),('completed','ended'),('dropped','paused'),(None,'ended')])
 def test_snapshot_lifecycle_does_not_invent_watching_dates(history,status,expected):
     app, client, work_id, _ = history
     run_id = seed_run(app,work_id,state='paused' if status == 'watching' else 'active')

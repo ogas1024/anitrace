@@ -267,6 +267,23 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
                     run.start_time = dto.UNKNOWN
                     run.revision += 1
                 result['run'] = output(run)
+        elif action == 'undo_episode':
+            owned_run(session, work_id, value.run_id)
+            rows = list(session.scalars(select(WatchRecord).where(WatchRecord.work_id == work_id,
+                WatchRecord.run_id == value.run_id, WatchRecord.episode_id == value.episode_id,
+                WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False)).order_by(WatchRecord.id)))
+            if [dict(id=row.id, revision=row.revision) for row in rows] != payload['records']:
+                raise ApiError(409, 'REVISION_CONFLICT', '这集的记录已改变，请刷新后重新确认撤销。')
+            for row in rows:
+                row.retracted, row.revision = True, row.revision + 1
+            anchor = session.scalar(select(ResumePoint).where(ResumePoint.work_id == work_id,
+                ResumePoint.run_id == value.run_id, ResumePoint.episode_id == value.episode_id))
+            if anchor and anchor.position_seconds is None:
+                # Keep the stable anchor identity used by old mutation receipts.
+                # An undone episode resumes at its beginning, rather than claiming completion.
+                anchor.position_seconds, anchor.revision, anchor.updated_at = 0, anchor.revision + 1, utc_now()
+                result['resume_point'] = output(anchor)
+            result['local_result'] = 'saved' if rows or result['resume_point'] else 'unchanged'
         elif action == 'resume':
             run = owned_run(session, work_id, value.run_id)
             owned_episode(session, work_id, value.episode_id)
@@ -357,7 +374,7 @@ def reconcile_run(session, work_id, status):
     before = run.state, run.result
     if status == 'watching':
         run.state = 'active'
-    elif status in {'wish', 'on_hold'}:
+    elif status in {'wish', 'on_hold', 'dropped'}:
         run.state = 'paused'
     else:
         run.state, run.result, run.end_time = 'ended', 'unknown', dto.UNKNOWN
@@ -404,7 +421,8 @@ def viewings(session, work_id, limit, offset):
     session.execute(text('BEGIN'))
     require(session, Work, work_id)
     dated_runs = select(WatchRecord.run_id, func.min(WatchRecord.time_lower).label('first_time')).where(
-        WatchRecord.work_id == work_id, WatchRecord.retracted.is_(False), WatchRecord.run_id.is_not(None)
+        WatchRecord.work_id == work_id, WatchRecord.retracted.is_(False), WatchRecord.run_id.is_not(None),
+        WatchRecord.kind.in_(['started', 'work_completed'])
     ).group_by(WatchRecord.run_id).subquery()
     bases = union_all(
         select(WatchRun.id, literal('run').label('kind'), WatchRun.created_at.label('entered_at'),

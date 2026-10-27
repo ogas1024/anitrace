@@ -132,3 +132,9 @@ def patch_run(request: Request, run_id: UUID, value: dto.RunPatch, request_key: 
             operation_id='setResumePoint', responses={201: {'model': dto.MutationResult}})
 def set_resume(request: Request, work_id: UUID, value: dto.ResumeInput, request_key: Key):
     return change(request, 'resume', work_id, value, request_key)
+
+
+@router.post('/works/{work_id}/episode-undo', response_model=dto.MutationResult, operation_id='undoEpisodeRecords')
+def undo_episode(request: Request, work_id: UUID, value: dto.EpisodeUndoInput, request_key: Key):
+    """撤销此轮／独立范围的明确集记录；远端状态是另一个可确认的动作。"""
+    return change(request, 'undo_episode', work_id, value, request_key)

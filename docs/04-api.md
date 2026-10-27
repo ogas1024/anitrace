@@ -214,6 +214,8 @@ interface IntegrationStatus {
 
 重启时未结束的 collection_write 转 uncertain；中断的只读同步转 failed 并保留上次完整快照，后续可以重新开始完整扫描。读回为其他状态时将收藏快照更新为远端值，操作标 failed/STATE_CHANGED，允许用户在看到新状态后选择下一步。每个新显式收藏操作首次确认成功时推进 `revision`（包括只确认已在目标的 no-op），用来使更旧的页面意图失效；同 key 重读结果不重复推进。只读同步/预检仅在 present/status 变化时推进，单纯更新时间不推进；任何恢复结果都不能回滚 revision。
 
+2026-10-27：`PUT /works/{id}/collection` 的输入与公开 `{work,operation_id}`／202 Operation 响应保持不变，内部同时维护条目级观看轮次。确认在看开始／继续，确认看过完成一次，其他三态保留未完成轮次；相同状态不增加事实。先持久化 `StateInput(action=set_state,status,expected_collection_revision,watch_time)` 与意图，再写远端；确认后同事务发布状态与开始／完成。失败或未决不发布假完成，恢复只读、同键一次；操作仍为 `collection_write`，v2 保留 StateInput／StateResult，无新增表迁移。旧 `watch-actions` 仅作兼容与旧意图恢复，页面不再使用，其先存事实语义不扩展到新五态路径。
+
 同 key 结果重放仍遵守 HTTP 语义：已确认成功为 200；正在执行或未决为 202；已确定失败重放记录的错误状态码/错误体，不以 200 包装 failed。持久化结果须包含足够信息重建该响应。
 
 操作确认时的快照和记录结果不是永久当前状态；后来其他操作可能已改变收藏。幂等重读返回原操作结果，调用方再读 work 获取最新状态。操作查询不存在列表式 `GET /operations`，不要自行增加全量操作管理后台。
@@ -253,6 +255,7 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `POST /watch-records/{id}/retract` | expected_revision，撤销并保存抑制依据；不取消 Bangumi 已看 |
 | `PUT /works/{id}/resume-point` | 可空 run_id、episode_id、可空 position_seconds、expected_revision；只更新续看锚点，不制造完成事件；null 位置表示集级锚点 |
 | `PUT /works/{id}/episode-collection` | 明确 episode_ids、目标集状态、expected_episode_revision；批量写明确集合并验证，不能混入其他 work；不产生实际观看日期 |
+| `POST /works/{id}/episode-undo` | 本地软撤销：`run_id` 可空、`episode_id`、`records:[{id,revision}]`；列表必须准确覆盖该上下文内这集当前有效记录，过期或新增记录均 409，最多 2000 项；MutationResult，需认证、CSRF 与 Idempotency-Key |
 | `POST /history/imports` | 来源 bangumi_baseline/emby、preview/apply、apply 引用预览标识；核心只读本地收藏快照预览／去重应用，Emby 来源读取留 H05；绝不自动写远端 |
 | `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
@@ -317,6 +320,8 @@ GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,ch
 累计动作的范围由服务端按核验快照的 episode_type 与 sort 选择，不依赖前端加载的页、不虚构缺失编号；包含同类已抛弃章节，不含其它类型／后续章节，不自动完成条目。旧 resume 请求的摘要保持不变，同键仍恢复原结果。无 current run 时，episodes 的 run_completed 表示独立有效集记录，确保关闭同步也能显示本地已看。
 
 累计同步可覆盖完整有界快照（最多 2000 章）；逐请求最多 100 个 ID，中途失败／未决立即停止，剩余不再发送，恢复只读确认。v2 导出的意图 payload 集合上限相应放宽为 2000，外部 episode-collection 输入上限仍为 100；导入保留累计事实、锚点、请求键及全部逐集结果，无存储迁移。
+
+集列表每项新增 `completed_records:[{id,revision}]`，仅含当前轮次或无轮次上下文的有效记录，供撤销冻结引用；不计单集重看次数。episode-undo 不修改五态、轮次和其他轮次记录；与已完成锚点相同的集回到 `position_seconds=0`，锚点身份保留。页面可另用一个新请求键调用既有 episode-collection 设为 uncollected；两阶段结果独立，本地撤销成功不能因远端拒绝而回滚。结果未知时本地按原键／原输入确认，远端仅只读确认。
 
 所有输入均拒绝未声明字段，表中的字段省略规则也是判别约束。作品级历史可以无章节；episode_completed 必须有已核验身份，元数据尚未可读时保留页面草稿，不能编造 episode ID。
 

@@ -7,7 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
-from app.api.schemas import Collection
+from app.api.schemas import Collection, CollectionStatus, WorkCard
 
 
 class StrictModel(BaseModel):
@@ -224,6 +224,24 @@ class ResumeInput(StrictModel):
         return self
 
 
+class RecordRevision(StrictModel):
+    id: Id
+    revision: Annotated[int, Field(ge=1)]
+
+
+class EpisodeUndoInput(StrictModel):
+    run_id: Id | None
+    episode_id: EpisodeId
+    records: Annotated[list[RecordRevision], Field(max_length=2000)]
+
+    @model_validator(mode='after')
+    def unique_records(self):
+        if len({row.id for row in self.records}) != len(self.records):
+            raise ValueError('Duplicate records')
+        self.records.sort(key=lambda row: row.id)
+        return self
+
+
 class Baseline(StrictModel):
     id: Id
     work_id: Id
@@ -409,6 +427,19 @@ class ActionInput(StrictModel):
         return self
 
 
+class StateInput(StrictModel):
+    """Persisted context for a canonical collection-state change."""
+    action: Literal['set_state']
+    status: CollectionStatus
+    expected_collection_revision: Revision
+    watch_time: WatchTime
+
+
+class StateResult(StrictModel):
+    work: WorkCard
+    operation_id: Id
+
+
 class EpisodeInput(StrictModel):
     episode_ids: Annotated[list[EpisodeId], Field(min_length=1, max_length=100)]
     status: EpisodeStatus
@@ -437,6 +468,7 @@ class EpisodeItem(StrictModel):
     episode_status: EpisodeStatus | None
     provider_updated_at: Timestamp | None
     run_completed: bool = False
+    completed_records: list[RecordRevision] = Field(default_factory=list)
 
 
 class Episodes(StrictModel):
@@ -481,7 +513,7 @@ class PortableIntent(StrictModel):
     request_key: Id
     payload_hash: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
     kind: Literal['watch_action', 'episode_write']
-    payload: ActionInput | EpisodeIntentInput
+    payload: ActionInput | StateInput | EpisodeIntentInput
     run_id: Id | None
     record_id: Id | None
     local_result: Literal['saved', 'unchanged', 'pending']
@@ -489,7 +521,7 @@ class PortableIntent(StrictModel):
     remote_before: Literal['wish', 'watching', 'completed', 'on_hold', 'dropped'] | None
     episode_results: list[EpisodeResult]
     result_http_status: Annotated[int, Field(ge=200, le=599)] | None
-    result_body: ActionResult | StoredIntentError | None
+    result_body: ActionResult | StateResult | StoredIntentError | None
     episode_side_effect: bool = False
 
 

@@ -117,7 +117,7 @@ def set_chapters(client, work_id, ids, *, status='completed', revision=None, key
 
 def operation(client, response):
     body = response.json()
-    key = body.get('operation_id') or body.get('remote_operation_id') or body['error']['operation_id']
+    key = body.get('operation_id') or body.get('remote_operation_id') or body.get('id') or body['error']['operation_id']
     return client.get(f'/api/v1/operations/{key}').json()
 
 
@@ -279,8 +279,9 @@ def test_rewatch_pause_resume_finish_and_ordinary_status_are_distinct(watching):
     assert write(client,'PUT',f'/works/{work_id}/collection',{
         'status':'watching','expected_revision':collection['revision']}).status_code==200
     summary = client.get(f'/api/v1/works/{work_id}/watching').json()
-    assert summary['current_run'] is None and summary['hint']=='rewatch_or_state_correction'
-    assert client.get('/api/v1/timeline').json()['total']==before
+    # The canonical five-state API now records the item-level rewatch directly.
+    assert summary['current_run']['id'] != run['id'] and summary['hint'] is None
+    assert client.get('/api/v1/timeline').json()['total']==before+1
     assert export_database(app.state.database.path)['history']['intents']
 
 
@@ -556,7 +557,7 @@ def test_manual_resume_and_episode_run_completion_never_use_old_watched_marks(wa
     assert len(up.writes)==1 # only the explicit rewatch
 
 
-@pytest.mark.parametrize('remote_type,expected',[ (1,'paused'),(4,'paused'),(2,'ended'),(5,'ended') ])
+@pytest.mark.parametrize('remote_type,expected',[ (1,'paused'),(4,'paused'),(2,'ended'),(5,'paused') ])
 def test_website_status_observation_changes_lifecycle_without_dated_facts(watching,remote_type,expected):
     app,client,work_id,up=watching
     run=action(client,work_id,'rewatch').json()['run']

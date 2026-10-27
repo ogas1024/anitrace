@@ -29,7 +29,7 @@ from test_watching_actions import Upstream
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def create_fixture(directory=None, port=18003):
+def create_fixture(directory=None, port=18003, frontend_directory=None):
     fresh = directory is None
     directory = directory or Path(tempfile.mkdtemp(prefix='anitrace-h03-ui-'))
     document = load_document(ROOT / 'docs/contracts/export-v1.example.json')
@@ -81,11 +81,13 @@ def create_fixture(directory=None, port=18003):
                 if saved and saved['episode_status'] in reverse:
                     chapter['type'] = reverse[saved['episode_status']]
     @app.post('/__fixture')
-    def control(mode: Literal['reject', 'lost', 'ready', 'external_completed', 'long_title'] = Body(embed=True)):
+    def control(mode: Literal['reject', 'lost', 'ready', 'confirm', 'external_completed', 'long_title'] = Body(embed=True)):
         if mode in {'reject', 'lost'}:
             upstream.failure = mode
         elif mode == 'ready':
             upstream.failure, upstream.unreadable = None, False
+        elif mode == 'confirm':
+            app.state.collections.confirm_pending(automatic=False)
         elif mode == 'external_completed':
             from app.services.bangumi import apply_snapshot
             upstream.status = 2
@@ -102,7 +104,7 @@ def create_fixture(directory=None, port=18003):
     def observations():
         return {'upstream_requests': len(upstream.requests), 'upstream_writes': len(upstream.writes)}
 
-    mount_frontend(app, ROOT / 'frontend/dist')
+    mount_frontend(app, frontend_directory or ROOT / 'frontend/dist')
     print(f'Synthetic H03 fixture: http://127.0.0.1:{port}/subjects/{work_id}', flush=True)
     print(f'Temporary database: {directory}', flush=True)
     return app
@@ -112,5 +114,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--reuse-directory', type=Path)
     parser.add_argument('--port', type=int, default=18003)
+    parser.add_argument('--frontend-directory', type=Path)
     options = parser.parse_args()
-    uvicorn.run(create_fixture(options.reuse_directory, options.port), host='127.0.0.1', port=options.port, access_log=False)
+    uvicorn.run(create_fixture(options.reuse_directory, options.port, options.frontend_directory), host='127.0.0.1', port=options.port, access_log=False)

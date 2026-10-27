@@ -75,7 +75,7 @@ export function useHistoryMutation(workId: string) {
 }
 export type HistoryMutation = ReturnType<typeof useHistoryMutation>
 export function HistoryFeedback({mutation, episodes = [], quiet = false, onRecovered}: {mutation: HistoryMutation; episodes?: EpisodeIdentity[]; quiet?: boolean; onRecovered?: (result: HistoryOperation | HistoryResult) => void}) {
-  const results = mutation.result && 'episode_results' in mutation.result ? mutation.result.episode_results : []
+  const results = (mutation.ownedResolution || mutation.pending || mutation.busy) && mutation.result && 'episode_results' in mutation.result ? mutation.result.episode_results : []
   if (quiet && !mutation.pending && !mutation.busy && !mutation.save.isError && (!mutation.result || !('state' in mutation.result) || mutation.result.state === 'succeeded')) return null
   return <div className="history-feedback" aria-live="polite">
     {(mutation.feedback || mutation.pending || mutation.busy) && <p role="status">{mutation.busy ? '正在保存，请稍候…' : mutation.feedback || '上次结果尚待确认。'}</p>}

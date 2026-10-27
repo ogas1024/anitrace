@@ -17,6 +17,10 @@ from app.providers.bangumi import Bangumi, ProviderError, Subject
 from app.services.resources import get_work, utc_now
 
 
+def collection_digest(work_id, status, revision):
+    return hashlib.sha256(json.dumps([work_id, status, revision]).encode()).hexdigest()
+
+
 def card(session, work_id):
     return WorkCard.model_validate(get_work(session, work_id).model_dump()).model_dump(mode='json')
 
@@ -49,14 +53,15 @@ def cache_subject(session, subject: Subject, *, full=False):
     return work
 
 
-def apply_snapshot(row, status, *, explicit=False):
+def apply_snapshot(row, status, *, explicit=False, reconcile_history=True):
     from sqlalchemy.orm import object_session
     from app.services.history import reconcile_run
     if row.status == 'completed' and status == 'watching':
         row.history_hint = 'rewatch_or_state_correction'
     elif status != 'watching':
         row.history_hint = None
-    reconcile_run(object_session(row), row.work_id, status)
+    if reconcile_history:
+        reconcile_run(object_session(row), row.work_id, status)
     present = status is not None
     if explicit or (row.present, row.status) != (present, status):
         row.revision += 1
@@ -299,80 +304,11 @@ class Collections:
             return self.response(operation, session)
 
     def write(self, work_id: str, status: CollectionStatus, revision: int, key: str):
-        digest = hashlib.sha256(json.dumps([work_id, status, revision]).encode()).hexdigest()
+        digest = collection_digest(work_id, status, revision)
         previous = self._existing(key, digest)
         if previous:
             return previous
-        if not self.lock.acquire(blocking=False):
-            raise ApiError(409, 'BUSY', '正在同步或确认收藏，请稍后再试。')
-        operation_id = None
-        transmitted = False
-        try:
-            previous = self._existing(key, digest)
-            if previous:
-                return previous
-            provider = self.require_provider()
-            with self.database.sessions() as session:
-                work = session.get(Work, work_id)
-                if work is None:
-                    raise ApiError(404, 'NOT_FOUND', '找不到这个条目。')
-                subject_id = work.bangumi_subject_id
-                row = session.get(CollectionSnapshot, work_id)
-                current = row.status if row else None
-                if revision != (row.revision if row else 0):
-                    raise ApiError(409, 'REVISION_CONFLICT', '状态已变化，请刷新后重新选择。')
-                from app.db.models import HistoryMutation, WatchIntent
-                if session.get(HistoryMutation, key) or session.scalar(select(WatchIntent.id).where(WatchIntent.request_key == key)):
-                    raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于观看记录。')
-                state = session.get(ProviderState, 'bangumi')
-                if not state.last_success_at or state.config_fingerprint != self.fingerprint:
-                    raise ApiError(409, 'SYNC_REQUIRED', '请先完成一次 Bangumi 收藏同步。')
-                if session.scalar(select(Operation.id).where(Operation.work_id == work_id, Operation.state.in_(['queued', 'running', 'uncertain']))):
-                    raise ApiError(409, 'BUSY', '此前修改正在确认，请先刷新收藏。')
-                if session.scalar(select(Operation.id).where(Operation.kind == 'bangumi_sync', Operation.state.in_(['queued', 'running']))):
-                    raise ApiError(409, 'BUSY', '正在同步收藏，请稍后再试。')
-                operation_id = str(uuid4())
-                session.add(Operation(id=operation_id, kind='collection_write', state='running', request_key=key,
-                    work_id=work_id, target_status=status, expected_revision=revision, payload_hash=digest, created_at=utc_now()))
-                session.commit()  # Durable before the first possible upstream mutation.
-            deadline = time.monotonic() + 30
-            identity = self.identity(deadline=deadline)
-            remote = provider.collection(identity.username, subject_id, deadline=deadline)
-            actual = remote.status if remote else None
-            if remote is None and current is not None:
-                raise ProviderError(502, 'COLLECTION_UNREADABLE', '已有收藏不可读，请先同步确认权限和状态。')
-            if actual != current:
-                with self.database.sessions() as session:
-                    apply_snapshot(session.get(CollectionSnapshot, work_id), actual)
-                    session.commit()
-                raise ApiError(409, 'STATE_CHANGED', 'Bangumi 状态已变化，请刷新后重新选择。')
-            if actual != status:
-                # At the transport boundary only explicit connect/pool errors are known unsent.
-                try:
-                    transmitted = True
-                    provider.write(subject_id, status, exists=remote is not None, deadline=deadline)
-                except ProviderError as error:
-                    transmitted = error.uncertain
-                    raise
-                confirmed = provider.collection(identity.username, subject_id, deadline=deadline)
-                if confirmed is None or confirmed.status != status:
-                    raise ProviderError(uncertain=True)
-            return self.finish(operation_id, status=status, explicit=True)
-        except ApiError as error:
-            if operation_id is None:
-                raise
-            if error.code in {'PROVIDER_AUTH_FAILED', 'IDENTITY_CHANGED', 'RATE_LIMITED'}:
-                with self.database.sessions() as session:
-                    session.get(ProviderState, 'bangumi').error_code = error.code
-                    session.commit()
-            return self.finish(operation_id, error=error, uncertain=transmitted or getattr(error, 'uncertain', False))
-        except Exception:
-            if operation_id is None:
-                raise
-            logging.getLogger(__name__).error('bangumi collection result persistence interrupted')
-            return self.finish(operation_id, error=ApiError(503, 'RESULT_UNAVAILABLE', '修改结果暂时无法记录，请只读刷新确认。'), uncertain=True)
-        finally:
-            self.lock.release()
+        return self.watching.set_state(work_id, status, revision, key, digest)
 
     def confirm_pending(self, *, automatic):
         if not self.lock.acquire(blocking=False):
@@ -384,8 +320,10 @@ class Collections:
             self.lock.release()
 
     def _confirm_pending_locked(self, *, automatic):
+        from app.db.models import WatchIntent
         with self.database.sessions() as session:
-            operations = list(session.scalars(select(Operation).where(Operation.kind == 'collection_write', Operation.state.in_(['queued', 'running', 'uncertain']))))
+            operations = list(session.scalars(select(Operation).where(Operation.kind == 'collection_write',
+                ~Operation.id.in_(select(WatchIntent.id)), Operation.state.in_(['queued', 'running', 'uncertain']))))
         if not operations:
             return
         # Holding the provider lock proves no write handler is still executing.

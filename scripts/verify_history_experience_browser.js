@@ -9,6 +9,7 @@ async (page) => {
   await page.setViewportSize({width: 1440, height: 1000})
   await page.goto(`${origin}/subjects/${work}`)
   await page.reload()
+  await page.locator('.episode-tile, .login-panel').first().waitFor()
   if (await page.getByRole('button', {name: '登录', exact: true}).count()) {
     await page.getByRole('textbox', {name: '账号', exact: true}).fill('admin')
     await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
@@ -17,13 +18,13 @@ async (page) => {
   const dialog = () => page.locator('dialog[open]')
   await page.locator('.episode-tile').first().waitFor()
   if ((await get(`/api/v1/works/${work}/watching`)).current_run) {
-    await page.getByRole('button', {name: '这次看完了', exact: true}).click()
+    await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('completed')
     await dialog().getByRole('button', {name: '确认看完', exact: true}).click()
     await dialog().waitFor({state: 'hidden'})
   }
-  await page.getByRole('button', {name: '再次观看', exact: true}).click()
+  await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('watching')
   assert(await dialog().locator('input:visible, select:visible').count() === 0, 'Starting a run must not require form inputs')
-  await dialog().getByRole('button', {name: '确认开始', exact: true}).click()
+  await dialog().getByRole('button', {name: '确认在看', exact: true}).click()
   await dialog().waitFor({state: 'hidden'})
   const run = (await get(`/api/v1/works/${work}/watching`)).current_run.id
   const tile = number => page.locator('.episode-tile').filter({has: page.locator('.episode-tile-number', {hasText: new RegExp(`^${number}$`)})})
