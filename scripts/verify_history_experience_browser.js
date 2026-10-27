@@ -58,7 +58,9 @@ async (page) => {
   await dialog().getByRole('button', {name: '知道了', exact: true}).click()
   // Backfill starts independent and unknown; it never silently completes this active run.
   await page.getByRole('tab', {name: '观看历程', exact: true}).click()
-  assert((await page.locator('.watch-run-heading h3').allTextContents()).some(text => text.includes('至少二刷')), 'Viewing rounds must have explicit labels')
+  await page.locator('.single-viewing-history').waitFor()
+  assert(await page.locator('.watch-run-heading').count() === 0, 'One viewing must show a flat timeline')
+  assert(!(await page.locator('.work-history').innerText()).includes('至少'), 'A baseline must not estimate lifetime counts')
   await page.getByRole('button', {name: '补录', exact: true}).click()
   assert((await dialog().locator('.watch-time-field > summary').innerText()).includes('时间未知'), 'Backfill must not invent today')
   await dialog().locator('.history-assignment > summary').click()

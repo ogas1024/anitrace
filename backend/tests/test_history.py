@@ -83,6 +83,100 @@ def seed_run(app, work_id, state='active', start=None):
     return key
 
 
+def test_viewing_numbers_are_local_and_baselines_or_loose_episodes_never_offset_them(history):
+    app, client, work_id, _ = history
+    write(client, 'PUT', f'/works/{work_id}/watch-baseline', {
+        'previously_watched': True, 'watch_time': UNKNOWN, 'expected_revision': 0})
+    write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'episode_completed', 'episode_id': 101, 'watch_time': UNKNOWN})
+    page = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert page['total'] == 0 and page['loose_episode_count'] == 1
+    run = seed_run(app, work_id)
+    page = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert page['total'] == 1 and page['items'][0]['number'] == 1
+    assert page['items'][0]['run']['id'] == run and page['items'][0]['completion'] is None
+    assert client.get(f'/api/v1/works/{work_id}/viewings', headers={'Authorization': ''}).status_code == 401
+    assert client.get(f'/api/v1/works/{uuid4()}/viewings').status_code == 404
+    assert client.get(f'/api/v1/works/{work_id}/viewings', params={'limit': 101}).status_code == 422
+    assert app.state.collections.provider is None
+
+
+def test_local_viewings_unify_runs_and_independent_completions_without_double_counting(history):
+    app, client, work_id, _ = history
+    run = seed_run(app, work_id)
+    record(client, work_id, run_id=run)
+    one = record(client, work_id).json()['record']
+    two = record(client, work_id).json()['record']
+    with app.state.database.sessions.begin() as session:
+        session.add(WatchRun(id=str(uuid4()), work_id=work_id, state='draft', result=None,
+            start_time=UNKNOWN, end_time=UNKNOWN, revision=1, created_at=utc_now(), state_reason='explicit'))
+    page = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert page['total'] == 3
+    assert [v['number'] for v in page['items']] == [3, 2, 1]
+    assert [v['completion']['id'] for v in page['items'] if v['completion']] == [two['id'], one['id']]
+    assert sum(v['run'] is not None for v in page['items']) == 1
+    # Attached terminal records belong to their run, never a second viewing.
+    assert page['items'][-1]['run']['id'] == run
+
+
+def test_viewing_pagination_and_date_corrections_follow_remembered_dates(history):
+    _, client, work_id, _ = history
+    ids = [record(client, work_id, wt('year', str(1990 + i))).json()['record']['id'] for i in range(26)]
+    first = client.get(f'/api/v1/works/{work_id}/viewings', params={'limit': 24}).json()
+    second = client.get(f'/api/v1/works/{work_id}/viewings', params={'limit': 24, 'offset': 24}).json()
+    assert first['total'] == second['total'] == 26
+    assert [v['number'] for v in first['items'] + second['items']] == list(range(26, 0, -1))
+    assert [v['completion']['id'] for v in first['items'] + second['items']] == ids[::-1]
+    assert write(client, 'PATCH', f'/watch-records/{ids[0]}', {
+        'expected_revision': 1, 'watch_time': wt('year', '2026')}).status_code == 200
+    refreshed = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert refreshed['items'][0]['completion']['id'] == ids[0]
+    assert refreshed['items'][0]['number'] == 26
+    oldest = client.get(f'/api/v1/works/{work_id}/viewings', params={'offset': 25}).json()
+    assert oldest['items'][0]['completion']['id'] == ids[1]
+
+
+def test_viewing_retraction_and_same_key_replay_do_not_resurrect_a_viewing(history):
+    _, client, work_id, _ = history
+    key = str(uuid4())
+    result = write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'work_completed', 'watch_time': UNKNOWN}, key)
+    row = result.json()['record']
+    record(client, work_id)
+    assert client.get(f'/api/v1/works/{work_id}/viewings').json()['total'] == 2
+    assert write(client, 'POST', f'/watch-records/{row["id"]}/retract', {'expected_revision': 1}).status_code == 200
+    assert write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'work_completed', 'watch_time': UNKNOWN}, key).json() == result.json()
+    page = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert page['total'] == 1 and page['items'][0]['number'] == 1
+
+
+def test_viewing_projection_is_readonly_and_portable(history, tmp_path):
+    app, client, work_id, _ = history
+    record(client, work_id, wt('year', '2018'))
+    record(client, work_id)
+    original = export_database(app.state.database.path)
+    page = client.get(f'/api/v1/works/{work_id}/viewings').json()
+    assert export_database(app.state.database.path)['history'] == original['history']
+    imported = tmp_path / 'viewings.sqlite3'
+    import_document(original, imported)
+    from app.services.history import viewings
+    with Database(imported).sessions() as session:
+        assert viewings(session, work_id, 24, 0) == page
+
+
+def test_loose_episode_timeline_excludes_whole_viewings_and_baseline(history):
+    _, client, work_id, _ = history
+    record(client, work_id)
+    write(client, 'PUT', f'/works/{work_id}/watch-baseline', {
+        'previously_watched': True, 'watch_time': UNKNOWN, 'expected_revision': 0})
+    ep = write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'episode_completed', 'episode_id': 101, 'watch_time': UNKNOWN}).json()['record']
+    page = client.get('/api/v1/timeline', params={
+        'work_id': work_id, 'standalone': True, 'episodes_only': True, 'time': 'unknown'}).json()
+    assert page['total'] == 1 and page['items'][0]['id'] == ep['id']
+
+
 @pytest.mark.parametrize('value', [UNKNOWN, wt(), wt('month','2018-07'), wt('year','2018'),
     wt('exact','2018-06-30T16:30:00Z'),
     {'precision':'range','from_date':'2018-06-01','to_date':'2018-08-01','timezone':'Asia/Singapore'}])

@@ -9,6 +9,8 @@ export interface Episode extends EpisodeIdentity {episode_status: 'uncollected' 
 export interface Episodes {items: Episode[]; total: number; offset: number; limit: number; episode_revision: number; checked_at: string; stale: boolean; refresh_error: string | null}
 export interface ResumePoint {id: string; run_id: string | null; episode_id: number; position_seconds: number | null; revision: number}
 export interface Watching {run_progress: {run_id: string; completed_episode_count: number}[]; baseline: Baseline | null; runs: Run[]; current_run: Run | null; resume_point: ResumePoint | null; hint: 'external_state' | 'rewatch_or_state_correction' | null; episodes: EpisodeIdentity[]; total: number; offset: number; limit: number}
+export type Viewing = {number: number} & ({run: Run; completion: null} | {run: null; completion: WatchRecord})
+export interface Viewings {items: Viewing[]; total: number; offset: number; limit: number; loose_episode_count: number}
 export type TimelineItem = ((WatchRecord & {item_type: 'record'; episode: EpisodeIdentity | null}) | (Baseline & {item_type: 'baseline'})) & {work: {id: string; bangumi_subject_id: number; name: string; name_cn: string; image_url: string | null}}
 export interface Timeline {items: TimelineItem[]; total: number; unknown_total: number; limit: number; offset: number}
 export type WatchAction = 'start' | 'rewatch' | 'pause' | 'resume' | 'finish' | 'abandon'

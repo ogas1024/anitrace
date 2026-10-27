@@ -51,7 +51,7 @@ function ProductionSettingsPage() {
   const operation = useQuery({queryKey: ['sync-operation', operationId], enabled: Boolean(operationId), queryFn: ({signal}) => getOperation(operationId!, signal), retry: false, refetchInterval: query => query.state.data?.state === 'succeeded' || query.state.data?.state === 'failed' || query.state.dataUpdateCount >= 60 ? false : 1000})
   useEffect(() => {
     if (operation.data?.state === 'succeeded' || operation.data?.state === 'failed') {
-      for (const key of ['integrations', 'catalog', 'work', 'recommendations']) void client.invalidateQueries({queryKey: [key]})
+      for (const key of ['integrations', 'catalog', 'work', 'recommendations', 'watching', 'viewings', 'timeline', 'episodes']) void client.invalidateQueries({queryKey: [key]})
     }
   }, [operation.data?.state, client])
   const [loggingOut, setLoggingOut] = useState(false)

@@ -5,13 +5,11 @@ import { historyMessage } from './useHistoryMutation'
 
 const item = (id: string, run: string | null, time: TimelineItem['watch_time']): TimelineItem => ({id, work_id: 'work', item_type: 'record', run_id: run, episode_id: null, kind: 'work_completed', watch_time: time, source: {kind: 'manual', import_id: null}, revision: 1, recorded_at: '2026-10-27T00:00:00Z', retracted: false, episode: null, work: {id: 'work', bangumi_subject_id: 1, name: 'work', name_cn: '作品', image_url: null}})
 describe('remembered dates and groups', () => {
-  it('distinguishes viewing rounds without treating an uncounted baseline as exactly one viewing', () => {
-    expect(runLabel(1)).toBe('首刷')
+  it('labels only the application viewing number, without lifetime estimates', () => {
+    expect(runLabel(1)).toBe('一刷')
     expect(runLabel(2)).toBe('二刷')
     expect(runLabel(3)).toBe('三刷')
     expect(runLabel(25)).toBe('25 刷')
-    expect(runLabel(1, true)).toBe('至少二刷')
-    expect(runLabel(2, true)).toBe('至少三刷')
   })
   it('preserves year, month, range, and unknown precision in labels', () => {
     expect(timeLabel({precision: 'year', value: '2018', timezone: 'UTC'})).toBe('2018 年')
@@ -35,6 +33,11 @@ describe('remembered dates and groups', () => {
     const groups = timelineGroups([coarse, day], 'UTC')
     expect(groups).toHaveLength(2)
     expect(groups[0].label).toBe('2018 年')
+  })
+  it('keeps two independently recorded whole-work viewings separate on the same day', () => {
+    const first = item('first', null, {precision: 'day', value: '2018-07-01', timezone: 'UTC'})
+    const second = {...first, id: 'second'}
+    expect(timelineGroups([first, second, first], 'UTC').map(group => group.items.map(row => row.id))).toEqual([['first'], ['second']])
   })
   it('shows actual SP and decimal chapter identity and names', () => {
     expect(episodeLabel({episode_id: 1, episode_type: 0, sort: 8.5, name: '', name_cn: '间章'})).toBe('第8.5 集 · 间章')

@@ -9,7 +9,7 @@ import { HistoryEditor, type HistoryEdit, useHistoryEditor } from './HistoryEdit
 import { episodeLabel, eventSummary, recordLabels, timelineGroups, timeLabel } from './historyPresentation'
 import { Icon } from './Icon'
 
-function RecordActions({item, launch}: {item: TimelineItem; launch: (edit: HistoryEdit) => void}) {
+export function RecordActions({item, launch}: {item: TimelineItem; launch: (edit: HistoryEdit) => void}) {
   const mutation = useHistoryMutation(item.work_id)
   const [confirm, setConfirm] = useState(false)
   return <div className="history-record-actions">

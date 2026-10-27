@@ -28,7 +28,7 @@ export function useHistoryMutation(workId: string) {
   const mutationKey = ['history-write', workId]
   const busy = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
   async function refresh() {
-    await Promise.all(['history-calendar', 'timeline', 'watching', 'episodes', 'work', 'catalog', 'recommendations', 'integrations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+    await Promise.all(['history-calendar', 'timeline', 'watching', 'viewings', 'episodes', 'work', 'catalog', 'recommendations', 'integrations'].map(key => cache.invalidateQueries({queryKey: [key]})))
   }
   async function recover() {
     const current = historyPendingFor(workId)

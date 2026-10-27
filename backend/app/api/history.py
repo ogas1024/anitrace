@@ -36,7 +36,7 @@ def change(request, action, target, value, key):
 
 @router.get('/timeline', response_model=dto.Timeline, operation_id='getTimeline')
 def timeline(work_id: UUID | None = None, run_id: UUID | None = None,
-             time: Literal['known', 'unknown'] = 'known', standalone: bool = False, from_date: DateFilter | None = None,
+             time: Literal['known', 'unknown'] = 'known', standalone: bool = False, episodes_only: bool = False, from_date: DateFilter | None = None,
              to_date: DateFilter | None = None, timezone: str = 'UTC', limit: Limit = 24,
              offset: Offset = 0, session=Depends(get_session)):
     try:
@@ -45,7 +45,7 @@ def timeline(work_id: UUID | None = None, run_id: UUID | None = None,
         raise ApiError(422, 'VALIDATION_ERROR', '请选择有效的 IANA 时区。') from None
     return history.timeline(session, work_id=str(work_id) if work_id else None,
         run_id=str(run_id) if run_id else None, time_group=time,
-        from_date=from_date, to_date=to_date, timezone=timezone, limit=limit, offset=offset, standalone=standalone)
+        from_date=from_date, to_date=to_date, timezone=timezone, limit=limit, offset=offset, standalone=standalone, episodes_only=episodes_only)
 
 
 @router.get('/timeline/calendar', response_model=dto.HistoryCalendar, operation_id='getHistoryCalendar')
@@ -60,6 +60,11 @@ def calendar(from_date: DateFilter, to_date: DateFilter, timezone: str = 'UTC', 
 @router.get('/works/{work_id}/watching', response_model=dto.Watching, operation_id='getWatching')
 def watching(work_id: UUID, limit: Limit = 24, offset: Offset = 0, session=Depends(get_session)):
     return history.watching(session, str(work_id), limit, offset)
+
+
+@router.get('/works/{work_id}/viewings', response_model=dto.Viewings, operation_id='getViewings')
+def viewings(work_id: UUID, limit: Limit = 24, offset: Offset = 0, session=Depends(get_session)):
+    return history.viewings(session, str(work_id), limit, offset)
 
 
 @router.post('/works/{work_id}/watch-records', response_model=dto.MutationResult, status_code=201,

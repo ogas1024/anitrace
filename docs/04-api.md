@@ -295,6 +295,10 @@ H03 的 timeline record 另带可空 `episode`（EpisodeIdentity），只从本�
 
 GET `/works/{id}/watching` 返回 `{baseline,runs,current_run,resume_point,hint,episodes,run_progress}`（H03 的 episodes 为此作品本地已核验章节身份，用于离线名称／续看展示，不刷新上游），baseline/current_run/resume_point/hint 可空，episodes 为数组；runs 按创建顺序倒序、每页 24／最多 100，支持 limit/offset 并附 total，current_run 不受该页限制；hint 为可空的外部状态差异码，不生成观看事实。Run 输出 `{id,work_id,state,result,start_time,end_time,revision}`，时间为 WatchTime，未结束的 end_time 为 unknown，result=null；ended 的 result 为 completed/abandoned/unknown。独立 `record` 可不属于 run；作品时间线仍查询 `/timeline?work_id=...`。
 
+GET `/works/{id}/viewings?limit=24&offset=0` 为作品历程统一读取，沿用业务认证，limit 为 1–100；返回 `{items,total,limit,offset,loose_episode_count}`。每项 `{number,run,completion}` 必须恰有一个非空依据：非 draft 的 Run，或未撤销且 run_id=null 的 work_completed Record。基线／零散集／草稿不计，已归轮完成不重复计；loose_episode_count 只计独立有效集记录。number 从完整本地集合的 1 开始，按本轮最早有效日期／独立完成日期排列，未知回退到录入时间，之后以录入时间和 UUID 稳定破同，倒序分页；修正日期／归轮／撤销后重算。单请求页、计数与编号共用只读 SQLite 快照，零上游请求，不写新数据或导出字段。页面 total<=1 直接显示整部时间线，>1 才按 number 分组，不用基线加偏移量。
+
+`/timeline?standalone=true&episodes_only=true` 只返回零散有效集记录，不重复包含已作为一次观看显示的独立整部完成或基线。episodes_only 默认 false，可与原有时间／作品筛选组合。总时间线中同日、同作品、无轮次的多个整部完成各自为一组；普通同轮集记录仍按自然日聚合。
+
 GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,checked_at,stale,refresh_error}`；本地分页默认 100／最多 200，不把客户端分页直接透传上游。每项 `{episode_id,episode_type,sort,name,name_cn,episode_status,provider_updated_at,run_completed}`。episode_status 为 03 的四态或 null（未知），run_completed 仅由选定 run 的本地有效记录推导，默认选 current_run；允许 `run_id`，跨作品拒绝；`refresh=true` 显式刷新，其余读取复用凭据一致的 15 分钟状态／24 小时公开元数据缓存，同目标并发合并。失败有旧快照时返回旧数据＋stale/error；从未成功读取时返回错误，不能响应伪造空列表。`episode_revision` 为该 work 完整章节快照 revision，不是上游 updated_at；只有完整快照或经确认的目标状态改变时递增。
 
 ### 写入输入与结果

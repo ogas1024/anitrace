@@ -513,6 +513,9 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .watch-run-body { padding-bottom: 24px; }
 .watch-run-tools { display: flex; flex-wrap: wrap; gap: 24px; margin: -16px 0 20px; }
 .watch-run-tools .text-button { color: var(--subtle); font-size: 11px; }
+.single-viewing-history > .watch-run-tools { margin: 0 0 20px; justify-content: flex-end; }
+.watch-completion .timeline-event-detail { position: relative; align-self: flex-start; min-width: 44px; min-height: 44px; }
+.watch-completion .timeline-event-detail > summary { position: static; }
 .is-compact .timeline-day { grid-template-columns: 94px minmax(0, 1fr); gap: 26px; }
 .is-compact .timeline-event-story { color: var(--fg); font-size: 15px; margin: 0; }
 .is-compact .timeline-day-events { padding-bottom: 24px; }

@@ -1,12 +1,13 @@
 import { ApiError, requestJson } from './client'
-import type { Episodes, HistoryCalendar, HistoryOperation, HistoryResult, Timeline, Watching } from './historyTypes'
+import type { Episodes, HistoryCalendar, HistoryOperation, HistoryResult, Timeline, Watching, Viewings } from './historyTypes'
 
 export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 export const watchingKey = (id: string) => ['watching', id]
-export interface TimelineFilters {workId?: string; runId?: string; standalone?: boolean; time?: 'known' | 'unknown'; from?: string; to?: string; timezone?: string}
+export interface TimelineFilters {workId?: string; runId?: string; standalone?: boolean; episodesOnly?: boolean; time?: 'known' | 'unknown'; from?: string; to?: string; timezone?: string}
 export function getTimeline(filters: TimelineFilters, offset: number, signal?: AbortSignal) {
   const params = new URLSearchParams({time: filters.time ?? 'known', timezone: filters.timezone ?? browserZone(), limit: '24', offset: String(offset)})
   if (filters.standalone) params.set('standalone', 'true')
+  if (filters.episodesOnly) params.set('episodes_only', 'true')
   if (filters.workId) params.set('work_id', filters.workId)
   if (filters.runId) params.set('run_id', filters.runId)
   if (filters.time !== 'unknown') {
@@ -16,6 +17,7 @@ export function getTimeline(filters: TimelineFilters, offset: number, signal?: A
   return requestJson<Timeline>(`/timeline?${params}`, {signal})
 }
 export function getWatching(id: string, offset = 0, signal?: AbortSignal) { return requestJson<Watching>(`/works/${encodeURIComponent(id)}/watching?limit=24&offset=${offset}`, {signal}) }
+export function getViewings(id: string, offset = 0, signal?: AbortSignal) { return requestJson<Viewings>(`/works/${encodeURIComponent(id)}/viewings?limit=24&offset=${offset}`, {signal}) }
 export function getEpisodes(id: string, runId: string | null, offset: number, signal?: AbortSignal) {
   const params = new URLSearchParams({limit: '100', offset: String(offset)})
   if (runId) params.set('run_id', runId)

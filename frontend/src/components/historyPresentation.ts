@@ -5,11 +5,9 @@ export const recordLabels: Record<WatchRecord['kind'], string> = {started: '开�
 export const nowTime = (): WatchTime => ({precision: 'exact', value: new Date().toISOString(), timezone: browserZone()})
 export function localDate(date = new Date()) {return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`}
 export const todayTime = (): WatchTime => ({precision: 'day', value: localDate(), timezone: browserZone()})
-export function runLabel(number: number, priorUncounted = false) {
-  const ordinal = number + (priorUncounted ? 1 : 0)
-  const names = ['首刷', '二刷', '三刷', '四刷', '五刷', '六刷', '七刷', '八刷', '九刷', '十刷']
-  const label = names[ordinal - 1] ?? `${ordinal} 刷`
-  return `${priorUncounted ? '至少' : ''}${label}`
+export function runLabel(number: number) {
+  const names = ['一刷', '二刷', '三刷', '四刷', '五刷', '六刷', '七刷', '八刷', '九刷', '十刷']
+  return names[number - 1] ?? `${number} 刷`
 }
 export function episodeLabel(ep: EpisodeIdentity) {
   const type = ['第', 'SP ', 'OP ', 'ED ', 'PV ', 'MAD ', '其他 '][ep.episode_type] ?? '章节 '
@@ -36,7 +34,8 @@ export function timelineGroups(items: TimelineItem[], zone: string) {
   const groups = new Map<string, {key: string; label: string; items: TimelineItem[]}>()
   for (const item of items) {
     const date = dayKey(item.watch_time, zone)
-    const key = `${date}:${item.work_id}:${item.item_type === 'record' ? item.run_id ?? 'independent' : 'baseline'}`
+    const scope = item.item_type === 'baseline' ? 'baseline' : item.run_id ?? (item.kind === 'work_completed' ? item.id : 'independent')
+    const key = `${date}:${item.work_id}:${scope}`
     const label = date.startsWith('day:') ? date.slice(4) : timeLabel(item.watch_time, zone)
     const group = groups.get(key) ?? {key, label, items: []}
     if (!group.items.some(row => row.id === item.id)) group.items.push(item)

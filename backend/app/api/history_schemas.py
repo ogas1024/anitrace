@@ -366,6 +366,28 @@ class Watching(StrictModel):
     offset: int
 
 
+class Viewing(StrictModel):
+    number: Annotated[int, Field(ge=1)]
+    run: Run | None
+    completion: Record | None
+
+    @model_validator(mode='after')
+    def basis(self):
+        if (self.run is None) == (self.completion is None):
+            raise ValueError('A viewing has exactly one local basis')
+        if self.completion and (self.completion.kind != 'work_completed' or self.completion.run_id is not None):
+            raise ValueError('A separate viewing must be an independent whole-work completion')
+        return self
+
+
+class Viewings(StrictModel):
+    items: list[Viewing]
+    total: int
+    limit: int
+    offset: int
+    loose_episode_count: int
+
+
 EpisodeStatus = Literal['uncollected', 'wish', 'completed', 'dropped']
 
 

@@ -394,8 +394,42 @@ def watching(session, work_id, limit, offset):
         total=session.scalar(select(func.count()).select_from(all_runs.subquery())), limit=limit, offset=offset)
 
 
+def viewings(session, work_id, limit, offset):
+    """One locally recorded viewing, whether begun here or backfilled as finished.
+
+    This read model leaves original facts, request receipts and associations intact.
+    Baselines, isolated episodes and draft remote intents never add a viewing.
+    """
+    # Keep numbering, page rows and totals on the same SQLite read snapshot.
+    session.execute(text('BEGIN'))
+    require(session, Work, work_id)
+    dated_runs = select(WatchRecord.run_id, func.min(WatchRecord.time_lower).label('first_time')).where(
+        WatchRecord.work_id == work_id, WatchRecord.retracted.is_(False), WatchRecord.run_id.is_not(None)
+    ).group_by(WatchRecord.run_id).subquery()
+    bases = union_all(
+        select(WatchRun.id, literal('run').label('kind'), WatchRun.created_at.label('entered_at'),
+               func.coalesce(dated_runs.c.first_time, func.unixepoch(WatchRun.created_at)).label('order_time')
+        ).outerjoin(dated_runs, dated_runs.c.run_id == WatchRun.id).where(
+            WatchRun.work_id == work_id, WatchRun.state != 'draft'),
+        select(WatchRecord.id, literal('completion').label('kind'), WatchRecord.recorded_at.label('entered_at'),
+               func.coalesce(WatchRecord.time_lower, func.unixepoch(WatchRecord.recorded_at)).label('order_time')).where(
+            WatchRecord.work_id == work_id, WatchRecord.run_id.is_(None),
+            WatchRecord.kind == 'work_completed', WatchRecord.retracted.is_(False))).subquery()
+    numbered = select(bases, func.row_number().over(order_by=(bases.c.order_time, bases.c.entered_at, bases.c.id)).label('number')).subquery()
+    rows = session.execute(select(numbered).order_by(numbered.c.number.desc()).limit(limit).offset(offset)).mappings().all()
+    runs = {row.id: output(row) for row in session.scalars(select(WatchRun).where(
+        WatchRun.id.in_([row['id'] for row in rows if row['kind'] == 'run'])))}
+    completions = {row.id: output(row) for row in session.scalars(select(WatchRecord).where(
+        WatchRecord.id.in_([row['id'] for row in rows if row['kind'] == 'completion'])))}
+    return dict(items=[dict(number=row['number'], run=runs.get(row['id']), completion=completions.get(row['id'])) for row in rows],
+        total=session.scalar(select(func.count()).select_from(bases)), limit=limit, offset=offset,
+        loose_episode_count=session.scalar(select(func.count()).select_from(WatchRecord).where(
+            WatchRecord.work_id == work_id, WatchRecord.run_id.is_(None),
+            WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))))
+
+
 def timeline(session, *, work_id=None, run_id=None, time_group='known', from_date=None, to_date=None,
-             timezone='UTC', limit=24, offset=0, standalone=False):
+             timezone='UTC', limit=24, offset=0, standalone=False, episodes_only=False):
     if standalone and run_id:
         raise ApiError(422, 'VALIDATION_ERROR', '独立记录不能同时筛选观看轮次。')
     if work_id:
@@ -412,11 +446,13 @@ def timeline(session, *, work_id=None, run_id=None, time_group='known', from_dat
                        model.time_lower, model.time_upper, model.date_lower, model.date_upper)
         if model is WatchRecord:
             query = query.where(model.retracted.is_(False))
+            if episodes_only:
+                query = query.where(model.kind == 'episode_completed')
             if standalone:
                 query = query.where(model.run_id.is_(None))
             if run_id:
                 query = query.where(model.run_id == run_id)
-        elif run_id or standalone:
+        elif run_id or standalone or episodes_only:
             continue
         if work_id:
             query = query.where(model.work_id == work_id)

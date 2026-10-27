@@ -29,7 +29,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   const submitting = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
   const pending = submitting || Boolean(unresolved) || (!isDemoMode && (Boolean(historyPending) || historyBusy))
   async function refresh() {
-    await Promise.all(['timeline', 'watching', 'episodes', 'work', 'catalog', 'recommendations', 'integrations', 'demo-catalog', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+    await Promise.all(['timeline', 'watching', 'viewings', 'episodes', 'work', 'catalog', 'recommendations', 'integrations', 'demo-catalog', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})))
   }
   function confirmed(result: WorkCard) {
     cache.setQueryData<WorkDetail>(workKey(work.id), previous => previous ? {...previous, ...result} : previous)
