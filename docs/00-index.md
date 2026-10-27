@@ -15,6 +15,8 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 
 新增体验修订：[20 观看体验重设计](20-history-experience.md)；本地实现与验证见[重设计自审](reviews/history-experience-redesign-2026-10-27.md)。
 
+观看模块后续整体重做前，先读 [21 重构准备](21-history-refactor-readiness.md)：已知快捷入口欠账、实际耦合、固定旧格式样本与保数据验证。当前 UI 与轮次模型不永久冻结。
+
 ## 文档地图与职责
 
 | 文件 | 唯一主要职责 | 谁在什么时候读 |
@@ -38,6 +40,7 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 | [14 开发任务清单](14-development-tasks.md) | 可顺序执行的小任务、依赖、交付物、检查 | 给执行 Agent 分配工作 |
 | [15 验证与发布](15-validation-release.md) | 覆盖现状、证据格式、发布/恢复门槛 | 测试、阶段评审、发布 |
 | [19 观看记录与时间线](19-watching-history.md) | 补录、多次观看、两层时间线、集记录与同步边界；H01 后端完成，余项待实现 | 新功能设计与实现开始前 |
+| [21 观看模块重构准备](21-history-refactor-readiness.md) | 当前欠账、替换入口、兼容样本与迁移前置 | 整体重构或替换历史格式前 |
 | [STATUS](STATUS.md) | 已做过什么、何时验证、当前缺口 | 每次接手与交付 |
 | [导出 v2 Schema](contracts/export-v2.schema.json) / [示例](contracts/export-v2.example.json)（保留 v1 读取器） | 可移植 JSON 的机器约束 | 导出、导入和重构 |
 

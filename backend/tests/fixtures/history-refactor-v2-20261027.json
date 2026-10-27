@@ -1,0 +1,701 @@
+{
+  "bangumi_user_id": 7,
+  "exported_at": "2026-10-27T13:08:27.169116Z",
+  "format_version": 2,
+  "history": {
+    "baselines": [
+      {
+        "id": "e9b705ff-f8c4-431a-a4b6-bc16f28a63ec",
+        "previously_watched": true,
+        "revision": 1,
+        "source": {
+          "import_id": null,
+          "kind": "bangumi_baseline"
+        },
+        "watch_time": {
+          "precision": "unknown"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ],
+    "episodes": [
+      {
+        "episode_id": 101,
+        "episode_type": 0,
+        "name": "Episode 101",
+        "name_cn": "",
+        "sort": 1.0,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 102,
+        "episode_type": 0,
+        "name": "Episode 102",
+        "name_cn": "",
+        "sort": 8.5,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 103,
+        "episode_type": 1,
+        "name": "Episode 103",
+        "name_cn": "",
+        "sort": 1.0,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 104,
+        "episode_type": 0,
+        "name": "Episode 104",
+        "name_cn": "章节",
+        "sort": 1.0,
+        "work_id": "ee9afa33-89e9-4fee-9857-18a306edd16d"
+      }
+    ],
+    "intents": [
+      {
+        "created_at": "2026-10-27T13:08:27.116343Z",
+        "episode_results": [],
+        "episode_side_effect": false,
+        "id": "35d64bb5-12f3-4891-8211-2b9747f7b5b3",
+        "kind": "watch_action",
+        "local_result": "saved",
+        "payload": {
+          "action": "set_state",
+          "expected_collection_revision": 1,
+          "status": "completed",
+          "watch_time": {
+            "precision": "exact",
+            "timezone": "UTC",
+            "value": "2026-10-27T13:08:27.116172Z"
+          }
+        },
+        "payload_hash": "6db1da46a11a41483b304c9fe823879d8514af25ba984aa035471caad700a281",
+        "record_id": "106daa1d-29cc-4c01-a4ed-98f16ffd3fa3",
+        "remote_before": "watching",
+        "request_key": "04a54df8-738b-49e7-9304-f865f4e928ec",
+        "result_body": {
+          "operation_id": "35d64bb5-12f3-4891-8211-2b9747f7b5b3",
+          "work": {
+            "air_date": null,
+            "bangumi_subject_id": 900000001,
+            "collection": {
+              "present": true,
+              "revision": 2,
+              "status": "completed"
+            },
+            "id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+            "image_url": null,
+            "media": {
+              "checked_at": null,
+              "last_known_state": null,
+              "stale": false,
+              "state": "unknown"
+            },
+            "rank": null,
+            "score": null,
+            "title": "示例动画（合成测试数据）"
+          }
+        },
+        "result_http_status": 200,
+        "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "created_at": "2026-10-27T13:08:27.033024Z",
+        "episode_results": [],
+        "episode_side_effect": false,
+        "id": "5af2f2b3-5ee7-4e7e-9b43-83f2f1f98c60",
+        "kind": "watch_action",
+        "local_result": "saved",
+        "payload": {
+          "action": "set_state",
+          "expected_collection_revision": 0,
+          "status": "watching",
+          "watch_time": {
+            "precision": "exact",
+            "timezone": "UTC",
+            "value": "2026-10-27T13:08:27.031632Z"
+          }
+        },
+        "payload_hash": "bb9b7969644f547e95a7267b342d925eb92c0d83c3cda11462e6d50b844e646a",
+        "record_id": "55656a13-8035-44c7-a2f0-4ee3565bc218",
+        "remote_before": "completed",
+        "request_key": "643487d4-0295-4d8e-bf9a-ecdaec7d11f9",
+        "result_body": {
+          "operation_id": "5af2f2b3-5ee7-4e7e-9b43-83f2f1f98c60",
+          "work": {
+            "air_date": null,
+            "bangumi_subject_id": 900000001,
+            "collection": {
+              "present": true,
+              "revision": 1,
+              "status": "watching"
+            },
+            "id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+            "image_url": null,
+            "media": {
+              "checked_at": null,
+              "last_known_state": null,
+              "stale": false,
+              "state": "unknown"
+            },
+            "rank": null,
+            "score": null,
+            "title": "示例动画（合成测试数据）"
+          }
+        },
+        "result_http_status": 200,
+        "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "created_at": "2026-10-27T13:08:27.126098Z",
+        "episode_results": [],
+        "episode_side_effect": false,
+        "id": "5bf2e88d-a370-4fe4-9910-731d0421a131",
+        "kind": "watch_action",
+        "local_result": "saved",
+        "payload": {
+          "action": "set_state",
+          "expected_collection_revision": 2,
+          "status": "watching",
+          "watch_time": {
+            "precision": "exact",
+            "timezone": "UTC",
+            "value": "2026-10-27T13:08:27.125551Z"
+          }
+        },
+        "payload_hash": "72826a9d164901e129f9ceb019bbf73c3897fe82b0a177b8aa3ad560a6f3ea75",
+        "record_id": "1a5195dc-ad18-404f-ba09-d6b92a675d4d",
+        "remote_before": "completed",
+        "request_key": "6a26a7a8-f0c1-47bf-8110-d3e5d17038ae",
+        "result_body": {
+          "operation_id": "5bf2e88d-a370-4fe4-9910-731d0421a131",
+          "work": {
+            "air_date": null,
+            "bangumi_subject_id": 900000001,
+            "collection": {
+              "present": true,
+              "revision": 3,
+              "status": "watching"
+            },
+            "id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+            "image_url": null,
+            "media": {
+              "checked_at": null,
+              "last_known_state": null,
+              "stale": false,
+              "state": "unknown"
+            },
+            "rank": null,
+            "score": null,
+            "title": "示例动画（合成测试数据）"
+          }
+        },
+        "result_http_status": 200,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "created_at": "2026-10-27T13:08:27.164559Z",
+        "episode_results": [],
+        "episode_side_effect": false,
+        "id": "8d4bf233-9fa5-425f-9a7d-74aa8979140b",
+        "kind": "watch_action",
+        "local_result": "pending",
+        "payload": {
+          "action": "set_state",
+          "expected_collection_revision": 3,
+          "status": "completed",
+          "watch_time": {
+            "precision": "exact",
+            "timezone": "UTC",
+            "value": "2026-10-27T13:08:27.164078Z"
+          }
+        },
+        "payload_hash": "ba6dd5b862c6caabf63445a7ed7890c5c1778d63e7052c2b16dc98839a101de9",
+        "record_id": null,
+        "remote_before": "watching",
+        "request_key": "7ae39127-43be-448d-8cf5-df95d60acb0a",
+        "result_body": null,
+        "result_http_status": null,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "created_at": "2026-10-27T13:08:27.142248Z",
+        "episode_results": [
+          {
+            "episode_id": 101,
+            "error_code": null,
+            "state": "unchanged"
+          },
+          {
+            "episode_id": 102,
+            "error_code": null,
+            "state": "confirmed"
+          }
+        ],
+        "episode_side_effect": false,
+        "id": "bf606f0a-5a66-4464-b7d3-24f20b326fe6",
+        "kind": "episode_write",
+        "local_result": "saved",
+        "payload": {
+          "episode_ids": [
+            101,
+            102
+          ],
+          "expected_episode_revision": 1,
+          "status": "completed"
+        },
+        "payload_hash": "bca53f0537d0840f1ceccd6d2f8eba929cc5dd0c1a023504aa9a7abd2d8212fa",
+        "record_id": null,
+        "remote_before": "watching",
+        "request_key": "30c702d9-6532-409f-90d6-b036c5558aa8",
+        "result_body": {
+          "collection": {
+            "present": true,
+            "revision": 3,
+            "status": "watching"
+          },
+          "intent_id": "bf606f0a-5a66-4464-b7d3-24f20b326fe6",
+          "local_result": "saved",
+          "operation_id": "bf606f0a-5a66-4464-b7d3-24f20b326fe6",
+          "record": null,
+          "run": {
+            "end_time": {
+              "precision": "unknown"
+            },
+            "id": "c939176c-af03-417d-ab50-c02cb04c5640",
+            "result": null,
+            "revision": 2,
+            "start_time": {
+              "precision": "exact",
+              "timezone": "UTC",
+              "value": "2026-10-27T13:08:27.125551Z"
+            },
+            "state": "active",
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          }
+        },
+        "result_http_status": 200,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ],
+    "mutations": [
+      {
+        "payload_hash": "3c4587dc33ce6905c5af752dbf8b65bc856f951239cc927275bb2b46fa3775ce",
+        "request_key": "05382d2e-764d-44ad-beb8-3453e1a4dbab",
+        "result_body": {
+          "baseline": null,
+          "local_result": "saved",
+          "record": {
+            "episode_id": 102,
+            "id": "c46309a2-7534-4a10-a6dc-a9f1468b4941",
+            "kind": "episode_completed",
+            "recorded_at": "2026-10-27T13:08:27.107834Z",
+            "retracted": false,
+            "revision": 1,
+            "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+            "source": {
+              "import_id": null,
+              "kind": "manual"
+            },
+            "watch_time": {
+              "precision": "month",
+              "timezone": "Asia/Singapore",
+              "value": "2024-07"
+            },
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          },
+          "remote_error": null,
+          "remote_operation_id": null,
+          "resume_point": null,
+          "run": {
+            "end_time": {
+              "precision": "unknown"
+            },
+            "id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+            "result": null,
+            "revision": 2,
+            "start_time": {
+              "precision": "exact",
+              "timezone": "UTC",
+              "value": "2026-10-27T13:08:27.031632Z"
+            },
+            "state": "active",
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          }
+        },
+        "result_http_status": 201,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "payload_hash": "bca53f0537d0840f1ceccd6d2f8eba929cc5dd0c1a023504aa9a7abd2d8212fa",
+        "request_key": "30c702d9-6532-409f-90d6-b036c5558aa8",
+        "result_body": {
+          "baseline": null,
+          "local_result": "saved",
+          "record": null,
+          "remote_error": null,
+          "remote_operation_id": "bf606f0a-5a66-4464-b7d3-24f20b326fe6",
+          "resume_point": {
+            "episode_id": 102,
+            "id": "df293644-035d-4f3d-93c1-24b647753ee3",
+            "position_seconds": null,
+            "revision": 1,
+            "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+            "source": "manual",
+            "updated_at": "2026-10-27T13:08:27.142325Z",
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          },
+          "run": null
+        },
+        "result_http_status": 201,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "payload_hash": "22b574f6b39501d9106f489c5deeb75876182913fb65b57f440901a4ef0dd399",
+        "request_key": "93fad069-9b5d-4b87-b96c-867488cfe225",
+        "result_body": {
+          "baseline": null,
+          "local_result": "saved",
+          "record": {
+            "episode_id": null,
+            "id": "2bfa8c63-e62a-4ba0-a259-996206631fc7",
+            "kind": "work_completed",
+            "recorded_at": "2026-10-27T13:08:27.157547Z",
+            "retracted": false,
+            "revision": 1,
+            "run_id": null,
+            "source": {
+              "import_id": null,
+              "kind": "manual"
+            },
+            "watch_time": {
+              "precision": "year",
+              "timezone": "Asia/Singapore",
+              "value": "2017"
+            },
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          },
+          "remote_error": null,
+          "remote_operation_id": null,
+          "resume_point": null,
+          "run": null
+        },
+        "result_http_status": 201,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "payload_hash": "95fd9d661aeb882333ce6c2e95eac46338790172b12d604fd8aa8c138e873e37",
+        "request_key": "ecbb8cd4-9d41-4dc8-877d-302b3d0f93f9",
+        "result_body": {
+          "baseline": null,
+          "local_result": "saved",
+          "record": null,
+          "remote_error": null,
+          "remote_operation_id": null,
+          "resume_point": {
+            "episode_id": 102,
+            "id": "df293644-035d-4f3d-93c1-24b647753ee3",
+            "position_seconds": 0.0,
+            "revision": 2,
+            "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+            "source": "manual",
+            "updated_at": "2026-10-27T13:08:27.154946Z",
+            "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+          },
+          "run": null
+        },
+        "result_http_status": 200,
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ],
+    "records": [
+      {
+        "episode_id": null,
+        "id": "106daa1d-29cc-4c01-a4ed-98f16ffd3fa3",
+        "kind": "work_completed",
+        "recorded_at": "2026-10-27T13:08:27.118162Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.116172Z"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": null,
+        "id": "1a5195dc-ad18-404f-ba09-d6b92a675d4d",
+        "kind": "started",
+        "recorded_at": "2026-10-27T13:08:27.128089Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.125551Z"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 101,
+        "id": "1b5619ee-c47c-4174-a647-34e40af2d5f9",
+        "kind": "episode_completed",
+        "recorded_at": "2026-10-27T13:08:27.141793Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "unknown"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": null,
+        "id": "2bfa8c63-e62a-4ba0-a259-996206631fc7",
+        "kind": "work_completed",
+        "recorded_at": "2026-10-27T13:08:27.157547Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": null,
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "year",
+          "timezone": "Asia/Singapore",
+          "value": "2017"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 102,
+        "id": "37b6b04e-b307-4833-904a-22f74cba1806",
+        "kind": "episode_completed",
+        "recorded_at": "2026-10-27T13:08:27.141838Z",
+        "retracted": true,
+        "revision": 2,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "unknown"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": null,
+        "id": "55656a13-8035-44c7-a2f0-4ee3565bc218",
+        "kind": "started",
+        "recorded_at": "2026-10-27T13:08:27.037520Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.031632Z"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "episode_id": 102,
+        "id": "c46309a2-7534-4a10-a6dc-a9f1468b4941",
+        "kind": "episode_completed",
+        "recorded_at": "2026-10-27T13:08:27.107834Z",
+        "retracted": false,
+        "revision": 1,
+        "run_id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "source": {
+          "import_id": null,
+          "kind": "manual"
+        },
+        "watch_time": {
+          "precision": "month",
+          "timezone": "Asia/Singapore",
+          "value": "2024-07"
+        },
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ],
+    "resume_points": [
+      {
+        "episode_id": 102,
+        "id": "df293644-035d-4f3d-93c1-24b647753ee3",
+        "position_seconds": 0.0,
+        "revision": 2,
+        "run_id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "source": "manual",
+        "updated_at": "2026-10-27T13:08:27.154946Z",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ],
+    "runs": [
+      {
+        "created_at": "2026-10-27T13:08:27.031632Z",
+        "end_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.116172Z"
+        },
+        "id": "c6a5fc3b-9032-4d47-9933-fa4b0c51afe6",
+        "result": "completed",
+        "revision": 3,
+        "start_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.031632Z"
+        },
+        "state": "ended",
+        "state_reason": "explicit",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      },
+      {
+        "created_at": "2026-10-27T13:08:27.125551Z",
+        "end_time": {
+          "precision": "unknown"
+        },
+        "id": "c939176c-af03-417d-ab50-c02cb04c5640",
+        "result": null,
+        "revision": 2,
+        "start_time": {
+          "precision": "exact",
+          "timezone": "UTC",
+          "value": "2026-10-27T13:08:27.125551Z"
+        },
+        "state": "active",
+        "state_reason": "explicit",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8"
+      }
+    ]
+  },
+  "preferences": {
+    "show_ratings": false
+  },
+  "works": [
+    {
+      "bangumi_subject_id": 900000001,
+      "bindings": [
+        {
+          "confirmed_at": "2026-10-24T07:30:00Z",
+          "emby_item_id": "synthetic-season-1",
+          "emby_server_id": "synthetic-emby-server",
+          "episode_end": 12,
+          "episode_start": 1,
+          "id": "5e86580e-69b0-4ad2-a92c-6bf4636b083e",
+          "kind": "season",
+          "season_number": 1,
+          "tmdb_id": "900000001"
+        }
+      ],
+      "collection": {
+        "confirmed_at": "2026-10-27T13:08:27.148791Z",
+        "first_collected_locally_at": "2026-10-24T07:00:00Z",
+        "present": true,
+        "status": "watching"
+      },
+      "created_at": "2026-10-24T07:00:00Z",
+      "id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+      "metadata": {
+        "air_date": null,
+        "checked_at": "2026-10-24T07:00:00Z",
+        "image_url": null,
+        "name": "Synthetic Anime",
+        "name_cn": "示例动画（合成测试数据）",
+        "rank": null,
+        "score": null,
+        "summary": "仅用于文档校验，不对应真实收藏。"
+      },
+      "resource": {
+        "note": "当前版本的来源备注；这不是历史版本。",
+        "source_title": "[示例字幕组] 合成动画 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]",
+        "source_url": "https://example.com/releases/synthetic",
+        "tags": {
+          "audio_codecs": [
+            "AAC"
+          ],
+          "release_groups": [
+            "示例字幕组"
+          ],
+          "resolution": "1080p",
+          "source": "WebRip",
+          "subtitle_languages": [
+            "zh-Hans",
+            "zh-Hant"
+          ],
+          "subtitle_types": [
+            "softsub"
+          ],
+          "video_bit_depth": 10,
+          "video_codec": "HEVC"
+        },
+        "updated_at": "2026-10-24T07:30:00Z"
+      }
+    },
+    {
+      "bangumi_subject_id": 999999,
+      "bindings": [],
+      "collection": {
+        "confirmed_at": null,
+        "first_collected_locally_at": null,
+        "present": false,
+        "status": null
+      },
+      "created_at": "2026-10-27T13:08:26.996427Z",
+      "id": "ee9afa33-89e9-4fee-9857-18a306edd16d",
+      "metadata": {
+        "air_date": null,
+        "checked_at": "2026-10-27T13:08:26.996419Z",
+        "image_url": null,
+        "name": "Other",
+        "name_cn": "其他作品",
+        "rank": null,
+        "score": null,
+        "summary": ""
+      },
+      "resource": {
+        "note": "",
+        "source_title": null,
+        "source_url": null,
+        "tags": {
+          "audio_codecs": [],
+          "release_groups": [],
+          "resolution": null,
+          "source": null,
+          "subtitle_languages": [],
+          "subtitle_types": [],
+          "video_bit_depth": null,
+          "video_codec": null
+        },
+        "updated_at": null
+      }
+    }
+  ]
+}
