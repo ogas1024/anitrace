@@ -39,3 +39,15 @@ describe('remembered dates and groups', () => {
     expect(historyMessage({...op, local_result: 'pending'})).toContain('本地观看动作尚待确认')
   })
 })
+
+it('compresses only genuinely consecutive integer chapters and keeps skips, SP and fractions', async () => {
+  const {episodeRange, eventSummary} = await import('./historyPresentation')
+  const ep = (id: number, sort: number, type = 0) => ({episode_id: id, sort, episode_type: type, name: '', name_cn: ''})
+  expect(episodeRange([ep(1, 1), ep(2, 2), ep(3, 4), ep(4, 8.5), ep(5, 1, 1)]))
+    .toBe('第 1–2、4 集、第8.5 集、SP 1')
+  const base = item('a', 'run1', {precision: 'day', value: '2018-07-01', timezone: 'UTC'})
+  if (base.item_type !== 'record') throw new Error('Expected record fixture')
+  const records: TimelineItem[] = [1, 2, 4].map(id => ({...base, id: String(id), item_type: 'record', kind: 'episode_completed', episode_id: id, episode: ep(id, id)}))
+  expect(eventSummary(records)).toBe('观看第 1–2、4 集')
+  expect(eventSummary([...records, {...records[0], id: 'repeat'}])).toContain('含 1 次单集重看')
+})

@@ -430,3 +430,61 @@ def test_timeline_chapter_enrichment_is_batched(history):
         assert len(statements) == 1
     finally:
         event.remove(app.state.database.engine, 'before_cursor_execute', count)
+
+
+def test_calendar_uses_real_days_and_timezone_without_coarse_date_invention(history):
+    app, client, work_id, _ = history
+    for watch_time in (wt('year', '2018'), wt('month', '2018-07'),
+                       {'precision': 'range', 'from_date': '2018-07-01', 'to_date': '2018-07-31', 'timezone': 'UTC'},
+                       UNKNOWN, wt('exact', '2018-06-30T16:30:00Z'), wt('day', '2018-07-03', 'Pacific/Kiritimati')):
+        assert record(client, work_id, watch_time).status_code == 201
+    baseline = write(client, 'PUT', f'/works/{work_id}/watch-baseline', {
+        'previously_watched': True, 'watch_time': wt('day', '2018-07-04'), 'expected_revision': 0})
+    assert baseline.status_code == 201
+    result = client.get('/api/v1/timeline/calendar', params={
+        'from_date': '2018-07-01', 'to_date': '2018-07-31', 'timezone': 'Asia/Singapore'})
+    assert result.status_code == 200, result.text
+    assert result.json()['days'] == [
+        {'date': '2018-07-01', 'record_count': 1, 'work_count': 1},
+        {'date': '2018-07-03', 'record_count': 1, 'work_count': 1},
+        {'date': '2018-07-04', 'record_count': 1, 'work_count': 1}]
+    utc = client.get('/api/v1/timeline/calendar', params={
+        'from_date': '2018-07-01', 'to_date': '2018-07-31', 'timezone': 'UTC'}).json()
+    assert [day['date'] for day in utc['days']] == ['2018-07-03', '2018-07-04']
+    assert app.state.collections.provider is None
+
+
+def test_calendar_counts_all_pages_and_excludes_retractions(history):
+    _, client, work_id, _ = history
+    saved = [record(client, work_id, wt()).json()['record'] for _ in range(27)]
+    assert write(client, 'POST', f"/watch-records/{saved[0]['id']}/retract", {'expected_revision': 1}).status_code == 200
+    result = client.get('/api/v1/timeline/calendar', params={
+        'from_date': '2018-07-01', 'to_date': '2018-07-31'}).json()
+    assert result['days'] == [{'date': '2018-07-03', 'record_count': 26, 'work_count': 1}]
+
+
+@pytest.mark.parametrize('params', [
+    {'from_date': '2018-08-01', 'to_date': '2018-07-01'},
+    {'from_date': '2018-01-01', 'to_date': '2019-01-02'},
+    {'from_date': '2018-07-01', 'to_date': '2018-07-31', 'timezone': 'bad/zone'}])
+def test_calendar_rejects_invalid_or_unbounded_range(history, params):
+    _, client, _, _ = history
+    assert client.get('/api/v1/timeline/calendar', params=params).status_code == 422
+
+
+def test_standalone_query_and_distinct_run_progress_are_local_and_authenticated(history):
+    app, client, work_id, _ = history
+    run_id = seed_run(app, work_id)
+    for ep in (101, 101, 102):
+        assert write(client, 'POST', f'/works/{work_id}/watch-records', {
+            'kind': 'episode_completed', 'episode_id': ep, 'run_id': run_id,
+            'watch_time': wt(), 'sync_episode': False}).status_code == 201
+    assert record(client, work_id, wt('year', '2017')).status_code == 201
+    watching = client.get(f'/api/v1/works/{work_id}/watching').json()
+    assert watching['run_progress'] == [{'run_id': run_id, 'completed_episode_count': 2}]
+    standalone = client.get('/api/v1/timeline', params={'work_id': work_id, 'standalone': True}).json()
+    assert standalone['total'] == 1 and standalone['items'][0]['run_id'] is None
+    assert client.get('/api/v1/timeline', params={'standalone': True, 'run_id': run_id}).status_code == 422
+    assert client.get('/api/v1/timeline/calendar', params={'from_date': '2018-01-01', 'to_date': '2018-02-01'},
+        headers={'Authorization': ''}).status_code == 401
+    assert app.state.collections.provider is None

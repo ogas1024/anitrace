@@ -285,7 +285,7 @@ H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)
 | range | `{"precision":"range","from_date":"2020-07-01","to_date":"2020-08-31","timezone":"Asia/Singapore"}` |
 | unknown | `{"precision":"unknown"}` |
 
-GET `/timeline` 参数固定为 `work_id?`、`run_id?`、`time=known|unknown`（默认 known）、`from_date?`、`to_date?`（含边界）、`timezone`（默认 UTC，页面显式传浏览器 IANA 时区）、`limit=24`（1–100）、`offset=0`（非负）。unknown 禁止混用日期过滤；仅一个日期界表示开放区间。run 和 work 同传时必须匹配。所有数据源均为本地；只选未撤销记录和基线，草稿意图、进度锚点、同步日志不作为时间线事件。
+GET `/timeline` 参数固定为 `work_id?`、`run_id?`、`time=known|unknown`（默认 known）、`from_date?`、`to_date?`（含边界）、`timezone`（默认 UTC，页面显式传浏览器 IANA 时区）、`limit=24`（1–100）、`offset=0`（非负）。可选 standalone=true 仅返回无轮次记录并排除基线，禁止与 run_id 同用。unknown 禁止混用日期过滤；仅一个日期界表示开放区间。run 和 work 同传时必须匹配。所有数据源均为本地；只选未撤销记录和基线，草稿意图、进度锚点、同步日志不作为时间线事件。
 
 响应为 `{items,total,limit,offset,unknown_total}`。items 用 `item_type=record|baseline` 区分；record 为第 7 节字段，baseline 为 `{id,work_id,watch_time,source,revision,previously_watched:true}`，不带伪造 run／kind／次数。两者附最小 work 摘要 `{id,bangumi_subject_id,name,name_cn,image_url}`。unknown_total 应用同一 work/run 条件但不应用日期过滤；baseline 没有 run，指定 run 时不返回 baseline。分组键由用户日期／work／run 派生，baseline 独立一组；不增加会被误解为真实日期的排序时间字段。已知时间按区间上界、下界、UUID 倒序；未知按 UUID 倒序。offset 遍历期间有修正时客户端失效旧页并重新加载，不承诺多请求数据库快照。
 
@@ -293,7 +293,7 @@ H03 的 timeline record 另带可空 `episode`（EpisodeIdentity），只从本�
 
 过滤例：`time=known&from_date=2018-07-01&to_date=2018-07-31&timezone=Asia%2FSingapore` 会命中 year=2018、month=2018-07 和相交 range，保留原精度；`2018-08-01` 的 day 不命中。exact=2018-06-30T16:30:00Z 在此时区属于 7 月 1 日，会命中。unknown 不进入上述结果或年度次数。基线只是“曾经看过”，即便补日期也不声明一次精确完成次数；记录总数不作为观看次数。
 
-GET `/works/{id}/watching` 返回 `{baseline,runs,current_run,resume_point,hint,episodes}`（H03 的 episodes 为此作品本地已核验章节身份，用于离线名称／续看展示，不刷新上游），baseline/current_run/resume_point/hint 可空，episodes 为数组；runs 按创建顺序倒序、每页 24／最多 100，支持 limit/offset 并附 total，current_run 不受该页限制；hint 为可空的外部状态差异码，不生成观看事实。Run 输出 `{id,work_id,state,result,start_time,end_time,revision}`，时间为 WatchTime，未结束的 end_time 为 unknown，result=null；ended 的 result 为 completed/abandoned/unknown。独立 `record` 可不属于 run；作品时间线仍查询 `/timeline?work_id=...`。
+GET `/works/{id}/watching` 返回 `{baseline,runs,current_run,resume_point,hint,episodes,run_progress}`（H03 的 episodes 为此作品本地已核验章节身份，用于离线名称／续看展示，不刷新上游），baseline/current_run/resume_point/hint 可空，episodes 为数组；runs 按创建顺序倒序、每页 24／最多 100，支持 limit/offset 并附 total，current_run 不受该页限制；hint 为可空的外部状态差异码，不生成观看事实。Run 输出 `{id,work_id,state,result,start_time,end_time,revision}`，时间为 WatchTime，未结束的 end_time 为 unknown，result=null；ended 的 result 为 completed/abandoned/unknown。独立 `record` 可不属于 run；作品时间线仍查询 `/timeline?work_id=...`。
 
 GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,checked_at,stale,refresh_error}`；本地分页默认 100／最多 200，不把客户端分页直接透传上游。每项 `{episode_id,episode_type,sort,name,name_cn,episode_status,provider_updated_at,run_completed}`。episode_status 为 03 的四态或 null（未知），run_completed 仅由选定 run 的本地有效记录推导，默认选 current_run；允许 `run_id`，跨作品拒绝；`refresh=true` 显式刷新，其余读取复用凭据一致的 15 分钟状态／24 小时公开元数据缓存，同目标并发合并。失败有旧快照时返回旧数据＋stale/error；从未成功读取时返回错误，不能响应伪造空列表。`episode_revision` 为该 work 完整章节快照 revision，不是上游 updated_at；只有完整快照或经确认的目标状态改变时递增。
 
@@ -352,3 +352,9 @@ POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 
 | 503 NOT_CONFIGURED / PROVIDER_AUTH_FAILED / IDENTITY_CHANGED / STORAGE_UNAVAILABLE | 本地查询／sync_episode=false 的手动保存不依赖 provider；只有本地存储失败才能阻止其入账 |
 
 例如跨作品集引用返回 `{"error":{"code":"EPISODE_MISMATCH","message":"所选章节不属于这部作品。","request_id":"synthetic-request","operation_id":null}}`；远端丢响应应返回 202 operation 而非此错误。H01–H04 将上述目标落实为 Pydantic／生成 OpenAPI／前端类型与行为测试，不另维护手写完整 OpenAPI。
+
+### H03 体验重设计的只读摘要
+
+GET `/timeline/calendar?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD&timezone=IANA`：含边界、最多 366 天，返回 `{from_date,to_date,timezone,days:[{date,record_count,work_count}]}`。只聚合未撤销记录及基线中的 exact/day；exact 按指定时区落日，day 保留字面日期。month/year/range/unknown 不造活动日。record_count 是逻辑历史项数，不是刷数／集数；work_count 同日去重。与 timeline 一样受业务认证保护，只读本地，不随分页访问上游。
+
+watching 的 run_progress 为 `[{run_id,completed_episode_count}]`，按有效 episode_completed 的章节 ID 去重，零记录轮次可不列出；不使用最大集号、旧快照或重复单集次数作为进度。无新存储／导出字段。

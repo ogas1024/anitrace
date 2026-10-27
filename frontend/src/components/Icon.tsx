@@ -1,4 +1,7 @@
 const paths = {
+  more: 'M5 12h.01 M12 12h.01 M19 12h.01',
+  calendar: 'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16',
+  grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   library: 'M4 5h4v14H4z M11 5h4v14h-4z M18 5l3 13',
   moon: 'M20.5 13a8.5 8.5 0 0 1-9.5-9.5A8.5 8.5 0 1 0 20.5 13Z',
   sun: 'M12 3v1 M12 20v1 M3 12h1 M20 12h1 M5.6 5.6l.7.7 M17.7 17.7l.7.7 M5.6 18.4l.7-.7 M17.7 6.3l.7-.7 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',

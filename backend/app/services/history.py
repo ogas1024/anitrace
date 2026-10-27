@@ -351,7 +351,11 @@ def watching(session, work_id, limit, offset):
     anchor = session.scalar(select(ResumePoint).where(ResumePoint.work_id == work_id,
         ResumePoint.run_id == (current.id if current else None)))
     last = session.scalar(all_runs.order_by(WatchRun.created_at.desc(), WatchRun.id.desc()).limit(1))
-    return dict(episodes=[dto.EpisodeIdentity.model_validate({key: getattr(ep, key) for key in dto.EpisodeIdentity.model_fields}).model_dump(mode='json')
+    progress = session.execute(select(WatchRecord.run_id, func.count(func.distinct(WatchRecord.episode_id)))
+        .where(WatchRecord.work_id == work_id, WatchRecord.retracted.is_(False),
+               WatchRecord.kind == 'episode_completed', WatchRecord.run_id.is_not(None))
+        .group_by(WatchRecord.run_id)).all()
+    return dict(run_progress=[dict(run_id=key, completed_episode_count=count) for key, count in progress], episodes=[dto.EpisodeIdentity.model_validate({key: getattr(ep, key) for key in dto.EpisodeIdentity.model_fields}).model_dump(mode='json')
         for ep in session.scalars(select(WatchEpisode).where(WatchEpisode.work_id == work_id).order_by(WatchEpisode.episode_type, WatchEpisode.sort, WatchEpisode.episode_id))],
         baseline=output(baseline), runs=[output(row) for row in session.scalars(
         all_runs.order_by(WatchRun.created_at.desc(), WatchRun.id.desc()).limit(limit).offset(offset))],
@@ -364,7 +368,9 @@ def watching(session, work_id, limit, offset):
 
 
 def timeline(session, *, work_id=None, run_id=None, time_group='known', from_date=None, to_date=None,
-             timezone='UTC', limit=24, offset=0):
+             timezone='UTC', limit=24, offset=0, standalone=False):
+    if standalone and run_id:
+        raise ApiError(422, 'VALIDATION_ERROR', '独立记录不能同时筛选观看轮次。')
     if work_id:
         require(session, Work, work_id)
     if run_id:
@@ -379,9 +385,11 @@ def timeline(session, *, work_id=None, run_id=None, time_group='known', from_dat
                        model.time_lower, model.time_upper, model.date_lower, model.date_upper)
         if model is WatchRecord:
             query = query.where(model.retracted.is_(False))
+            if standalone:
+                query = query.where(model.run_id.is_(None))
             if run_id:
                 query = query.where(model.run_id == run_id)
-        elif run_id:
+        elif run_id or standalone:
             continue
         if work_id:
             query = query.where(model.work_id == work_id)
@@ -422,3 +430,36 @@ def timeline(session, *, work_id=None, run_id=None, time_group='known', from_dat
     positions = {row['id']: index for index, row in enumerate(rows)}
     items.sort(key=lambda row: positions[row['id']])
     return dict(items=items, total=total, limit=limit, offset=offset, unknown_total=unknown_total)
+
+
+def calendar_days(session, from_date, to_date, timezone):
+    """Day precision only: coarse dates never invent activity on a specific day."""
+    start, end = date.fromisoformat(from_date), date.fromisoformat(to_date)
+    if start > end or (end - start).days > 365:
+        raise ApiError(422, 'VALIDATION_ERROR', '日历范围须有序且不超过 366 天。')
+    zone = ZoneInfo(timezone)
+    low = datetime.combine(start, time.min, zone).timestamp()
+    high = datetime.combine(end, time.max, zone).timestamp()
+    rows = []
+    for model in (WatchRecord, WatchBaseline):
+        query = select(model.work_id, model.watch_time).where(or_(
+            and_(model.date_lower >= from_date, model.date_upper <= to_date),
+            and_(model.date_lower.is_(None), model.time_upper >= low, model.time_lower <= high)))
+        if model is WatchRecord:
+            query = query.where(model.retracted.is_(False))
+        rows.extend(session.execute(query).all())
+    grouped = {}
+    for work_id, value in rows:
+        if value['precision'] == 'exact':
+            day = datetime.fromisoformat(value['value']).astimezone(zone).date().isoformat()
+        elif value['precision'] == 'day':
+            day = value['value']
+        else:
+            continue
+        if from_date <= day <= to_date:
+            group = grouped.setdefault(day, dict(records=0, works=set()))
+            group['records'] += 1
+            group['works'].add(work_id)
+    return dict(from_date=from_date, to_date=to_date, timezone=timezone, days=[
+        dict(date=day, record_count=value['records'], work_count=len(value['works']))
+        for day, value in sorted(grouped.items())])

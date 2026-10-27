@@ -1,11 +1,12 @@
 import { ApiError, requestJson } from './client'
-import type { Episodes, HistoryOperation, HistoryResult, Timeline, Watching } from './historyTypes'
+import type { Episodes, HistoryCalendar, HistoryOperation, HistoryResult, Timeline, Watching } from './historyTypes'
 
 export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 export const watchingKey = (id: string) => ['watching', id]
-export interface TimelineFilters {workId?: string; runId?: string; time?: 'known' | 'unknown'; from?: string; to?: string; timezone?: string}
+export interface TimelineFilters {workId?: string; runId?: string; standalone?: boolean; time?: 'known' | 'unknown'; from?: string; to?: string; timezone?: string}
 export function getTimeline(filters: TimelineFilters, offset: number, signal?: AbortSignal) {
   const params = new URLSearchParams({time: filters.time ?? 'known', timezone: filters.timezone ?? browserZone(), limit: '24', offset: String(offset)})
+  if (filters.standalone) params.set('standalone', 'true')
   if (filters.workId) params.set('work_id', filters.workId)
   if (filters.runId) params.set('run_id', filters.runId)
   if (filters.time !== 'unknown') {
@@ -86,3 +87,5 @@ export async function recoverHistory(pending: HistoryPending): Promise<HistoryRe
   if (value.state === 'succeeded' || value.state === 'failed') {resolutions.set(pending.workId, {key: pending.key, result: value}); clearHistoryPending(pending.workId)}
   return value
 }
+
+export function getHistoryCalendar(from: string, to: string, signal?: AbortSignal) {return requestJson<HistoryCalendar>(`/timeline/calendar?${new URLSearchParams({from_date: from, to_date: to, timezone: browserZone()})}`, {signal})}

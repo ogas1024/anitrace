@@ -38,3 +38,35 @@ export function timelineGroups(items: TimelineItem[], zone: string) {
   }
   return [...groups.values()]
 }
+
+export function episodeRange(episodes: EpisodeIdentity[]): string {
+  const unique = [...new Map(episodes.map(ep => [ep.episode_id, ep])).values()]
+  const regular = unique.filter(ep => ep.episode_type === 0 && Number.isInteger(ep.sort)).sort((a, b) => a.sort - b.sort)
+  const ranges: string[] = []
+  for (let i = 0; i < regular.length; i++) {
+    const start = regular[i].sort
+    let end = start
+    while (i + 1 < regular.length && regular[i + 1].sort === end + 1) end = regular[++i].sort
+    ranges.push(start === end ? String(start) : `${start}–${end}`)
+  }
+  const other = unique.filter(ep => ep.episode_type !== 0 || !Number.isInteger(ep.sort))
+  return [...(ranges.length ? [`第 ${ranges.join('、')} 集`] : []), ...other.map(ep => episodeLabel(ep).split(' · ')[0])].join('、')
+}
+export function eventSummary(items: TimelineItem[]): string {
+  const episodes = items.flatMap(item => item.item_type === 'record' && item.kind === 'episode_completed' && item.episode ? [item.episode] : [])
+  const kinds = new Set(items.filter(item => item.item_type === 'record').map(item => item.kind))
+  const parts: string[] = []
+  if (items.some(item => item.item_type === 'baseline')) parts.push('过去看过')
+  if (kinds.has('started')) parts.push('开始观看')
+  if (episodes.length) parts.push(`${kinds.has('started') ? '' : '观看'}${episodeRange(episodes)}`)
+  else if (kinds.has('episode_completed')) parts.push('看完一集')
+  if (kinds.has('work_completed')) parts.push('整部看完')
+  if (kinds.has('abandoned')) parts.push('结束这次观看')
+  if (!parts.length) {
+    if (kinds.has('paused')) parts.push('暂时搁置')
+    if (kinds.has('resumed')) parts.push('继续观看')
+  }
+  const repeated = episodes.length - new Set(episodes.map(ep => ep.episode_id)).size
+  if (repeated) parts.push(`含 ${repeated} 次单集重看`)
+  return parts.join(' · ')
+}

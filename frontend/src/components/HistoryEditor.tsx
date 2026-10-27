@@ -7,6 +7,8 @@ import { WatchTimeField } from './WatchTimeField'
 import { episodeLabel, nowTime, timeLabel, todayTime } from './historyPresentation'
 import { trapDialogFocus } from './dialogFocus'
 import { HistoryFeedback, useHistoryMutation } from './useHistoryMutation'
+import { useCollectionFeedback } from './CollectionFeedback'
+import { historyPendingFor, historyResolutionFor } from '../api/history'
 import { Icon } from './Icon'
 
 export type HistoryEdit = {mode: 'action'; action: WatchAction; run: Run | null} | {mode: 'record'; kind?: 'episode_completed' | 'work_completed'} | {mode: 'resume'} | {mode: 'edit'; item: TimelineItem} | {mode: 'run'; run: Run}
@@ -23,6 +25,7 @@ export function useHistoryEditor() {
 const actionLabels: Record<WatchAction, string> = {start: '开始观看', rewatch: '再次观看', pause: '暂停追番', resume: '继续本轮', finish: '本轮看完', abandon: '放弃本轮'}
 export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; edit: HistoryEdit; open: boolean; onClose: (saved?: boolean) => void}) {
   const titleId = useId()
+  const announce = useCollectionFeedback()
   const dialog = useRef<HTMLDialogElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const mutation = useHistoryMutation(work.id)
@@ -32,12 +35,12 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
     queryFn: ({pageParam, signal}) => getWatching(work.id, pageParam, signal),
     getNextPageParam: last => last.offset + last.runs.length < last.total ? last.offset + last.runs.length : undefined, retry: false, refetchOnWindowFocus: false})
   const availableRuns = runPages.data?.pages.flatMap(page => page.runs) ?? watching.data?.runs ?? []
-  const [time, setTime] = useState<WatchTime>(() => edit.mode === 'edit' ? edit.item.watch_time : edit.mode === 'run' ? edit.run.start_time : edit.mode === 'action' && edit.action === 'finish' ? todayTime() : nowTime())
+  const [time, setTime] = useState<WatchTime>(() => edit.mode === 'edit' ? edit.item.watch_time : edit.mode === 'run' ? edit.run.start_time : edit.mode === 'record' ? {precision: 'unknown'} : edit.mode === 'action' && edit.action === 'finish' ? todayTime() : nowTime())
   const [endTime, setEndTime] = useState<WatchTime>(() => edit.mode === 'run' ? edit.run.end_time : {precision: 'unknown'})
   const [result, setResult] = useState<'completed' | 'abandoned' | 'unknown'>(() => edit.mode === 'run' ? edit.run.result ?? 'unknown' : 'unknown')
   const [kind, setKind] = useState<'episode_completed' | 'work_completed'>(() => edit.mode === 'edit' && edit.item.item_type === 'record' && edit.item.kind === 'episode_completed' ? 'episode_completed' : edit.mode === 'record' ? edit.kind ?? 'work_completed' : 'work_completed')
   const [episodeId, setEpisodeId] = useState(() => edit.mode === 'edit' && edit.item.item_type === 'record' ? String(edit.item.episode_id ?? '') : '')
-  const [runId, setRunId] = useState<string | null>(() => edit.mode === 'edit' && edit.item.item_type === 'record' ? edit.item.run_id : watching.data?.current_run?.id ?? null)
+  const [runId, setRunId] = useState<string | null>(() => edit.mode === 'edit' && edit.item.item_type === 'record' ? edit.item.run_id : edit.mode === 'record' ? null : watching.data?.current_run?.id ?? null)
   const selectedRun = runId
   const [syncEpisode, setSyncEpisode] = useState(false)
   const [position, setPosition] = useState('')
@@ -100,6 +103,8 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
       }
       // Keep the confirmed result visible; closing does not submit a second request.
       setSaved(true)
+      const resolution = historyResolutionFor(work.id)?.result
+      if (!historyPendingFor(work.id) && (!resolution || !('state' in resolution) || resolution.state === 'succeeded')) {dialog.current?.close(); onClose(true); announce('已记下这次观看')}
     } catch {form.current?.querySelector<HTMLElement>('[role="alert"]')?.focus()}
   }
   const [saved, setSaved] = useState(false)
@@ -117,7 +122,7 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
         {edit.mode === 'action' && <p className="history-explanation">{edit.action === 'finish' ? '确认这次整部看完。无需逐集记录；保存实际完成经历，并将 Bangumi 改为看过。' : edit.action === 'rewatch' ? '确认开启新一轮，并将 Bangumi 改为在看。旧历史与已看集保留。' : edit.action === 'start' ? '确认实际开始观看，并将 Bangumi 改为在看。状态确认后开启本轮。' : edit.action === 'abandon' ? '结束这轮观看，并将 Bangumi 改为抛弃；不会算作看完一次。' : '记录本轮变化，并同步 Bangumi 条目状态。'}{edit.mode === 'action' && edit.run && <span> 本轮开始于 {timeLabel(edit.run.start_time)}。</span>}</p>}
         {edit.mode === 'record' && <label>记录内容<select value={kind} onChange={e => {const next = e.target.value as typeof kind; setKind(next); if (next === 'episode_completed') {setLoadChapters(true); setTime(nowTime())}}}><option value="work_completed">一次整部看完</option><option value="episode_completed">看完一集（含零散重看）</option></select></label>}
         {(edit.mode === 'record' || (edit.mode === 'edit' && edit.item.item_type === 'record')) && <>
-          <label>所属轮次<select value={selectedRun ?? ''} onChange={e => {setRunId(e.target.value || null)}}><option value="">独立记录（不归入整部观看）</option>{currentMissing && <option value={selectedRun ?? ''}>已选历史轮次</option>}{availableRuns.map(run => <option key={run.id} value={run.id}>{timeLabel(run.start_time)} · {run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}</option>)}</select></label>
+          <details className="history-assignment"><summary>归入某次观看</summary><label>所属轮次<select value={selectedRun ?? ''} onChange={e => {setRunId(e.target.value || null)}}><option value="">独立记录（不归入整部观看）</option>{currentMissing && <option value={selectedRun ?? ''}>已选历史轮次</option>}{availableRuns.map(run => <option key={run.id} value={run.id}>{timeLabel(run.start_time)} · {run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}</option>)}</select></label></details>
           {runPages.hasNextPage && <button type="button" className="text-button" disabled={runPages.isFetchingNextPage} onClick={() => {void runPages.fetchNextPage()}}>更多历史轮次</button>}
           {(watching.isError || runPages.isError) && <p role="alert">轮次读取失败，已有选择与草稿保留。<button type="button" className="text-button" onClick={() => {void watching.refetch(); void runPages.refetch()}}>重读轮次</button></p>}
         </>}
@@ -145,9 +150,9 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
       </fieldset>
       {mutation.save.isError && <p className="notice error" tabIndex={-1} role="alert">{mutation.save.error.message} {progressSaved ? '续看位置已保存；章节状态尚未确认。' : '修改草稿已保留。'}{edit.mode === 'edit' || edit.mode === 'run' ? ' 若记录已在别处修改，请关闭后重新打开，再核对新内容。' : ''}</p>}
       {progressSaved && <p role="status">续看位置已保存。</p>}
-      <HistoryFeedback mutation={mutation} episodes={[...known.values()]} />
+      <HistoryFeedback mutation={mutation} episodes={[...known.values()]} quiet onRecovered={result => {if (result.local_result !== 'pending') {if (edit.mode === 'resume' && updateChapter) setProgressSaved(true); else setSaved(true)}}} />
       {!saved && !locked && <button type="button" className="text-button" onClick={() => {dialog.current?.close(); onClose(true)}}>还原草稿</button>}
-      <div className="dialog-actions"><button type="button" className="button secondary" disabled={mutation.busy} onClick={close}>{saved ? '完成' : '关闭并保留草稿'}</button>{!saved && <button className="button primary" type="submit" disabled={locked || (syncEpisode && !episodes.data) || (updateChapter && (!selectedEpisodes.length || !episodes.data))}>{mutation.busy ? '保存中…' : '确认保存'}</button>}</div>
+      <div className="dialog-actions"><button type="button" className="button secondary" disabled={mutation.busy} onClick={close}>{saved ? '完成' : '关闭并保留草稿'}</button>{!saved && <button className="button primary" type="submit" disabled={locked || (syncEpisode && !episodes.data) || (updateChapter && (!selectedEpisodes.length || !episodes.data))}>{mutation.busy ? '保存中…' : edit.mode === 'edit' || edit.mode === 'run' ? '保存修正' : edit.mode === 'resume' ? '更新位置' : '记下这次观看'}</button>}</div>
     </form>
   </dialog>
 }

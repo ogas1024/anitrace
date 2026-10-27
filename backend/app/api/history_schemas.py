@@ -342,6 +342,7 @@ class Timeline(StrictModel):
 
 
 class Watching(StrictModel):
+    run_progress: list['RunProgress']
     episodes: list[EpisodeIdentity]
     baseline: Baseline | None
     runs: list[Run]
@@ -453,3 +454,23 @@ class PortableIntent(StrictModel):
 
 
 PortableHistory.model_rebuild()
+
+
+class RunProgress(StrictModel):
+    run_id: Id
+    completed_episode_count: int
+
+
+class CalendarDay(StrictModel):
+    date: str
+    record_count: int
+    work_count: int
+
+
+class HistoryCalendar(StrictModel):
+    from_date: str
+    to_date: str
+    timezone: Zone
+    days: list[CalendarDay]
+
+Watching.model_rebuild()

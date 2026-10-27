@@ -6,6 +6,7 @@ Every launch creates a new temporary production-identity database. No real HTTP.
 from pathlib import Path
 import sys
 import tempfile
+import argparse
 from typing import Literal
 
 from fastapi import Body
@@ -17,7 +18,7 @@ import httpx
 import uvicorn
 
 from app.config import Settings
-from app.db.models import CollectionSnapshot, ProviderState, Work
+from app.db.models import CollectionSnapshot, EpisodeSnapshot, ProviderState, Work
 from app.main import create_app
 from app.providers.bangumi import Bangumi
 from app.services.portability import import_document, load_document
@@ -28,14 +29,18 @@ from test_watching_actions import Upstream
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def create_fixture():
-    directory = Path(tempfile.mkdtemp(prefix='anitrace-h03-ui-'))
+def create_fixture(directory=None, port=18003):
+    fresh = directory is None
+    directory = directory or Path(tempfile.mkdtemp(prefix='anitrace-h03-ui-'))
     document = load_document(ROOT / 'docs/contracts/export-v1.example.json')
     document['works'][0]['bindings'] = []
     work_id = document['works'][0]['id']
-    import_document(document, directory / 'anitrace.sqlite3')
+    if fresh:
+        import_document(document, directory / 'anitrace.sqlite3')
+    elif not directory.name.startswith('anitrace-h03-ui-') or not (directory / 'anitrace.sqlite3').is_file():
+        raise ValueError('Only an existing synthetic UI fixture directory can be reused')
     settings = Settings(data_dir=directory, environment='development',
-        public_origin='http://127.0.0.1:18003', admin_username='admin',
+        public_origin=f'http://127.0.0.1:{port}', admin_username='admin',
         password_hash=PasswordHasher().hash('history-ui-fixture'),
         bangumi_token='synthetic-ui-only', bangumi_user_agent='fixture/AniTrace/0.1', auto_sync=False)
     upstream = Upstream(document['works'][0]['bangumi_subject_id'])
@@ -45,18 +50,36 @@ def create_fixture():
     provider = Bangumi('synthetic-ui-only', 'fixture/AniTrace/0.1',
                       transport=httpx.MockTransport(upstream), sleep=lambda _: None)
     app = create_app(settings=settings, bangumi=provider)
-    with app.state.database.sessions.begin() as session:
-        work = session.get(Work, work_id)
-        work.name_cn = '葬送的芙莉莲'
-        work.image_url = '/artwork/bangumi/400602.jpg'
-        work.metadata_checked_at = utc_now()
-        work.summary = '勇者一行的冒险结束后，精灵魔法使芙莉莲踏上一段理解人类与回忆的旅途。此为合成验收资料，不是真实收藏。'
+    if fresh:
+        with app.state.database.sessions.begin() as session:
+            work = session.get(Work, work_id)
+            work.name_cn = '葬送的芙莉莲'
+            work.image_url = '/artwork/bangumi/400602.jpg'
+            work.metadata_checked_at = utc_now()
+            work.summary = '勇者一行的冒险结束后，精灵魔法使芙莉莲踏上一段理解人类与回忆的旅途。此为合成验收资料，不是真实收藏。'
+            snap = session.get(CollectionSnapshot, work_id)
+            snap.present, snap.status = True, 'completed'
+            state = session.get(ProviderState, 'bangumi')
+            state.identity, state.last_success_at = '7', utc_now()
+            state.error_code = state.error_message = None
+            state.config_fingerprint = app.state.collections.fingerprint
+    with app.state.database.sessions() as session:
         snap = session.get(CollectionSnapshot, work_id)
-        snap.present, snap.status = True, 'completed'
-        state = session.get(ProviderState, 'bangumi')
-        state.identity, state.last_success_at = '7', utc_now()
-        state.error_code = state.error_message = None
-        state.config_fingerprint = app.state.collections.fingerprint
+        upstream.status = {'wish': 1, 'completed': 2, 'watching': 3, 'on_hold': 4, 'dropped': 5}.get(snap.status)
+    # Extra synthetic chapters demonstrate density without replacing original identities.
+    for number in range(2, 29):
+        chapter = upstream.chapter(1000 + number, 0, number, 0)
+        chapter['episode']['name_cn'] = f'第 {number} 话'
+        upstream.episodes.append(chapter)
+    with app.state.database.sessions() as session:
+        cached = session.get(EpisodeSnapshot, work_id)
+        if cached:
+            prior = {row['episode_id']: row for row in cached.items}
+            reverse = {'uncollected': 0, 'wish': 1, 'completed': 2, 'dropped': 3}
+            for chapter in upstream.episodes:
+                saved = prior.get(chapter['episode']['id'])
+                if saved and saved['episode_status'] in reverse:
+                    chapter['type'] = reverse[saved['episode_status']]
     @app.post('/__fixture')
     def control(mode: Literal['reject', 'lost', 'ready', 'external_completed', 'long_title'] = Body(embed=True)):
         if mode in {'reject', 'lost'}:
@@ -80,10 +103,14 @@ def create_fixture():
         return {'upstream_requests': len(upstream.requests), 'upstream_writes': len(upstream.writes)}
 
     mount_frontend(app, ROOT / 'frontend/dist')
-    print(f'Synthetic H03 fixture: http://127.0.0.1:18003/subjects/{work_id}', flush=True)
+    print(f'Synthetic H03 fixture: http://127.0.0.1:{port}/subjects/{work_id}', flush=True)
     print(f'Temporary database: {directory}', flush=True)
     return app
 
 
 if __name__ == '__main__':
-    uvicorn.run(create_fixture(), host='127.0.0.1', port=18003, access_log=False)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--reuse-directory', type=Path)
+    parser.add_argument('--port', type=int, default=18003)
+    options = parser.parse_args()
+    uvicorn.run(create_fixture(options.reuse_directory, options.port), host='127.0.0.1', port=options.port, access_log=False)

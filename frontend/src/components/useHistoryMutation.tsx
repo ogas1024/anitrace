@@ -28,7 +28,7 @@ export function useHistoryMutation(workId: string) {
   const mutationKey = ['history-write', workId]
   const busy = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
   async function refresh() {
-    await Promise.all(['timeline', 'watching', 'episodes', 'work', 'catalog', 'recommendations', 'integrations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+    await Promise.all(['history-calendar', 'timeline', 'watching', 'episodes', 'work', 'catalog', 'recommendations', 'integrations'].map(key => cache.invalidateQueries({queryKey: [key]})))
   }
   async function recover() {
     const current = historyPendingFor(workId)
@@ -70,18 +70,19 @@ export function useHistoryMutation(workId: string) {
   useEffect(() => {if (resolution && resolution !== initialResolution.current) setFeedback(historyMessage(resolution))}, [resolution])
   return {save, feedback, resolution, ownedResolution: resolutionState?.key === ownKey.current, result: resolution ?? recovery.data, busy, pending, refresh,
     confirm: async (sync = false) => {
-      try {if (sync) await syncBangumi(); await recover(); await refresh()} catch (error) {setFeedback(error instanceof Error ? error.message : '尚未确认，请稍后重试。')}
+      try {if (sync) await syncBangumi(); const result = await recover(); await refresh(); return result} catch (error) {setFeedback(error instanceof Error ? error.message : '尚未确认，请稍后重试。')}
     }}
 }
 export type HistoryMutation = ReturnType<typeof useHistoryMutation>
-export function HistoryFeedback({mutation, episodes = []}: {mutation: HistoryMutation; episodes?: EpisodeIdentity[]}) {
+export function HistoryFeedback({mutation, episodes = [], quiet = false, onRecovered}: {mutation: HistoryMutation; episodes?: EpisodeIdentity[]; quiet?: boolean; onRecovered?: (result: HistoryOperation | HistoryResult) => void}) {
   const results = mutation.result && 'episode_results' in mutation.result ? mutation.result.episode_results : []
+  if (quiet && !mutation.pending && !mutation.busy && !mutation.save.isError && (!mutation.result || !('state' in mutation.result) || mutation.result.state === 'succeeded')) return null
   return <div className="history-feedback" aria-live="polite">
     {(mutation.feedback || mutation.pending || mutation.busy) && <p role="status">{mutation.busy ? '正在保存，请稍候…' : mutation.feedback || '上次结果尚待确认。'}</p>}
     {results.length > 0 && <details className="history-episode-results"><summary>查看章节同步明细</summary><ul>{results.map(result => {const episode = episodes.find(ep => ep.episode_id === result.episode_id); return <li key={result.episode_id}>{episode ? episodeLabel(episode) : '已选章节（资料暂缺）'} · {{confirmed: '已确认', unchanged: '无需修改', failed: '同步失败', uncertain: '结果待确认'}[result.state]}</li>})}</ul></details>}
     {mutation.pending && !mutation.busy && <div className="history-actions">
-      <button type="button" className="text-button" onClick={() => {void mutation.confirm()}}>{mutation.pending.remote ? '只读确认结果' : '确认本地保存（同一请求）'}</button>
-      {mutation.pending.remote && <button type="button" className="text-button" onClick={() => {void mutation.confirm(true)}}>刷新 Bangumi 并确认</button>}
+      <button type="button" className="text-button" onClick={async () => {const result = await mutation.confirm(); if (result) onRecovered?.(result)}}>{mutation.pending.remote ? '只读确认结果' : '确认本地保存（同一请求）'}</button>
+      {mutation.pending.remote && <button type="button" className="text-button" onClick={async () => {const result = await mutation.confirm(true); if (result) onRecovered?.(result)}}>刷新 Bangumi 并确认</button>}
     </div>}
   </div>
 }
