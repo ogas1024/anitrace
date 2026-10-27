@@ -351,7 +351,9 @@ def watching(session, work_id, limit, offset):
     anchor = session.scalar(select(ResumePoint).where(ResumePoint.work_id == work_id,
         ResumePoint.run_id == (current.id if current else None)))
     last = session.scalar(all_runs.order_by(WatchRun.created_at.desc(), WatchRun.id.desc()).limit(1))
-    return dict(baseline=output(baseline), runs=[output(row) for row in session.scalars(
+    return dict(episodes=[dto.EpisodeIdentity.model_validate({key: getattr(ep, key) for key in dto.EpisodeIdentity.model_fields}).model_dump(mode='json')
+        for ep in session.scalars(select(WatchEpisode).where(WatchEpisode.work_id == work_id).order_by(WatchEpisode.episode_type, WatchEpisode.sort, WatchEpisode.episode_id))],
+        baseline=output(baseline), runs=[output(row) for row in session.scalars(
         all_runs.order_by(WatchRun.created_at.desc(), WatchRun.id.desc()).limit(limit).offset(offset))],
         current_run=output(current), resume_point=output(anchor),
         hint=(snapshot.history_hint if snapshot and snapshot.history_hint and current is None else
@@ -411,6 +413,12 @@ def timeline(session, *, work_id=None, run_id=None, time_group='known', from_dat
         ids = [row['id'] for row in rows if row['item_type'] == kind]
         items.extend(dict(output(row), item_type=kind, work=works[row.work_id])
                      for row in session.scalars(select(model).where(model.id.in_(ids))))
+    episode_ids = {item['episode_id'] for item in items if item['item_type'] == 'record' and item['episode_id'] is not None}
+    episodes = {ep.episode_id: dto.EpisodeIdentity.model_validate({key: getattr(ep, key) for key in dto.EpisodeIdentity.model_fields}).model_dump(mode='json')
+        for ep in session.scalars(select(WatchEpisode).where(WatchEpisode.episode_id.in_(episode_ids)))}
+    for item in items:
+        if item['item_type'] == 'record':
+            item['episode'] = episodes.get(item['episode_id'])
     positions = {row['id']: index for index, row in enumerate(rows)}
     items.sort(key=lambda row: positions[row['id']])
     return dict(items=items, total=total, limit=limit, offset=offset, unknown_total=unknown_total)

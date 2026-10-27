@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { getWork, workKey } from '../api/works'
+import { WatchingPanel } from '../components/WatchingPanel'
 import { Icon } from '../components/Icon'
 import { MediaEditor } from '../components/MediaEditor'
 import { ResourceEditor } from '../components/ResourceEditor'
@@ -27,6 +28,9 @@ export function WorkPage() {
     refetchOnWindowFocus: false,
   })
   useEffect(() => { document.title = `${query.data?.title ?? '作品详情'} · AniTrace` }, [query.data?.title])
+  useEffect(() => {
+    if (query.data && location.hash === '#watching') document.getElementById('watching')?.scrollIntoView({block: 'start'})
+  }, [query.data?.id, location.hash])
   if (query.isPending) return <div className="page-message" role="status"><span className="loading-orbit" />正在读取作品…</div>
   if (!query.data) return <div className="page-message" role="alert">
     <Icon name="library" size={32} /><h1>暂时无法读取条目</h1>
@@ -71,7 +75,7 @@ export function WorkPage() {
           {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
         <WorkSummary key={work.id} summary={work.summary} />
-        <CollectionControl work={work} />
+        <CollectionControl work={work} hideQuick={!isDemoMode} />
         <div className="hero-actions">
           <button className="button secondary" onClick={() => editor.current?.showModal()}>
             <Icon name="edit" size={18} />编辑资源
@@ -83,6 +87,7 @@ export function WorkPage() {
 
     <div className="content-width detail-content">
       {query.isRefetchError && <p className="notice error" role="alert">刷新未完成，正在显示上次读取的内容；未保存的修改仍保留。</p>}
+      {!isDemoMode && <WatchingPanel key={work.id} work={work} />}
       <div className="detail-grid">
         <ResourceEditor key={work.id} work={work} dialogRef={editor} />
         <section className="media-section" aria-labelledby="media-heading">

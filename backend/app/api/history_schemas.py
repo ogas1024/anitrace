@@ -323,6 +323,7 @@ class WorkSummary(StrictModel):
 
 
 class TimelineRecord(Record):
+    episode: EpisodeIdentity | None = None
     item_type: Literal['record'] = 'record'
     work: WorkSummary
 
@@ -341,6 +342,7 @@ class Timeline(StrictModel):
 
 
 class Watching(StrictModel):
+    episodes: list[EpisodeIdentity]
     baseline: Baseline | None
     runs: list[Run]
     current_run: Run | None

@@ -4,12 +4,14 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly requestId: string | null
+  readonly operationId: string | null
 
-  constructor(status: number, code: string, message: string, requestId: string | null = null) {
+  constructor(status: number, code: string, message: string, requestId: string | null = null, operationId: string | null = null) {
     super(message)
     this.status = status
     this.code = code
     this.requestId = requestId
+    this.operationId = operationId
   }
 }
 
@@ -44,7 +46,7 @@ export async function requestJson<T>(path: string, init: RequestInit = {}): Prom
       csrfToken = null
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(sessionExpiredEvent))
     }
-    throw new ApiError(response.status, error.code, error.message, error.requestId)
+    throw new ApiError(response.status, error.code, error.message, error.requestId, error.operationId)
   }
   if (response.status === 204) return undefined as T
   const body: unknown = await response.json().catch(() => null)
@@ -55,13 +57,14 @@ export async function requestJson<T>(path: string, init: RequestInit = {}): Prom
 }
 
 function readError(body: unknown) {
-  const fallback = {code: 'HTTP_ERROR', message: '操作未完成，请稍后重试。', requestId: null as string | null}
+  const fallback = {code: 'HTTP_ERROR', message: '操作未完成，请稍后重试。', requestId: null as string | null, operationId: null as string | null}
   if (!body || typeof body !== 'object' || !('error' in body)) return fallback
   const error = body.error
   if (!error || typeof error !== 'object') return fallback
   return {
     code: 'code' in error && typeof error.code === 'string' ? error.code : fallback.code,
     message: 'message' in error && typeof error.message === 'string' ? error.message : fallback.message,
+    operationId: 'operation_id' in error && typeof error.operation_id === 'string' ? error.operation_id : null,
     requestId: 'request_id' in error && typeof error.request_id === 'string' ? error.request_id : null,
   }
 }

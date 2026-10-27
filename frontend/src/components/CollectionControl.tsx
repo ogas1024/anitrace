@@ -1,4 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { historyPendingFor, subscribeHistoryPending } from '../api/history'
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CollectionStatus, WorkCard, WorkDetail } from '../api/types'
 import { setDemoCollection } from '../api/demoLibrary'
@@ -10,8 +12,11 @@ import { collectionLabels } from './libraryPresentation'
 import { Icon } from './Icon'
 import { useCollectionFeedback } from './CollectionFeedback'
 
-export function CollectionControl({work, compact = false}: {work: WorkCard; compact?: boolean}) {
+export function CollectionControl({work, compact = false, hideQuick = false}: {work: WorkCard; compact?: boolean; hideQuick?: boolean}) {
   const cache = useQueryClient()
+  const location = useLocation()
+  const historyPending = useSyncExternalStore(subscribeHistoryPending, () => historyPendingFor(work.id))
+  const historyBusy = useMutationState({filters: {mutationKey: ['history-write', work.id], status: 'pending'}}).length > 0
   const announce = useCollectionFeedback()
   const [feedback, setFeedback] = useState('')
   const [failedFeedback, setFailedFeedback] = useState('')
@@ -22,9 +27,9 @@ export function CollectionControl({work, compact = false}: {work: WorkCard; comp
   const unresolved = useSyncExternalStore(subscribePending, () => pendingFor(work.id))
   const mutationKey = ['collection-write', work.id]
   const submitting = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
-  const pending = submitting || Boolean(unresolved)
+  const pending = submitting || Boolean(unresolved) || (!isDemoMode && (Boolean(historyPending) || historyBusy))
   async function refresh() {
-    await Promise.all(['work', 'catalog', 'recommendations', 'integrations', 'demo-catalog', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+    await Promise.all(['timeline', 'watching', 'episodes', 'work', 'catalog', 'recommendations', 'integrations', 'demo-catalog', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})))
   }
   function confirmed(result: WorkCard) {
     cache.setQueryData<WorkDetail>(workKey(work.id), previous => previous ? {...previous, ...result} : previous)
@@ -72,7 +77,8 @@ export function CollectionControl({work, compact = false}: {work: WorkCard; comp
   }
   return <div ref={control} className={`collection-control ${compact ? 'compact' : ''}`}>
     <div className="collection-buttons">
-      {next && <button className={compact ? 'collection-quick' : 'button primary'} disabled={pending || !baseline} onClick={() => change(next)} aria-label={`《${work.title}》${quickLabel}`}>
+      {!isDemoMode && compact && current !== null && <Link className="collection-quick" to={`/subjects/${work.id}#watching`} state={{from: location.pathname + location.search}}>记录观看</Link>}
+      {!hideQuick && next && (!compact || isDemoMode || current === null) && <button className={compact ? 'collection-quick' : 'button primary'} disabled={pending || !baseline} onClick={() => change(next)} aria-label={`《${work.title}》${quickLabel}`}>
         <Icon name={next === 'completed' ? 'check' : next === 'watching' ? 'watching' : 'bookmark'} size={compact ? 14 : 18} />{submitting ? '保存中…' : unresolved ? '正在确认' : quickLabel}
       </button>}
       <label className="collection-picker" title={baseline ? '更改观看状态' : '请先在设置完成收藏同步'}>
@@ -98,6 +104,6 @@ export function CollectionControl({work, compact = false}: {work: WorkCard; comp
       }
       await refresh(); save.reset(); setFailedFeedback('')
     }}>刷新状态</button></div>}
-    {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '确认后更新 Bangumi 收藏状态。')}</p>}
+    {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '五态菜单仅整理收藏；实际观看请在下方记录。')}</p>}
   </div>
 }

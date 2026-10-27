@@ -1,0 +1,36 @@
+import { useId } from 'react'
+import type { WatchTime } from '../api/historyTypes'
+import { browserZone } from '../api/history'
+import { localDate, nowTime, todayTime } from './historyPresentation'
+
+export function WatchTimeField({value, onChange}: {value: WatchTime; onChange: (value: WatchTime) => void}) {
+  const id = useId()
+  const zone = value.precision === 'unknown' ? browserZone() : value.timezone
+  const date = value.precision === 'range' ? value.from_date : value.precision === 'unknown' ? localDate() : value.precision === 'exact' ? localDate(new Date(value.value)) : value.value
+  function precision(next: WatchTime['precision']) {
+    if (next === 'unknown') onChange({precision: next})
+    else if (next === 'exact') onChange(nowTime())
+    else if (next === 'range') onChange({precision: next, from_date: localDate(), to_date: localDate(), timezone: zone})
+    else onChange({precision: next, value: (date + '-01-01').slice(0, {day: 10, month: 7, year: 4}[next]), timezone: zone})
+  }
+  const exactLocal = value.precision === 'exact' ? `${localDate(new Date(value.value))}T${String(new Date(value.value).getHours()).padStart(2, '0')}:${String(new Date(value.value).getMinutes()).padStart(2, '0')}` : ''
+  return <fieldset className="watch-time-field">
+    <legend>实际观看时间</legend>
+    <div className="history-shortcuts"><button type="button" className="text-button" onClick={() => onChange(nowTime())}>现在</button><button type="button" className="text-button" onClick={() => onChange(todayTime())}>今天</button><button type="button" className="text-button" onClick={() => {const d = new Date(); d.setDate(d.getDate() - 1); onChange({precision: 'day', value: localDate(d), timezone: browserZone()})}}>昨晚（日期）</button></div>
+    <label htmlFor={`${id}-precision`}>时间精度</label>
+    <select id={`${id}-precision`} value={value.precision} onChange={e => precision(e.target.value as WatchTime['precision'])}>
+      <option value="exact">精确时刻</option><option value="day">某一天</option><option value="month">某个月</option><option value="year">某一年</option><option value="range">大致范围</option><option value="unknown">时间未知</option>
+    </select>
+    {value.precision === 'range' ? <div className="history-date-range">
+      <label>开始日期<input required type="date" value={value.from_date} onChange={e => onChange({...value, from_date: e.target.value})} /></label>
+      <label>结束日期<input required type="date" min={value.from_date} value={value.to_date} onChange={e => onChange({...value, to_date: e.target.value})} /></label>
+    </div> : value.precision !== 'unknown' && <label className="history-date-value">{value.precision === 'exact' ? `时刻（${browserZone()}）` : '观看日期'}
+      <input required type={value.precision === 'exact' ? 'datetime-local' : value.precision === 'day' ? 'date' : value.precision === 'month' ? 'month' : 'text'} pattern={value.precision === 'year' ? '[0-9]{4}' : undefined} inputMode={value.precision === 'year' ? 'numeric' : undefined} value={value.precision === 'exact' ? exactLocal : value.value} onChange={e => {
+        if (value.precision === 'exact') {if (e.target.value) onChange({precision: 'exact', value: new Date(e.target.value).toISOString(), timezone: browserZone()})}
+        else onChange({...value, value: e.target.value})
+      }} />
+    </label>}
+    {value.precision !== 'unknown' && value.precision !== 'exact' && <label>日期所在时区<input required value={zone} onChange={e => onChange({...value, timezone: e.target.value})} /></label>}
+    <p className="muted">{value.precision === 'unknown' ? '不会以今天代填，也不进入最近记录或年度日期筛选。' : '补录保留所选精度；录入时间不会代替实际观看时间。'}</p>
+  </fieldset>
+}

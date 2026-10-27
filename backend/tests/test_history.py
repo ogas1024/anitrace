@@ -394,3 +394,39 @@ def test_episode_provider_rejects_invalid_detail(history,override):
     with app.state.database.sessions() as session:
         assert session.get(WatchEpisode,777) is None
         assert session.scalar(select(func.count()).select_from(WatchRecord)) == 0
+
+
+def test_history_views_expose_local_chapter_names_without_provider_reads(history):
+    app, client, work_id, _ = history
+    created = write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'episode_completed', 'episode_id': 102, 'watch_time': wt(), 'sync_episode': False})
+    assert created.status_code == 201
+    response = client.get('/api/v1/timeline', params={'work_id': work_id}).json()
+    item = response['items'][0]
+    assert item['episode'] == {'episode_id': 102, 'work_id': work_id, 'episode_type': 0,
+                              'sort': 8.5, 'name': 'Episode 102', 'name_cn': '章节'}
+    watching = client.get(f'/api/v1/works/{work_id}/watching').json()
+    assert [ep['episode_id'] for ep in watching['episodes']] == [101, 102, 103]
+    assert watching['episodes'][2]['episode_type'] == 1
+    # No provider is configured: these views must remain entirely local.
+    assert app.state.collections.provider is None
+
+
+def test_timeline_chapter_enrichment_is_batched(history):
+    app, client, work_id, _ = history
+    for _ in range(24):
+        assert write(client, 'POST', f'/works/{work_id}/watch-records', {
+            'kind': 'episode_completed', 'episode_id': 101, 'watch_time': wt(), 'sync_episode': False}).status_code == 201
+    statements = []
+    def count(_conn, _cursor, statement, _parameters, _context, _many):
+        if 'watch_episodes' in statement.lower():
+            statements.append(statement)
+    event.listen(app.state.database.engine, 'before_cursor_execute', count)
+    try:
+        response = client.get('/api/v1/timeline', params={'work_id': work_id})
+        assert response.status_code == 200
+        assert len(response.json()['items']) == 24
+        assert all(item['episode']['episode_id'] == 101 for item in response.json()['items'])
+        assert len(statements) == 1
+    finally:
+        event.remove(app.state.database.engine, 'before_cursor_execute', count)
