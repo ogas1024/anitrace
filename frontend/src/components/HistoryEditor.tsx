@@ -1,3 +1,5 @@
+import { Select } from './ui/Select'
+import { Checkbox } from './ui/Checkbox'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { getEpisodes, getWatching, watchingKey } from '../api/history'
@@ -96,24 +98,24 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
     <div className="dialog-heading"><div><h2 id={titleId}>{title}</h2><p className="muted">{work.title}</p></div><button type="button" className="icon-button" aria-label="关闭观看编辑器" disabled={mutation.busy} onClick={close}><Icon name="close" size={20} /></button></div>
     <form ref={form} onSubmit={e => {e.preventDefault(); void submit()}}>
       <fieldset disabled={locked || saved}>
-        {edit.mode === 'record' && <label>记录内容<select value={kind} onChange={e => {const next = e.target.value as typeof kind; setKind(next); if (next === 'episode_completed') {setLoadChapters(true); setTime(nowTime())}}}><option value="work_completed">一次整部看完</option><option value="episode_completed">看完一集（含零散重看）</option></select></label>}
+        {edit.mode === 'record' && <label>记录内容<Select aria-label="记录内容" disabled={locked || saved} value={kind} onValueChange={value => {const next = value as typeof kind; setKind(next); if (next === 'episode_completed') {setLoadChapters(true); setTime(nowTime())}}} options={[{value: 'work_completed', label: '一次整部看完'}, {value: 'episode_completed', label: '看完一集（含零散重看）'}]} /></label>}
         {(edit.mode === 'record' || (edit.mode === 'edit' && edit.item.item_type === 'record')) && <>
-          <details className="history-assignment"><summary>归入某次观看</summary><label>所属轮次<select value={selectedRun ?? ''} onChange={e => {setRunId(e.target.value || null)}}><option value="">独立记录（不归入整部观看）</option>{currentMissing && <option value={selectedRun ?? ''}>已选历史轮次</option>}{availableRuns.map(run => <option key={run.id} value={run.id}>{timeLabel(run.start_time)} · {run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}</option>)}</select></label></details>
+          <details className="history-assignment"><summary>归入某次观看</summary><label>所属轮次<Select aria-label="所属轮次" disabled={locked || saved} value={selectedRun ?? ''} onValueChange={value => setRunId(value || null)} options={[{value: '', label: '独立记录（不归入整部观看）'}, ...(currentMissing ? [{value: selectedRun ?? '', label: '已选历史轮次'}] : []), ...availableRuns.map(run => ({value: run.id, label: `${timeLabel(run.start_time)} · ${run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}`}))]} /></label></details>
           {runPages.hasNextPage && <button type="button" className="text-button" disabled={runPages.isFetchingNextPage} onClick={() => {void runPages.fetchNextPage()}}>更多历史轮次</button>}
           {(watching.isError || runPages.isError) && <p role="alert">轮次读取失败，已有选择与草稿保留。<button type="button" className="text-button" onClick={() => {void watching.refetch(); void runPages.refetch()}}>重读轮次</button></p>}
         </>}
         {needsEpisode && <>
-          <label>章节<select required value={episodeId} onChange={e => setEpisodeId(e.target.value)}><option value="">请选择实际章节</option>{[...known.values()].map(ep => <option key={ep.episode_id} value={ep.episode_id}>{episodeLabel(ep)}</option>)}</select></label>
+          <label>章节<Select aria-label="章节" disabled={locked || saved} required value={episodeId} onValueChange={setEpisodeId} options={[{value: '', label: '请选择实际章节', disabled: true}, ...[...known.values()].map(ep => ({value: String(ep.episode_id), label: episodeLabel(ep)}))]} /></label>
           {!loadChapters && <button type="button" className="text-button" onClick={() => setLoadChapters(true)}>读取其他章节</button>}
           {episodes.isPending && loadChapters && <p role="status">正在读取章节…</p>}
           {(episodes.isError || episodes.data?.pages.some(p => p.stale)) && <p className="notice error" role="alert">章节刷新未完成；保留已核验章节与草稿。<button type="button" className="text-button" onClick={() => {void episodes.refetch()}}>重读章节</button></p>}
           {episodes.hasNextPage && <button type="button" className="text-button" disabled={episodes.isFetchingNextPage} onClick={() => {void episodes.fetchNextPage()}}>更多章节</button>}
           {selectedChapter && <p className="muted">Bangumi：{chapterLabel} · 本轮：{selectedChapter.run_completed ? '有完成记录' : '无完成记录'}；两者分别保留。</p>}
         </>}
-        <WatchTimeField value={time} onChange={setTime} />
-        {edit.mode === 'run' && edit.run.state === 'ended' && <><h3>本轮结束时间</h3><WatchTimeField value={endTime} onChange={setEndTime} /><label>本轮结果<select value={result} onChange={e => setResult(e.target.value as typeof result)}><option value="unknown">结果待补充</option><option value="completed">实际看完</option><option value="abandoned">放弃</option></select></label></>}
+        <WatchTimeField disabled={locked || saved} value={time} onChange={setTime} />
+        {edit.mode === 'run' && edit.run.state === 'ended' && <><h3>本轮结束时间</h3><WatchTimeField disabled={locked || saved} value={endTime} onChange={setEndTime} /><label>本轮结果<Select aria-label="本轮结果" disabled={locked || saved} value={result} onValueChange={value => setResult(value as typeof result)} options={[{value: 'unknown', label: '结果待补充'}, {value: 'completed', label: '实际看完'}, {value: 'abandoned', label: '放弃'}]} /></label></>}
         {edit.mode === 'record' && <p className="muted">补录只保存观看经历；整部补录不改变当前收藏状态。</p>}
-        {edit.mode === 'record' && kind === 'episode_completed' && <label className="history-checkbox"><input type="checkbox" checked={syncEpisode} disabled={!episodes.data || episodes.data.pages.some(p => p.stale)} onChange={e => setSyncEpisode(e.target.checked)} />同时将这一集在 Bangumi 标为看过</label>}
+        {edit.mode === 'record' && kind === 'episode_completed' && <label className="history-checkbox"><Checkbox checked={syncEpisode} disabled={locked || saved || !episodes.data || episodes.data.pages.some(p => p.stale)} onCheckedChange={setSyncEpisode} />同时将这一集在 Bangumi 标为看过</label>}
 
       </fieldset>
       {mutation.save.isError && <p className="notice error" tabIndex={-1} role="alert">{mutation.save.error.message} 修改草稿已保留。{edit.mode === 'edit' || edit.mode === 'run' ? ' 若记录已在别处修改，请关闭后重新打开，再核对新内容。' : ''}</p>}

@@ -1,5 +1,9 @@
 // Fresh isolated ui_history_fixture.py --port 18004 --frontend-directory <staged build>.
 async page => {
+  const choose = async (control, value) => {
+    await control.click()
+    await page.locator(`[role="option"][data-value="${value}"]`).click()
+  }
   const origin = 'http://127.0.0.1:18004', work = '6a159d80-58cd-4eab-9fbc-8c918c6c12d8'
   const assert = (value, message) => {if (!value) throw new Error(message)}
   const get = async path => (await page.request.get(origin + path)).json()
@@ -22,21 +26,24 @@ async page => {
   }
   await tile('03').waitFor()
   assert((await viewings()).total === 0, 'Fresh fixture required')
-  assert(await state.locator('option').count() === 5, 'One menu must contain the five states')
+  await state.click()
+  await page.getByRole('listbox').waitFor()
+  assert(await page.getByRole('option').count() === 5, 'One menu must contain the five states')
+  await page.keyboard.press('Escape')
   await state.focus()
-  await state.selectOption('watching')
+  await choose(state, 'watching')
   await dialog().getByRole('button', {name: '取消', exact: true}).waitFor()
   await page.keyboard.press('Escape')
-  assert((await viewings()).total === 0 && await state.inputValue() === 'completed', 'Cancelling state confirmation creates no history')
+  assert((await viewings()).total === 0 && await state.getAttribute('data-value') === 'completed', 'Cancelling state confirmation creates no history')
   assert(await state.evaluate(el => document.activeElement === el), 'Escape restores state-control focus')
   async function change(target) {
-    await state.selectOption(target)
+    await choose(state, target)
     if (['watching', 'completed'].includes(target)) {
       assert(await dialog().locator('input:visible,select:visible').count() === 0, 'State confirmation has no form')
       await dialog().getByRole('button', {name: target === 'completed' ? '确认看完' : '确认在看', exact: true}).click()
       await dialog().waitFor({state: 'hidden'})
     }
-    await page.waitForFunction(target => document.querySelector('.collection-picker select')?.value === target, target)
+    await page.waitForFunction(target => document.querySelector('.collection-picker [role=combobox]')?.dataset.value === target, target)
   }
   await change('watching')
   const run = (await summary()).current_run.id

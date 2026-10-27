@@ -10,6 +10,8 @@ import { requestJson } from '../api/client'
 import type { Preferences } from '../api/preferences'
 import type { MediaFilter } from '../api/demoLibrary'
 import type { CollectionStatus } from '../api/types'
+import { Select } from '../components/ui/Select'
+import { collectionOptions } from '../components/ui/collectionOptions'
 import { Icon } from '../components/Icon'
 import { PosterCard } from '../components/PosterCard'
 import { collectionLabels, readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
@@ -71,10 +73,8 @@ export function LibraryPage({search = false}: {search?: boolean}) {
         {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <button key={value} aria-pressed={media === value} onClick={() => updateParams({media: value === 'all' ? '' : value})}>{label}</button>)}
       </div>}
       <div className="library-tools">
-        <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-label="显示评分与排名" aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}>★ <span>评分</span></button>
-        {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><select id="collection-category" value={status} onChange={event => navigate(`/library/${event.target.value}`)}>
-          {Object.entries(collectionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></>}
+        <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-label="显示评分与排名" aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}><Icon name="star" size={15} /><span>评分</span></button>
+        {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><Select id="collection-category" className="ui-select-quiet" value={status} options={collectionOptions} onValueChange={value => navigate(`/library/${value}`)} /></>}
       </div>
     </div>
     {isDemoMode && <p className="library-demo-note">本地示范 · 公开条目与海报，收藏和入库状态为演示数据{search ? '；仅搜索这 21 条示范作品。' : '。'}</p>}

@@ -1,3 +1,4 @@
+import { Input, Textarea } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -145,7 +146,7 @@ export function ResourceEditor({ work, dialogRef }: {
       }}>
         <fieldset disabled={save.isPending}>
           <label htmlFor="source-url">来源链接</label>
-          <input id="source-url" type="url" value={sourceUrl} maxLength={4096} autoFocus
+          <Input id="source-url" type="url" value={sourceUrl} maxLength={4096} autoFocus
             autoComplete="off" placeholder="https://example.com/resource" aria-describedby="source-help"
             onChange={(event) => { edit(changeSource(value, event.target.value)); lastUrlAttempt.current = ''; lastTitleAttempt.current = '' }}
             onBlur={() => { if (sourceUrl !== (work.resource.source_url ?? '')) void inspect('url') }} />
@@ -154,7 +155,7 @@ export function ResourceEditor({ work, dialogRef }: {
             onClick={() => void inspect('url', true)}>{inspecting ? '正在读取标题…' : '重新读取标题与标签'}</button>}
           {inspectError && <p className={unsupportedSource ? 'notice' : 'notice error'} role={unsupportedSource ? 'status' : 'alert'}>{inspectError}</p>}
           <label htmlFor="source-title">帖子标题 <span className="optional">可粘贴</span></label>
-          <textarea id="source-title" className="source-title-input" rows={2} maxLength={1000}
+          <Textarea id="source-title" className="source-title-input" rows={2} maxLength={1000}
             value={value.source_title ?? ''} disabled={inspecting} placeholder="[发布组] 作品名 [1080p HEVC][简繁内封]"
             onChange={event => { edit({...value, source_title:event.target.value || null, tags:emptyTags()}); lastTitleAttempt.current = '' }}
             onBlur={() => { if (value.source_title !== work.resource.source_title) void inspect('title') }} />
@@ -163,10 +164,10 @@ export function ResourceEditor({ work, dialogRef }: {
               onClick={() => void inspect('title', true)}>重新解析</button></div>
           <TagChips tags={value.tags} />
           {warnings.length > 0 && <ul className="parse-warnings">{warnings.map(message => <li key={message}>{message}</li>)}</ul>}
-          <ResourceTagsEditor tags={value.tags} disabled={inspecting}
+          <ResourceTagsEditor tags={value.tags} disabled={inspecting || save.isPending}
             onChange={tags => { setDraft({...value, tags}); save.reset() }} />
           <label htmlFor="resource-note">备注 <span className="optional">可选</span></label>
-          <textarea id="resource-note" value={note} maxLength={2000} rows={4}
+          <Textarea id="resource-note" value={note} maxLength={2000} rows={4}
             placeholder="未列出的信息，或挑选这个版本的原因。"
             onChange={(event) => { setDraft({...value, note:event.target.value}); save.reset() }} />
           <div className="editor-utilities">

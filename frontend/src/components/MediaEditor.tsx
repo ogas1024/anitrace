@@ -1,3 +1,5 @@
+import { NumberField } from './ui/NumberField'
+import { Input } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getOperation } from '../api/collections'
@@ -87,7 +89,7 @@ export function MediaEditor({work}: {work: WorkDetail}) {
       <p className="muted">选择电影或具体季；保存仅确认对应关系，入库情况需另行刷新。</p>
       <fieldset disabled={save.isPending}>
         <form className="media-search" onSubmit={event => {event.preventDefault(); if (text.trim() === search && !series && offset === 0) void query.refetch(); setSearch(text.trim()); setSeries(null); setOffset(0)}}>
-          <label htmlFor="media-search">搜索 Emby</label><div><input id="media-search" value={text} maxLength={200} onChange={event => setText(event.target.value)} />
+          <label htmlFor="media-search">搜索 Emby</label><div><Input id="media-search" value={text} maxLength={200} onChange={event => setText(event.target.value)} />
             <button className="button secondary" type="submit" disabled={!text.trim()}>搜索</button></div>
         </form>
         {series && <button className="text-button" onClick={() => {setSeries(null); setOffset(0)}}>← 返回名称候选</button>}
@@ -106,8 +108,8 @@ export function MediaEditor({work}: {work: WorkDetail}) {
         <ul className="media-targets">{targets.map((target, index) => <li key={`${target.emby_item_id}-${index}`}><div className="media-target-heading"><strong>{target.label}</strong>
           <button className="text-button" aria-label={`移除${target.label}`} onClick={() => edit(targets.filter((_, i) => i !== index))}>移除</button></div>
           {target.kind === 'season' && <div className="episode-range"><span>集范围（可选）</span>
-            <label>起始集<input type="number" min="0" step="1" value={target.episode_start ?? ''} onChange={event => edit(targets.map((x, i) => i === index ? {...x, episode_start: event.target.value === '' ? null : Number(event.target.value)} : x))} /></label>
-            <label>结束集<input type="number" min="0" step="1" value={target.episode_end ?? ''} onChange={event => edit(targets.map((x, i) => i === index ? {...x, episode_end: event.target.value === '' ? null : Number(event.target.value)} : x))} /></label></div>}
+            <NumberField label="起始集" disabled={save.isPending} value={target.episode_start} onValueChange={value => edit(targets.map((x, i) => i === index ? {...x, episode_start: value} : x))} />
+            <NumberField label="结束集" disabled={save.isPending} value={target.episode_end} onValueChange={value => edit(targets.map((x, i) => i === index ? {...x, episode_end: value} : x))} /></div>}
         </li>)}</ul>
         {validation && <p className="notice error" role="alert">{validation}</p>}{save.error && <p className="notice error" role="alert">{save.error.message}</p>}
         <div className="dialog-actions"><button className="text-button" disabled={draft === null} onClick={() => {setDraft(null); setValidation(''); save.reset()}}>还原修改</button><button ref={saveButton} className="button primary" disabled={draft === null} onClick={submit}>{save.isPending ? '保存中…' : '保存关联'}</button></div>

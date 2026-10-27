@@ -21,6 +21,7 @@
 
 ## 实现规则
 
+- 图标只通过 `frontend/src/components/Icon.tsx` 使用 Lucide，统一 24px 设计网格、1.65 线宽和线性风格；新增图标在该适配器登记，不在页面手画 SVG 或直接导入另一套图标。表单复用 `components/ui` 的 Select、Input/Textarea、Checkbox、Switch、NumberField，复杂行为使用 Base UI，视觉由共享 tokens/CSS 定制；按钮沿用共享 button/text-button/icon-button 类。先读 [控件与图标约定](docs/13-ui-specification.md#8-共享控件与图标2026-10-27)，不得把组件库默认主题当成产品设计。`pnpm test` 会检查绕过共享入口的代码。
 - 前端 TypeScript + React + Vite，使用 pnpm；后端 Python + FastAPI，使用 uv；SQLite + SQLAlchemy + Alembic。详见架构文档。
 - 界面遵循用户于 2026-10-25 指定的 SenPlayer / VidHub / Flux 媒体库体验，参考产品文档与当前范例截图。媒体墙是简洁 Bangumi 前端，详情承载资源维护与 Bangumi/TMDB/来源/Emby 外链；不猜测对应关系。未知/待关联/过期状态不能算未入库。作品/海报优先、次级编辑按需展开；不加播放或社交功能；2026-10-26 新增观看记录与可选集粒度接入目标见 docs/19-watching-history.md，尚未实现，不能继续沿用“不做逐集”的旧范围。demo 的公开作品与人为状态不等于真实收藏/入库，正式 provider 失败不得回退到示范。
 - 先跑通示范，再沿现有代码扩展。`app.demo` 与 `X-AniTrace-Demo` 只用于本机合成数据示范，不能作为正式认证或部署入口；正式入口默认拒绝业务访问。P0 必须补完真实 session/CSRF、Agent Bearer 和对应测试，再继续完整产品流程。

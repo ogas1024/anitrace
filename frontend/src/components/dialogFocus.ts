@@ -1,6 +1,8 @@
 import type { KeyboardEvent } from 'react'
 
 export function trapDialogFocus(event: KeyboardEvent<HTMLDialogElement>) {
+  // Nested Base UI popups own their keyboard interaction before the dialog does.
+  if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('.ui-select-popup'))) return
   if (event.key !== 'Tab') return
   const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [tabindex]')]
     .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)

@@ -1,3 +1,6 @@
+import { Select } from './ui/Select'
+import { Input } from './ui/Input'
+import { Checkbox } from './ui/Checkbox'
 import type { ResourceTags } from '../api/types'
 
 const languages = {'zh-Hans': '简体', 'zh-Hant': '繁体', ja: '日语', en: '英语', ko: '韩语'} as const
@@ -25,7 +28,7 @@ export function ResourceTagsEditor({tags, onChange, disabled}: {
     <summary>调整标签 <span className="optional">可留空</span></summary>
     <fieldset disabled={disabled}>
       <label htmlFor="release-groups">发布组 <span className="optional">多个用逗号分隔</span></label>
-      <input id="release-groups" value={tags.release_groups.join(',')} maxLength={808}
+      <Input id="release-groups" value={tags.release_groups.join(',')} maxLength={808}
         onChange={event => select('release_groups', event.target.value.split(/[,，、]/))} />
       <div className="tag-select-grid">
         {([
@@ -34,15 +37,14 @@ export function ResourceTagsEditor({tags, onChange, disabled}: {
           ['video_codec', '视频编码', ['AVC', 'HEVC', 'AV1', 'VP9']],
         ] as const).map(([key, label, values]) => <div key={key}>
           <label htmlFor={`tag-${key}`}>{label}</label>
-          <select id={`tag-${key}`} value={tags[key] ?? ''} onChange={event => select(key, (event.target.value || null) as typeof tags[typeof key])}>
-            <option value="">未标注</option>{values.map(value => <option key={value}>{value}</option>)}
-          </select>
+          <Select id={`tag-${key}`} disabled={disabled} value={tags[key] ?? ''}
+            onValueChange={value => select(key, (value || null) as typeof tags[typeof key])}
+            options={[{value: '', label: '未标注'}, ...values.map(value => ({value, label: value}))]} />
         </div>)}
         <div><label htmlFor="tag-bit-depth">视频位深</label>
-          <select id="tag-bit-depth" value={tags.video_bit_depth ?? ''}
-            onChange={event => select('video_bit_depth', event.target.value ? Number(event.target.value) as 8 | 10 | 12 : null)}>
-            <option value="">未标注</option>{[8, 10, 12].map(value => <option key={value} value={value}>{value}-bit</option>)}
-          </select>
+          <Select id="tag-bit-depth" disabled={disabled} value={String(tags.video_bit_depth ?? '')}
+            onValueChange={value => select('video_bit_depth', value ? Number(value) as 8 | 10 | 12 : null)}
+            options={[{value: '', label: '未标注'}, ...[8, 10, 12].map(value => ({value: String(value), label: `${value}-bit`}))]} />
         </div>
       </div>
       {([
@@ -52,8 +54,8 @@ export function ResourceTagsEditor({tags, onChange, disabled}: {
       ] as const).map(([key, label, values]) => <fieldset className="tag-options" key={key}>
         <legend>{label}</legend>
         {Object.entries(values).map(([value, text]) => <label key={value}>
-          <input type="checkbox" checked={(tags[key] as string[]).includes(value)}
-            onChange={event => select(key, (event.target.checked ? [...tags[key], value] : tags[key].filter(item => item !== value)) as typeof tags[typeof key])} />
+          <Checkbox disabled={disabled} checked={(tags[key] as string[]).includes(value)}
+            onCheckedChange={checked => select(key, (checked ? [...tags[key], value] : tags[key].filter(item => item !== value)) as typeof tags[typeof key])} />
           {text}
         </label>)}
       </fieldset>)}

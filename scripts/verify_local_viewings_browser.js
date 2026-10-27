@@ -1,5 +1,9 @@
 // Run after verify_history_experience_browser.js on the isolated 18004 fixture.
 async page => {
+  const choose = async (control, value) => {
+    await control.click()
+    await page.locator(`[role="option"][data-value="${value}"]`).click()
+  }
   const origin = 'http://127.0.0.1:18004', work = '6a159d80-58cd-4eab-9fbc-8c918c6c12d8'
   const assert = (condition, message) => {if (!condition) throw new Error(message)}
   const get = async path => (await page.request.get(origin + path)).json()
@@ -41,18 +45,18 @@ async page => {
   await page.getByRole('button', {name: '补录', exact: true}).click()
   const dialog = page.locator('dialog[open]')
   await dialog.locator('.watch-time-field > summary').click()
-  await dialog.getByRole('combobox', {name: '时间精度', exact: true}).selectOption('year')
+  await choose(dialog.getByRole('combobox', {name: '时间精度', exact: true}), 'year')
   await dialog.getByRole('textbox', {name: '观看日期', exact: true}).fill('2010')
   await dialog.getByRole('button', {name: '记下这次观看', exact: true}).click()
   await dialog.waitFor({state: 'hidden'})
   await page.locator('.watch-completion').waitFor()
   assert((await get(`/api/v1/works/${work}/watching`)).current_run.id === before.items[0].run.id, 'Backfill must preserve the ongoing viewing')
   assert((await get(`/api/v1/works/${work}/viewings`)).total === 2, 'Retracted backfill must remain excluded')
-  await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('completed')
+  await choose(page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}), 'completed')
   await dialog.getByRole('button', {name: '确认看完', exact: true}).click()
   await dialog.waitFor({state: 'hidden'})
   assert((await get(`/api/v1/works/${work}/viewings`)).total === 2, 'Completing a run must not count it twice')
-  await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('watching')
+  await choose(page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}), 'watching')
   await dialog.getByRole('button', {name: '确认在看', exact: true}).click()
   await dialog.waitFor({state: 'hidden'})
   await page.waitForFunction(() => document.querySelector('.watch-run-heading h3')?.textContent === '三刷正在看')

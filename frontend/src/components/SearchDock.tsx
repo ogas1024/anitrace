@@ -1,3 +1,4 @@
+import { Input } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -71,7 +72,7 @@ export function SearchDock() {
     <form className="header-search" role="search" onSubmit={submit}>
       <Icon name="search" size={16} />
       <label className="sr-only" htmlFor="header-query">作品名称</label>
-      <input id="header-query" ref={headerInput} type="search" name="q" value={draft} maxLength={200}
+      <Input id="header-query" ref={headerInput} type="search" name="q" value={draft} maxLength={200}
         placeholder="搜索作品" autoComplete="off" enterKeyHint="search"
         onChange={event => setDraft(event.target.value)} onKeyDown={onEscape} />
       <button type="submit" className="sr-only">搜索</button>
@@ -84,7 +85,7 @@ export function SearchDock() {
       <form className="search-fab-form" role="search" onSubmit={submit} aria-hidden={!expanded} inert={!expanded || undefined}>
         <Icon name="search" size={18} />
         <label className="sr-only" htmlFor="mobile-query">作品名称</label>
-        <input id="mobile-query" ref={mobileInput} type="search" name="q" value={draft} maxLength={200}
+        <Input id="mobile-query" ref={mobileInput} type="search" name="q" value={draft} maxLength={200}
           placeholder="搜索作品" autoComplete="off" enterKeyHint="search" tabIndex={expanded ? 0 : -1}
           onChange={event => setDraft(event.target.value)} onKeyDown={onEscape} />
         <button className="search-fab-go" type="submit" tabIndex={expanded ? 0 : -1}>搜索</button>

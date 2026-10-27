@@ -1,3 +1,4 @@
+import { Checkbox } from './ui/Checkbox'
 import { useEffect, useId, useRef, useState } from 'react'
 import { historyPendingFor, historyResolutionFor } from '../api/history'
 import type { Episode, Run, WatchTime } from '../api/historyTypes'
@@ -45,8 +46,8 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
       {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)}>
         <div className="episode-quick-actions"><button className="button primary" disabled={done} onClick={() => {void submit()}}><Icon name="check" size={18} />{done ? '已看过' : '看完这集'}</button><button className="button secondary" onClick={() => {void submit(true)}}><Icon name="bookmark" size={18} />已经看到这里</button></div>
         <p className="quick-watch-description">“看到这里”会将{target.episode.episode_type === 0 ? '正篇' : '同类章节'}从第一集到这集标为看过，保留已有记录的日期。</p>
-        {!done && <WatchTimeField value={time} onChange={setTime} />}
-        <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><input type="checkbox" checked={sync} disabled={!target.canSync} onChange={e => setSync(e.target.checked)} />同步所标记集数的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数；“看到这里”补齐的日期未知。</p></details>
+        {!done && <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />}
+        <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数；“看到这里”补齐的日期未知。</p></details>
         {(target.episode.run_completed || target.episode.episode_status === 'completed') && <button className="text-button" onClick={() => setUndo(true)}>撤销已看</button>}
       </fieldset>}
       {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}

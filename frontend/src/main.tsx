@@ -11,6 +11,7 @@ import { AuthBoundary } from './components/AuthBoundary'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import './style.css'
+import './components/ui/controls.css'
 
 const queryClient = new QueryClient()
 

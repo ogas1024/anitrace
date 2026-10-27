@@ -8,6 +8,8 @@ import { syncEmby } from '../api/media'
 import { integrationsQuery } from '../api/integrations'
 import { readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
 
+import { Switch } from '../components/ui/Switch'
+
 interface Preferences {show_ratings: boolean}
 
 function SettingsHeading() {
@@ -23,9 +25,9 @@ function DemoSettingsPage() {
     <section>
       <h2>作品展示</h2>
       <label className="preference-row"><span>显示评分与排名</span>
-        <input type="checkbox" checked={showRatings} onChange={event => {
-          setShowRatings(event.target.checked)
-          writeScoresPreference(event.target.checked)
+        <Switch checked={showRatings} onCheckedChange={checked => {
+          setShowRatings(checked)
+          writeScoresPreference(checked)
         }} />
       </label>
     </section>
@@ -62,7 +64,7 @@ function ProductionSettingsPage() {
   const update = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}),
     onSuccess: value => client.setQueryData(['preferences'], value), retry: false})
   return <div className="settings-page content-width"><SettingsHeading />
-    <section><h2>作品展示</h2><label className="preference-row"><span>显示评分与排名</span><input type="checkbox" checked={preferences.data?.show_ratings ?? false} disabled={!preferences.data || update.isPending} onChange={event => update.mutate(event.target.checked)} /></label>
+    <section><h2>作品展示</h2><label className="preference-row"><span>显示评分与排名</span><Switch checked={preferences.data?.show_ratings ?? false} disabled={!preferences.data || update.isPending} onCheckedChange={checked => update.mutate(checked)} /></label>
       {(preferences.error || update.error) && <p className="notice error" role="alert">{(preferences.error ?? update.error)?.message}</p>}
     </section>
     <section><h2>服务连接</h2>{connections.isPending ? <p role="status">正在读取…</p> : connections.isError ? <p role="alert">{connections.error.message}</p> : <div className="connection-statuses">{connections.data.map(item => <div key={item.provider}><span>{item.provider === 'bangumi' ? 'Bangumi' : 'Emby'}</span><span className="muted">{item.error_code === 'SYNC_REQUIRED' ? '待同步' : item.state === 'not_configured' ? '未配置' : item.state === 'ready' ? '已连接' : item.state === 'syncing' ? '正在刷新' : item.error_code === 'NOT_CONNECTED' ? '尚未连接' : '连接异常'}</span>{item.last_success_at && <small>最近同步 {new Date(item.last_success_at).toLocaleString()}</small>}</div>)}</div>}

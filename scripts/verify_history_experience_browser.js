@@ -1,6 +1,10 @@
 // Current UX acceptance. Run against an isolated ui_history_fixture.py --port 18004.
 // Does not use the user's experience instance on 18003.
 async (page) => {
+  const choose = async (control, value) => {
+    await control.click()
+    await page.locator(`[role="option"][data-value="${value}"]`).click()
+  }
   const origin = 'http://127.0.0.1:18004', work = '6a159d80-58cd-4eab-9fbc-8c918c6c12d8'
   const assert = (value, message) => {if (!value) throw new Error(message)}
   const get = async path => (await page.request.get(origin + path)).json()
@@ -18,11 +22,11 @@ async (page) => {
   const dialog = () => page.locator('dialog[open]')
   await page.locator('.episode-tile').first().waitFor()
   if ((await get(`/api/v1/works/${work}/watching`)).current_run) {
-    await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('completed')
+    await choose(page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}), 'completed')
     await dialog().getByRole('button', {name: '确认看完', exact: true}).click()
     await dialog().waitFor({state: 'hidden'})
   }
-  await page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}).selectOption('watching')
+  await choose(page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}), 'watching')
   assert(await dialog().locator('input:visible, select:visible').count() === 0, 'Starting a run must not require form inputs')
   await dialog().getByRole('button', {name: '确认在看', exact: true}).click()
   await dialog().waitFor({state: 'hidden'})
@@ -65,9 +69,9 @@ async (page) => {
   await page.getByRole('button', {name: '补录', exact: true}).click()
   assert((await dialog().locator('.watch-time-field > summary').innerText()).includes('时间未知'), 'Backfill must not invent today')
   await dialog().locator('.history-assignment > summary').click()
-  assert(await dialog().getByRole('combobox', {name: '所属轮次', exact: true}).inputValue() === '', 'Backfill must not inherit the current run')
+  assert(await dialog().getByRole('combobox', {name: '所属轮次', exact: true}).getAttribute('data-value') === '', 'Backfill must not inherit the current run')
   await dialog().locator('.watch-time-field > summary').click()
-  await dialog().getByRole('combobox', {name: '时间精度', exact: true}).selectOption('year')
+  await choose(dialog().getByRole('combobox', {name: '时间精度', exact: true}), 'year')
   await dialog().getByRole('textbox', {name: '观看日期', exact: true}).fill('2018')
   await page.keyboard.press('Escape')
   await page.getByRole('button', {name: '补录', exact: true}).click()

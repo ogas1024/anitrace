@@ -2,6 +2,8 @@
 
 这是正式版目标；当前示范覆盖范围见 STATUS。沿用 [产品定位](01-product.md)，不要把这里演变成另一套产品需求。截图和现有 CSS 是实现起点，不是永远不能改变的设计系统。
 
+2026-10-27 共享图标与控件已落实，后续页面先复用[第 8 节](#8-共享控件与图标2026-10-27)，当前截图与本轮验证见[自审](reviews/unified-ui-controls-2026-10-27.md)。
+
 ## 1. 布局与内容
 
 | 区域 | 必须保留 | 不应出现 |
@@ -125,3 +127,24 @@
 - “集数”和“观看历程”为两种视图。历程只有零次／一次时直接显示日期轴，不渲染轮次标题或外层折叠按钮；两次以上才分组，补录的单条整部完成直接显示摘要。日期未知记录直接位于有日期记录之后，无需切换视图；总历史同日多次独立完成不合并。来源／录入时间／修正藏在事件更多入口。
 - 日历辅助定位明确观看日期，桌面侧栏／手机展开；月／年／范围／未知不伪装成某日，不从单页统计整月。热力图与打卡指标未实现。
 - 历史补录默认独立且时间未知；选择已知轮次必须明确，不把历史补录结束当前轮。快捷操作关闭取消尚未提交内容；完整补录／修正编辑器仍保留 Escape 草稿。
+
+## 8. 共享控件与图标（2026-10-27）
+
+当前实现使用 Lucide 图标＋Base UI 无样式交互组件；不套用组件库默认主题。风格参考 Forward／SenPlayer／VidHub：系统字体、石墨／雾白面板、克制的蓝灰强调色、轻线条、清楚的选中与焦点反馈，主要颜色来自海报。
+
+| 需求 | 唯一入口 | 行为与限制 |
+|---|---|---|
+| 图标 | `frontend/src/components/Icon.tsx` | Lucide 显式按需导入，24px 设计网格、1.65 线宽、currentColor；新名字在适配器登记，页面不画 SVG、不混图标源 |
+| 选择 | `components/ui/Select.tsx` | Base UI Select；value/options/onValueChange；标签、键盘、禁用、必选、选中勾。五态／分类用 collectionOptions 共用文字与图标 |
+| 文本／备注／日期输入 | `components/ui/Input.tsx` | Input／Textarea 保留原生语义、ref、required、自动填充与日期输入；外框和焦点由共享样式控制 |
+| 多选项 | `components/ui/Checkbox.tsx` | Base UI Checkbox，放在可点击的文字 label 内；表示一个表单选择 |
+| 立即生效偏好 | `components/ui/Switch.tsx` | Base UI Switch；服务端偏好只有确认成功才改变，失败保留已确认值 |
+| 可空数字 | `components/ui/NumberField.tsx` | Base UI NumberField；支持加减、键盘与直接编辑，保持 number/null；调用方验证关联范围 |
+| 按钮 | `.button`／`.text-button`／`.icon-button` | 复用既有主／次／文字／图标按钮；图标按钮有名称和约 44px 点击区域，不为单页另画外观 |
+| 控件样式 | `components/ui/controls.css` | 共享圆角／边框／填充／选中／动效 tokens，深浅色同时维护；新页面不在局部硬编码一套颜色 |
+
+复杂控件只在 ui 目录导入 Base UI，其他页面只使用本表入口。`uiConventions.test.ts` 随 `pnpm test` 检查图标源与控件入口；视觉和交互仍须实际浏览器验收。
+
+Select 在原生对话框内必须将 portal 放入同一 dialog；不能为了能看见而只提高 body 浮层的 z-index。内部菜单的 Escape 先关闭菜单、回焦选择框；再次 Escape 才遵守编辑器关闭与草稿规则。调用方显式传 disabled，不能假设原生 fieldset 会禁用 span 形式的开关／复选。选择引出新的确认框时，回焦目标必须是持久触发控件，不能保存临时 option。
+
+登录、设置、搜索、资源、关联、补录与时间表单均复用这些入口。字段仍保留原来的数据校验、未知时间与保存失败边界。本轮截图和可复现验证见[统一控件自审](reviews/unified-ui-controls-2026-10-27.md)。
