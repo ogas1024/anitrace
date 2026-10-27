@@ -269,6 +269,9 @@ class Collections:
 
     def _existing(self, key, digest):
         with self.database.sessions() as session:
+            from app.db.models import HistoryImportRequest
+            if session.get(HistoryImportRequest, key):
+                raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于历史导入。')
             operation = session.scalar(select(Operation).where(Operation.request_key == key))
             if operation:
                 if operation.payload_hash != digest:

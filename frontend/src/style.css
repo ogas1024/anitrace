@@ -344,6 +344,14 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .settings-page section { padding: 20px 0 28px; border-bottom: 1px solid var(--line); }
 .settings-page h2 { font-size: 18px; font-weight: 550; }
 .settings-page .connection-statuses { max-width: none; }
+.history-import-preview { margin-top: 22px; }
+.history-import-list { list-style: none; padding: 0; margin: 16px 0; }
+.history-import-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.history-import-list a { min-width: 0; overflow-wrap: anywhere; }
+.history-import-list span { flex-shrink: 0; font-size: 12px; }
+@media (max-width: 420px) {
+  .history-import-list li { flex-direction: column; gap: 4px; }
+}
 .preference-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; font-size: 14px; }
 @media (max-width: 600px) {
   .login-page { padding: 30px 24px; gap: 32px; }

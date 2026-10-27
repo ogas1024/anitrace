@@ -1,7 +1,7 @@
 {
   "format_version": 2,
   "exported_at": "2026-10-24T08:00:00Z",
-  "bangumi_user_id": null,
+  "bangumi_user_id": 42,
   "preferences": {
     "show_ratings": false
   },
@@ -106,6 +106,39 @@
       }
     ],
     "resume_points": [],
-    "mutations": []
+    "mutations": [],
+    "imports": [
+      {
+        "id": "20000000-0000-4000-8000-000000000002",
+        "created_at": "2026-10-24T07:15:00Z",
+        "result_body": {
+          "import_id": "20000000-0000-4000-8000-000000000002",
+          "local_result": "saved",
+          "created": 1,
+          "kept": 0,
+          "covered": 0
+        }
+      }
+    ],
+    "import_identities": [
+      {
+        "account_id": "42",
+        "work_id": "6a159d80-58cd-4eab-9fbc-8c918c6c12d8",
+        "import_id": "20000000-0000-4000-8000-000000000002"
+      }
+    ],
+    "import_requests": [
+      {
+        "request_key": "20000000-0000-4000-8000-000000000004",
+        "import_id": "20000000-0000-4000-8000-000000000002",
+        "result_body": {
+          "import_id": "20000000-0000-4000-8000-000000000002",
+          "local_result": "saved",
+          "created": 1,
+          "kept": 0,
+          "covered": 0
+        }
+      }
+    ]
   }
 }

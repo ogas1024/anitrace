@@ -111,6 +111,6 @@ Content-Type: application/json
 
 Web 与受信任 Agent 继续共用 [04 第 7 节](04-api.md#7-观看记录-api-目标分阶段实现) 的普通 REST。Agent 可显式补录／修正历史、设置续看点、开启再次观看、确认本轮完成或同步集状态；不得把用户说“以前看过”解释成今天看完。操作的 WatchTime／来源／远端副作用必须清楚，复用幂等键和只读恢复。
 
-2026-10-27 H00 已补齐 [核心请求／响应准备契约](04-api.md#8-h00-核心请求与响应准备契约)，含分页、预览过期、批次限制与错误。H01 已实现认证 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已接通 watch-actions、章节快照／专用写回与 sync_episode=true。同步集记录需 expected_episode_revision，本地保存与 remote_operation_id／remote_error 分开检查；imports 仍未实现；现用实例未升级，开发入口以生成 OpenAPI 为准。
+2026-10-27 H00 已补齐 [核心请求／响应准备契约](04-api.md#8-h00-核心请求与响应准备契约)，含分页、预览过期、批次限制与错误。H01 已实现认证 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已接通 watch-actions、章节快照／专用写回与 sync_episode=true。同步集记录需 expected_episode_revision，本地保存与 remote_operation_id／remote_error 分开检查；H04 已发布 bangumi_baseline 的 imports preview／apply 与本地预览分页，apply 使用 Idempotency-Key；导入不写远端，结果丢失时以原 preview_id／原键显式恢复；现用实例未升级，开发入口以生成 OpenAPI 为准。
 
 “本地已保存”与“Bangumi 已同步”分别报告；补录默认不写远端，执行组合动作才按其明确语义改条目。禁止直接改数据库、依赖私有时间线或通过重置已看集制造多刷记录。Emby 专用入站认证不使用普通 Agent token，也不扩展成通用 Webhook／MCP 平台。历史读写不是允许 Agent 自行修改真实服务的授权。

@@ -2,14 +2,16 @@
 import json
 
 from app.api.history_schemas import PortableHistory, bounds
-from app.db.models import HistoryMutation, Operation, ResumePoint, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun
+from app.db.models import (HistoryImport, HistoryImportIdentity, HistoryImportRequest,
+    HistoryMutation, Operation, ResumePoint, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun)
 
 TABLES = {'episodes': WatchEpisode, 'baselines': WatchBaseline, 'runs': WatchRun,
           'records': WatchRecord, 'resume_points': ResumePoint, 'mutations': HistoryMutation, 'intents': WatchIntent}
+IMPORT_TABLES = {'imports': HistoryImport, 'import_identities': HistoryImportIdentity, 'import_requests': HistoryImportRequest}
 
 
 def empty_history():
-    return {key: [] for key in TABLES}
+    return {key: [] for key in TABLES | IMPORT_TABLES}
 
 
 def validate_history(value, work_ids):
@@ -17,7 +19,8 @@ def validate_history(value, work_ids):
     maps = {}
     all_ids = set()
     current, baseline_works, anchors, terminals, starts = set(), set(), set(), {}, set()
-    for key, rows in value.items():
+    for key in TABLES:
+        rows = value[key]
         id_field = 'episode_id' if key == 'episodes' else 'request_key' if key == 'mutations' else 'id'
         maps[key] = {}
         for row in rows:
@@ -175,13 +178,38 @@ def validate_history(value, work_ids):
                                 or snapshot['revision'] > target['revision']
                                 or intent[field + '_id'] != snapshot['id']):
                             raise ValueError('Invalid intention result reference')
+    imports, identities, associations, request_keys = {}, set(), set(), set(maps['mutations']) | keys
+    for row in value['imports']:
+        result = row['result_body']
+        if (row['id'] in all_ids or row['id'] in imports or result['import_id'] != row['id']
+                or result['local_result'] != 'saved' or result['created'] + result['kept'] + result['covered'] > 10000):
+            raise ValueError('Invalid import identity or result')
+        imports[row['id']] = row
+    for row in value['import_identities']:
+        identity = row['account_id'], row['work_id']
+        if identity in identities or row['work_id'] not in work_ids or row['import_id'] not in imports:
+            raise ValueError('Invalid import suppression identity')
+        identities.add(identity)
+        associations.add((row['import_id'], row['work_id']))
+    for row in value['import_requests']:
+        job = imports.get(row['import_id'])
+        result = row['result_body']
+        if (row['request_key'] in request_keys or job is None or result['import_id'] != row['import_id']
+                or dict(result, local_result='saved') != job['result_body']):
+            raise ValueError('Invalid import receipt')
+        request_keys.add(row['request_key'])
+    # Pre-H04 v2 files may contain a standalone imported baseline source; keep them readable.
+    for row in value['baselines']:
+        import_id = row['source']['import_id']
+        if import_id in imports and (import_id, row['work_id']) not in associations:
+            raise ValueError('Missing baseline import suppression')
     return value
 
 
 def export_history(connection):
     result = empty_history()
     json_fields = {'watch_time', 'start_time', 'end_time', 'source', 'result_body', 'payload', 'episode_results'}
-    for key, model in TABLES.items():
+    for key, model in (TABLES | IMPORT_TABLES).items():
         for raw in connection.execute(f'SELECT * FROM {model.__tablename__} ORDER BY 1'):
             row = dict(raw)
             for field in json_fields & row.keys():
@@ -197,7 +225,7 @@ def export_history(connection):
 
 
 def import_history(session, value):
-    for key, model in TABLES.items():
+    for key, model in (TABLES | IMPORT_TABLES).items():
         for raw in value[key]:
             row = dict(raw)
             if key == 'baselines':

@@ -279,6 +279,40 @@ class HistoryMutation(Base):
     result_body: Mapped[dict] = mapped_column(JSON)
 
 
+class HistoryImport(Base):
+    __tablename__ = 'history_imports'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(40))
+    result_body: Mapped[dict] = mapped_column(JSON)
+
+
+class HistoryImportIdentity(Base):
+    """Permanent Bangumi baseline suppression, including covered/retracted history."""
+    __tablename__ = 'history_import_identities'
+    account_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), primary_key=True)
+    import_id: Mapped[str] = mapped_column(ForeignKey('history_imports.id'))
+
+
+class HistoryImportRequest(Base):
+    __tablename__ = 'history_import_requests'
+    request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    import_id: Mapped[str] = mapped_column(ForeignKey('history_imports.id'))
+    result_body: Mapped[dict] = mapped_column(JSON)
+
+
+class HistoryImportPreview(Base):
+    """Disposable, local snapshot. Never portable or an outbound work queue."""
+    __tablename__ = 'history_import_previews'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(200))
+    snapshot_hash: Mapped[str] = mapped_column(String(64))
+    history_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[str] = mapped_column(String(40), index=True)
+    items: Mapped[list] = mapped_column(JSON)
+    counts: Mapped[dict] = mapped_column(JSON)
+
+
 class EpisodeSnapshot(Base):
     __tablename__ = 'episode_snapshots'
     __table_args__ = (CheckConstraint('revision >= 1'),)

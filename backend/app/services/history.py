@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.errors import ApiError
 from app.api import history_schemas as dto
-from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryMutation, ResumePoint, WatchBaseline,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportRequest, HistoryMutation, ResumePoint, WatchBaseline,
                            WatchEpisode, WatchRecord, WatchRun, Work)
 from app.services.resources import utc_now
 
@@ -170,7 +170,7 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
         if existing:
             return existing
         from app.db.models import Operation, WatchIntent
-        if session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+        if session.get(HistoryImportRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
                 select(WatchIntent.id).where(WatchIntent.request_key == key)):
             raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         if action in {'patch_record', 'retract'}:
@@ -190,7 +190,7 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
         existing = previous(session, key, digest)
         if existing:
             return existing
-        if session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+        if session.get(HistoryImportRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
                 select(WatchIntent.id).where(WatchIntent.request_key == key)):
             raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         result = dto.MutationResult(local_result='saved').model_dump(mode='json')

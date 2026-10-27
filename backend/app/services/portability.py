@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 from app.api.schemas import ResourceInput
-from app.db.models import (CollectionSnapshot, EpisodeSnapshot, LoginSession, MediaBinding,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportPreview, LoginSession, MediaBinding,
                            MediaObservation, Operation, Preference, ProviderState, ResourceNote, Work)
 from app.db.session import BACKEND_ROOT, Database, migration_config
 from app.services.resources import utc_now
@@ -275,6 +275,7 @@ def restore_database(source: Path, output: Path) -> None:
                 session.execute(delete(LoginSession))
                 session.execute(delete(MediaObservation))
                 session.execute(delete(EpisodeSnapshot))
+                session.execute(delete(HistoryImportPreview))
                 for state in session.scalars(select(ProviderState)):
                     state.config_fingerprint = None
                     state.last_success_at = None

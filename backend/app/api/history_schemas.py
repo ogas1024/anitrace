@@ -334,6 +334,52 @@ class PortableMutation(StrictModel):
     result_body: MutationResult
 
 
+class ImportCounts(StrictModel):
+    create_baseline: Annotated[int, Field(ge=0, le=10000)]
+    keep_existing: Annotated[int, Field(ge=0, le=10000)]
+    covered_by_history: Annotated[int, Field(ge=0, le=10000)]
+
+
+class ImportResult(StrictModel):
+    import_id: Id
+    local_result: Literal['saved', 'unchanged']
+    created: Annotated[int, Field(ge=0, le=10000)]
+    kept: Annotated[int, Field(ge=0, le=10000)]
+    covered: Annotated[int, Field(ge=0, le=10000)]
+
+
+class PortableImport(StrictModel):
+    id: Id
+    created_at: Timestamp
+    result_body: ImportResult
+
+
+class PortableImportIdentity(StrictModel):
+    account_id: Annotated[str, Field(pattern=r'^[1-9][0-9]*$', max_length=200)]
+    work_id: Id
+    import_id: Id
+
+
+class PortableImportRequest(StrictModel):
+    request_key: Id
+    import_id: Id
+    result_body: ImportResult
+
+
+class ImportPreviewInput(StrictModel):
+    source: Literal['bangumi_baseline']
+    mode: Literal['preview']
+
+
+class ImportApplyInput(StrictModel):
+    source: Literal['bangumi_baseline']
+    mode: Literal['apply']
+    preview_id: Id
+
+
+ImportInput = Annotated[ImportPreviewInput | ImportApplyInput, Field(discriminator='mode')]
+
+
 class PortableHistory(StrictModel):
     episodes: list[EpisodeIdentity]
     baselines: list[Baseline]
@@ -342,6 +388,9 @@ class PortableHistory(StrictModel):
     resume_points: list[ResumePoint]
     mutations: list[PortableMutation]
     intents: list['PortableIntent'] = Field(default_factory=list)
+    imports: list[PortableImport] = Field(default_factory=list)
+    import_identities: list[PortableImportIdentity] = Field(default_factory=list)
+    import_requests: list[PortableImportRequest] = Field(default_factory=list)
 
 
 class WorkSummary(StrictModel):
@@ -350,6 +399,21 @@ class WorkSummary(StrictModel):
     name: str
     name_cn: str
     image_url: str | None
+
+
+class ImportItem(StrictModel):
+    work: WorkSummary
+    action: Literal['create_baseline', 'keep_existing', 'covered_by_history']
+
+
+class ImportPreview(StrictModel):
+    preview_id: Id
+    expires_at: Timestamp
+    counts: ImportCounts
+    items: list[ImportItem]
+    total: int
+    limit: int
+    offset: int
 
 
 class TimelineRecord(Record):

@@ -260,7 +260,7 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
 
-H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已新增 watch-actions、episodes／episode-collection 与 sync_episode=true 的独立远端结果；imports／events 仍为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
+H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已新增 watch-actions、episodes／episode-collection 与 sync_episode=true 的独立远端结果；H04 已发布 bangumi_baseline 的 imports 预览／应用与分页；events／Emby 导入仍为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
 
 ### 分页、认证与异常
 
@@ -273,7 +273,7 @@ H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)
 
 ## 8. H00 核心请求与响应准备契约
 
-日期 2026-10-27；用于 H01–H04 分阶段实现。H01 已发布上一节列明的本地路由；H02 已在生成 OpenAPI 发布 watch-actions、episodes／episode-collection 与 sync_episode=true；imports 仍为目标。章节同步必须同时提供 expected_episode_revision；本地历史的 201 不表示远端成功，remote_error 是可空错误码，详情查询 remote_operation_id。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
+日期 2026-10-27；用于 H01–H04 分阶段实现。H01 已发布上一节列明的本地路由；H02 已在生成 OpenAPI 发布 watch-actions、episodes／episode-collection 与 sync_episode=true；H04 已发布 bangumi_baseline imports。章节同步必须同时提供 expected_episode_revision；本地历史的 201 不表示远端成功，remote_error 是可空错误码，详情查询 remote_operation_id。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
 
 ### 时间、列表与章节 DTO
 
@@ -333,13 +333,13 @@ H01 补录关联轮次的 work_completed 会在同一事务结束该本地轮次
 
 ### Bangumi 基线预览与应用
 
-POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 preview 或 apply；Emby 分支留 H05。
+POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 preview 或 apply；H04 已本地实现，Emby 分支留 H05。preview 是只读业务预览，不要求 Idempotency-Key；apply 必须提供。两者均受业务认证和浏览器 CSRF 保护。
 
 ```json
 {"source":"bangumi_baseline","mode":"preview"}
 ```
 
-预览只读最近成功的本地完整收藏快照，返回 200 `{preview_id,expires_at,counts,items,total,limit,offset}`。默认展示前 24 项，读取后续页使用 `GET /history/imports/{preview_id}?limit=24&offset=24`，纯本地、相同认证。候选为 present+completed；结果逐项标记 create_baseline/keep_existing/covered_by_history，不把有明确完成记录的作品补成第二次；已有导入身份仍阻止重复入账，不通过重导入还原已撤销记录。预览总候选最多 10000，超限整体拒绝，不截断冒充全量。
+预览只读最近成功的本地完整收藏快照，返回 200 `{preview_id,expires_at,counts,items,total,limit,offset}`。默认展示前 24 项，读取后续页使用 `GET /history/imports/{preview_id}?limit=24&offset=24`，纯本地、相同认证。候选为 present+completed；结果逐项标记 create_baseline/keep_existing/covered_by_history，不把有明确完成记录的作品补成第二次；已有导入身份仍阻止重复入账，不通过重导入还原已撤销记录；已有被撤销的整部完成也列为 covered_by_history，避免换成推断基线。items 为 `{work:WorkSummary,action}`，counts 为 `{create_baseline,keep_existing,covered_by_history}`；keep_existing 包括长期导入身份已存在的跳过项。预览总候选最多 10000，超限整体拒绝，不截断冒充全量。
 
 预览存储源账户数字身份、完整快照指纹、候选 work/revision 与本地历史 revision，15 分钟过期。counts 与分页 items 来自同一预览；不返回账号 token。apply 不接受客户端候选列表或日期，必须带原 preview_id 和 Idempotency-Key：
 
@@ -347,7 +347,7 @@ POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 
 {"source":"bangumi_baseline","mode":"apply","preview_id":"10000000-0000-4000-8000-000000000001"}
 ```
 
-已完成同步且账户身份相同才可预览；恢复后未重建基线返回 SYNC_REQUIRED。过期返回 409 PREVIEW_EXPIRED，账户／收藏／历史变动返回 409 PREVIEW_STALE，重新预览。apply 在短事务中再次核对并整体写本地未知日期基线，200 `{import_id,local_result,created,kept,covered}`；途中失败整体回滚。同键成功重读优先于过期检查，长期唯一 `(source,account,work)` 再兜底；不同键重放已用 preview 返回原 import 的 unchanged，不重新导入。预览与应用零远端写，不因过期自动刷新或重试。超过此有界事务规模后另据实调整，不先引入后台队列。
+已完成同步且账户身份相同才可预览；恢复后未重建基线返回 SYNC_REQUIRED。过期返回 409 PREVIEW_EXPIRED，账户／收藏／历史变动返回 409 PREVIEW_STALE，重新预览。apply 在短事务中再次核对并整体写本地未知日期基线，200 `{import_id,local_result,created,kept,covered}`；途中失败整体回滚。同键成功重读优先于过期检查，长期唯一 `(source,account,work)` 再兜底；不同键重放已用 preview 返回原 import 的 unchanged，不重新导入。预览与应用零远端写，不因过期自动刷新或重试。纯本地丢响应由用户显式提交原 preview_id 与原键取回回执；刷新页面不自动 POST。回执在 JSON／SQLite 恢复后仍可读取，不要求预览仍存在；未应用预览不导出，SQLite 恢复也清除。超过此有界事务规模后另据实调整，不先引入后台队列。
 
 ### 错误 DTO 与恢复
 

@@ -10,6 +10,7 @@ import { integrationsQuery } from '../api/integrations'
 import { readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
 
 import { Switch } from '../components/ui/Switch'
+import { HistoryImport } from '../components/HistoryImport'
 
 interface Preferences {show_ratings: boolean}
 
@@ -75,7 +76,8 @@ function ProductionSettingsPage() {
       {operation.data && <p role="status">{operation.data.state === 'succeeded' ? '刷新已完成，请查看对应收藏或入库结果。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : '正在刷新…'}</p>}
       {(sync.error || operation.error) && <p className="notice error" role="alert">{(sync.error ?? operation.error)?.message}</p>}
     </section>
-    <section><h2>数据导出</h2><p className="subtle">保存收藏快照、当前资源、媒体关联和展示偏好。</p>
+    <HistoryImport />
+    <section><h2>数据导出</h2><p className="subtle">保存收藏、观看经历、当前资源、媒体关联和展示偏好。</p>
       <Button variant="secondary" className="button secondary" disabled={exporting} onClick={async () => {
         if (exporting) return
         setExporting(true); setExportError(''); setExported(false)

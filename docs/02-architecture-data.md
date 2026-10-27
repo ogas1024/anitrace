@@ -121,7 +121,7 @@ SQLite 备份负责原样恢复；版本化 JSON 负责跨实现迁移，两者�
 
 产品语义以 [19](19-watching-history.md) 为准。核心记录只依赖 work／Bangumi 章节身份与本地数据；Emby 身份、映射、事件和媒体绑定均不得成为手动记录的必填项。下表是分阶段逻辑职责，核心表在 H00/H01 固定，Emby 证据／映射在可选 H05 增加，不提前引入通用事件溯源框架。允许日后彻底更换模型，验证语义迁移即可。
 
-2026-10-27 的 H00 开发准备已固定核心协议、请求与约束，见 [04](04-api.md#8-h00-核心请求与响应准备契约) 和[准备记录](reviews/h00-history-preparation-2026-10-27.md)。H01 已新增 `0005_watch_history`，实现下述核心表与最小核验章节身份；H02 在 `0006_watching_actions` 新增 `watch_intents`／`episode_snapshots`、收藏轻提示和 provider 的章节写入安全锁，扩展 operations 约束；自动采集／映射仍待后续阶段。现用库未升级，证据见[H01 自审](reviews/h01-history-foundation-2026-10-27.md)。
+2026-10-27 的 H00 开发准备已固定核心协议、请求与约束，见 [04](04-api.md#8-h00-核心请求与响应准备契约) 和[准备记录](reviews/h00-history-preparation-2026-10-27.md)。H01 已新增 `0005_watch_history`，实现下述核心表与最小核验章节身份；H02 在 `0006_watching_actions` 新增 `watch_intents`／`episode_snapshots`、收藏轻提示和 provider 的章节写入安全锁，扩展 operations 约束；H04 在 `0007_history_imports` 增加基线导入表；自动采集／映射仍待后续阶段。现用库未升级，证据见[H01 自审](reviews/h01-history-foundation-2026-10-27.md)。
 
 | 数据 | 最低约束与归属 |
 |---|---|
@@ -169,3 +169,9 @@ recorded_at／修正时间是独立的精确 UTC 时间。精确观看按展示�
 - `history_mutations` 全局唯一 request key，保存规范化输入摘要及稳定结果关联；涵盖创建、修正、撤销和导入应用，JSON 往返须保留最小去重身份，24 小时后同键仍不重建历史。与普通 Operation 的可清理结果分开；撤销行保留身份和 revision，不硬删除。
 - 同一 run 只有一个有效 work_completed 依据；其余重复完成请求返回原依据或冲突，不增加次数。无 run 的两次明确完成可分别记录，不以同集／同日去重。修改关联使其违反此约束时拒绝整次修改。
 - 本地写事务覆盖事实、revision、去重身份和派生进度；HTTP 在事务之外。H01 已同期交付完整 v2 导出／v1 读取器／备份恢复；H02 已增加观看组合动作和章节状态快照：意图、事实和创建键同事务落盘，网络在事务外，共享收藏协调锁；待确认开轮不进入时间线。先不增加 Emby 事件／映射表。
+
+### H04 基线导入持久化
+
+`history_import_previews` 保存 15 分钟有效的账户身份、完整收藏／历史指纹、冻结候选与汇总，不含凭据。过期后释放候选正文并保留过期身份；不进入 JSON，SQLite 恢复清除。`history_imports` 保存整体结果，`history_import_identities` 以 Bangumi 账户／work 形成长期唯一抑制，`history_import_requests` 保存原请求回执。四者没有远端工作队列语义。
+
+preview／apply 都在本地事务中核对；apply 用 BEGIN IMMEDIATE 串行核验、整体写基线／身份／回执。指纹覆盖所有收藏 revision／身份及历史对象 revision，失败整笔回滚；网络请求数为零。已有整部完成（含撤销依据）不生成推断基线；重复导入不覆盖人工日期，基线不计入 viewings。已应用导入及请求／抑制关系随 v2 可迁移。

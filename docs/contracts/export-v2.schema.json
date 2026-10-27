@@ -1473,6 +1473,27 @@
           },
           "title": "Intents",
           "type": "array"
+        },
+        "imports": {
+          "items": {
+            "$ref": "#/$defs/PortableImport"
+          },
+          "title": "Imports",
+          "type": "array"
+        },
+        "import_identities": {
+          "items": {
+            "$ref": "#/$defs/PortableImportIdentity"
+          },
+          "title": "Import Identities",
+          "type": "array"
+        },
+        "import_requests": {
+          "items": {
+            "$ref": "#/$defs/PortableImportRequest"
+          },
+          "title": "Import Requests",
+          "type": "array"
         }
       },
       "required": [
@@ -2142,6 +2163,123 @@
         "media"
       ],
       "title": "WorkCard",
+      "type": "object"
+    },
+    "ImportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "import_id": {
+          "title": "Import Id",
+          "type": "string"
+        },
+        "local_result": {
+          "enum": [
+            "saved",
+            "unchanged"
+          ],
+          "title": "Local Result",
+          "type": "string"
+        },
+        "created": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Created",
+          "type": "integer"
+        },
+        "kept": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Kept",
+          "type": "integer"
+        },
+        "covered": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Covered",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "import_id",
+        "local_result",
+        "created",
+        "kept",
+        "covered"
+      ],
+      "title": "ImportResult",
+      "type": "object"
+    },
+    "PortableImport": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "result_body": {
+          "$ref": "#/$defs/ImportResult"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "result_body"
+      ],
+      "title": "PortableImport",
+      "type": "object"
+    },
+    "PortableImportIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "maxLength": 200,
+          "pattern": "^[1-9][0-9]*$",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "import_id": {
+          "title": "Import Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "work_id",
+        "import_id"
+      ],
+      "title": "PortableImportIdentity",
+      "type": "object"
+    },
+    "PortableImportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "title": "Request Key",
+          "type": "string"
+        },
+        "import_id": {
+          "title": "Import Id",
+          "type": "string"
+        },
+        "result_body": {
+          "$ref": "#/$defs/ImportResult"
+        }
+      },
+      "required": [
+        "request_key",
+        "import_id",
+        "result_body"
+      ],
+      "title": "PortableImportRequest",
       "type": "object"
     }
   }
