@@ -121,6 +121,139 @@ def operation(client, response):
     return client.get(f'/api/v1/operations/{key}').json()
 
 
+def complete_through(client, work_id, episode_id, *, run=None, sync=True, key=None, revision=0, episode_revision=None):
+    if episode_revision is None:
+        episode_revision = chapters(client, work_id).json()['episode_revision']
+    return write(client, 'PUT', f'/works/{work_id}/resume-point', {
+        'run_id': run['id'] if run else None, 'episode_id': episode_id, 'position_seconds': None,
+        'expected_revision': revision, 'complete_through': True, 'sync_episode': sync,
+        'expected_episode_revision': episode_revision}, key)
+
+
+def test_cumulative_completion_uses_all_actual_chapters_and_preserves_dates(watching):
+    app, client, work_id, up = watching
+    up.episodes += [up.chapter(105, 0, 2, 3), up.chapter(106, 0, 4, 0), up.chapter(107, 0, 9, 0)]
+    up.page_size = 2
+    run = action(client, work_id, 'rewatch').json()['run']
+    page = chapters(client, work_id, limit=1).json()
+    assert len(page['items']) == 1 and page['total'] == 6
+    known = write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'episode_completed', 'episode_id': 105, 'run_id': run['id'], 'watch_time': wt()}).json()['record']
+    key = str(uuid4())
+    result = complete_through(client, work_id, 102, run=run, key=key, episode_revision=page['episode_revision'])
+    assert result.status_code == 201, result.text
+    assert operation(client, result)['state'] == 'succeeded'
+    current = chapters(client, work_id).json()['items']
+    assert {ep['episode_id'] for ep in current if ep['run_completed']} == {101, 105, 106, 102}
+    assert {ep['episode_id'] for ep in current if ep['episode_status'] == 'completed'} == {101, 105, 106, 102}
+    assert next(ep for ep in current if ep['episode_id'] == 103)['episode_status'] == 'wish'
+    with app.state.database.sessions() as session:
+        rows = list(session.scalars(select(WatchRecord).where(WatchRecord.kind == 'episode_completed')))
+        assert len(rows) == 4
+        assert next(r for r in rows if r.id == known['id']).watch_time == wt()
+        assert all(r.watch_time == {'precision': 'unknown'} for r in rows if r.id != known['id'])
+    before = len(up.writes)
+    replay = complete_through(client, work_id, 102, run=run, key=key, episode_revision=page['episode_revision'])
+    assert replay.json() == result.json() and len(up.writes) == before
+    # Moving the anchor backwards never clears later completions or duplicates facts.
+    assert complete_through(client, work_id, 105, run=run, revision=1).status_code == 200
+    assert client.get(f'/api/v1/works/{work_id}/watching').json()['run_progress'] == [
+        {'run_id': run['id'], 'completed_episode_count': 4}]
+    assert up.status == 3  # No implicit whole-work completion.
+
+
+def test_cumulative_completion_is_local_first_and_specials_have_separate_scope(watching):
+    app, client, work_id, up = watching
+    up.episodes += [up.chapter(105, 1, 2, 0), up.chapter(106, 1, 3, 0)]
+    revision = chapters(client, work_id).json()['episode_revision']
+    app.state.collections.provider = None
+    before = len(up.requests)
+    result = complete_through(client, work_id, 105, sync=False, episode_revision=revision)
+    assert result.status_code == 201 and result.json()['remote_operation_id'] is None
+    assert len(up.requests) == before
+    episodes = chapters(client, work_id).json()['items']
+    assert {ep['episode_id'] for ep in episodes if ep['run_completed']} == {103, 105}
+    assert client.get(f'/api/v1/works/{work_id}/watching').json()['current_run'] is None
+    assert client.get('/api/v1/timeline').json()['total'] == 0
+    result = complete_through(client, work_id, 102, revision=1, episode_revision=revision)
+    assert result.status_code == 200 and result.json()['remote_error'] == 'NOT_CONFIGURED'
+    assert operation(client, result)['local_result'] == 'saved'
+    with app.state.database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(WatchRecord)) == 4
+
+
+def test_cumulative_completion_revision_conflicts_are_atomic(watching):
+    app, client, work_id, up = watching
+    revision = chapters(client, work_id).json()['episode_revision']
+    result = complete_through(client, work_id, 102, episode_revision=revision + 1)
+    assert result.status_code == 409
+    with app.state.database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(WatchRecord)) == 0
+    assert not up.writes
+    result = complete_through(client, work_id, 102, episode_revision=revision, revision=1)
+    assert result.status_code == 409
+    assert not up.writes
+
+
+def test_cumulative_completion_lost_response_keeps_facts_and_recovers_readonly(watching, tmp_path):
+    app, client, work_id, up = watching
+    run = action(client, work_id, 'rewatch').json()['run']
+    revision = chapters(client, work_id).json()['episode_revision']
+    up.failure = 'lost'
+    result = complete_through(client, work_id, 102, run=run, episode_revision=revision)
+    assert result.status_code == 201 and operation(client, result)['state'] == 'uncertain'
+    writes = len(up.writes)
+    up.failure, up.unreadable = None, False
+    app.state.collections.confirm_pending(automatic=False)
+    assert operation(client, result)['state'] == 'succeeded' and len(up.writes) == writes
+    document = export_database(app.state.database.path)
+    imported = tmp_path / 'cumulative-import.sqlite3'
+    import_document(document, imported)
+    restored = export_database(imported)
+    assert restored['history']['records'] == document['history']['records']
+    assert restored['history']['resume_points'] == document['history']['resume_points']
+    assert len(restored['history']['records']) == 3  # start + two unknown-date completions
+
+
+def test_cumulative_completion_crosses_ui_and_transport_pages(watching, tmp_path):
+    app, client, work_id, up = watching
+    up.episodes = [up.chapter(1000 + i, 0, i, 0) for i in range(1, 152)]
+    page = chapters(client, work_id, limit=100).json()
+    result = complete_through(client, work_id, 1151, episode_revision=page['episode_revision'])
+    assert result.status_code == 201, result.text
+    assert operation(client, result)['state'] == 'succeeded'
+    assert [len(json.loads(req.content)['episode_id']) for req in up.writes] == [100, 51]
+    assert len(operation(client, result)['episode_results']) == 151
+    with app.state.database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(WatchRecord)) == 151
+    import_document(export_database(app.state.database.path), tmp_path / 'many-chapters.sqlite3')
+
+
+@pytest.mark.parametrize('after,failure,confirmed', [(0, 'lost', 100), (1, 'reject', 100), (1, 'lost', 151)])
+def test_cumulative_batch_failure_never_dispatches_remaining_or_retries(watching, after, failure, confirmed):
+    app, client, work_id, up = watching
+    up.episodes = [up.chapter(1000 + i, 0, i, 0) for i in range(1, 152)]
+    revision = chapters(client, work_id).json()['episode_revision']
+    def fail_selected_batch(request):
+        if request.method != 'GET' and len(up.writes) == after:
+            up.failure = failure
+        return up(request)
+    app.state.collections.provider = Bangumi('synthetic', 'fixture/AniTrace/0.1',
+        transport=httpx.MockTransport(fail_selected_batch), sleep=lambda _: None)
+    result = complete_through(client, work_id, 1151, episode_revision=revision)
+    assert result.status_code == 201 and operation(client, result)['state'] == 'uncertain'
+    count = len(up.writes)
+    assert count == after + 1
+    up.unreadable, up.failure = False, None
+    app.state.collections.confirm_pending(automatic=False)
+    op = operation(client, result)
+    assert op['state'] == ('succeeded' if confirmed == 151 else 'failed')
+    assert sum(row['state'] == 'confirmed' for row in op['episode_results']) == confirmed
+    assert len(up.writes) == count
+    with app.state.database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(WatchRecord)) == 151
+
+
 def test_rewatch_pause_resume_finish_and_ordinary_status_are_distinct(watching):
     app,client,work_id,up = watching
     assert chapters(client,work_id).json()['items'][1]['sort'] == 8.5

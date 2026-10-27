@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.errors import ApiError
 from app.api import history_schemas as dto
-from app.db.models import (CollectionSnapshot, HistoryMutation, ResumePoint, WatchBaseline,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryMutation, ResumePoint, WatchBaseline,
                            WatchEpisode, WatchRecord, WatchRun, Work)
 from app.services.resources import utc_now
 
@@ -146,8 +146,8 @@ def prepare_episode(database, collections, work_id, episode_id):
 
 def mutate(database, collections, action, target, value, key):
     try:
-        if action == 'record' and value.sync_episode:
-            return collections.watching.record_and_sync(target, value, key)
+        if action in {'record', 'resume'} and value.sync_episode:
+            return collections.watching.record_and_sync(target, value, key, action=action)
         return _mutate(database, collections, action, target, value, key)
     except IntegrityError:
         raise ApiError(409, 'HISTORY_CONFLICT', '观看依据或关联已存在冲突，请刷新后确认。') from None
@@ -157,6 +157,10 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
     payload = value.model_dump(mode='json', exclude_unset=action in {'patch_record', 'patch_run'})
     if action == 'record' and not value.sync_episode:
         payload.pop('expected_episode_revision', None)
+    if action == 'resume' and not value.complete_through:
+        # Preserve the digest of pre-existing bookmark requests for same-key recovery.
+        for field in ('complete_through', 'sync_episode', 'expected_episode_revision'):
+            payload.pop(field, None)
     digest = digest_input(action, target, payload)
     # Idempotent replays need neither a fresh revision nor a readable provider.
     with database.sessions() as session:
@@ -264,10 +268,33 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
                     run.revision += 1
                 result['run'] = output(run)
         elif action == 'resume':
-            owned_run(session, work_id, value.run_id)
+            run = owned_run(session, work_id, value.run_id)
             owned_episode(session, work_id, value.episode_id)
             row = session.scalar(select(ResumePoint).where(ResumePoint.work_id == work_id, ResumePoint.run_id == value.run_id))
             revision(row, value.expected_revision)
+            if value.complete_through:
+                snapshot = require(session, EpisodeSnapshot, work_id)
+                revision(snapshot, value.expected_episode_revision)
+                target_episode = next((ep for ep in snapshot.items if ep['episode_id'] == value.episode_id), None)
+                if target_episode is None:
+                    raise ApiError(422, 'EPISODE_MISMATCH', '目标章节不在当前完整章节快照中。')
+                # Use the complete snapshot, including fractions and chapters off-screen.
+                # Special chapters belong to their own sequence, never the regular one.
+                episode_ids = sorted(ep['episode_id'] for ep in snapshot.items
+                    if ep['episode_type'] == target_episode['episode_type'] and ep['sort'] <= target_episode['sort'])
+                existing_ids = set(session.scalars(select(WatchRecord.episode_id).where(
+                    WatchRecord.work_id == work_id, WatchRecord.run_id == value.run_id,
+                    WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))))
+                for episode_id in episode_ids:
+                    if episode_id not in existing_ids:
+                        new_record(session, work_id, 'episode_completed', dto.UNKNOWN, value.run_id, episode_id)
+                if value.sync_episode:
+                    remote_payload = dict(episode_ids=episode_ids, status='completed',
+                        expected_episode_revision=value.expected_episode_revision)
+                    intent = collections.watching.create_intent(session, work_id, 'episode_write',
+                        remote_payload, key, digest, run=run, local='saved', intent_id=remote_claim)
+                    intent.episode_results = [dict(episode_id=ep, state='uncertain', error_code=None) for ep in episode_ids]
+                    result['remote_operation_id'] = intent.id
             if row is None:
                 row = ResumePoint(id=str(uuid4()), work_id=work_id, run_id=value.run_id, revision=1)
                 session.add(row)

@@ -1,5 +1,7 @@
 # 观看体验重设计自审
 
+本文保留重设计当时的验收证据。“看到这里”的位置语义与轮次标题已按后续用户反馈修正，当前行为及浏览器脚本结果见[累计已看与刷数自审](episode-progress-round-labels-2026-10-27.md)。
+
 2026-10-27。用户否定 H03 的表单／统计式体验，并提供 SenPlayer 集数、Bangumi 集进度和按轮次展开的时间线参考。本轮在 `d71ff79` 基线上重做观看入口与时间线；任务分支 `codex/history-experience-redesign`，顺序执行，同一 Agent 自审，无独立审查。方向见 [体验约定](../20-history-experience.md)。
 
 ## 用户可以做什么

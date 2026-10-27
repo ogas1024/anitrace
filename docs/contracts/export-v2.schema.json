@@ -1568,7 +1568,7 @@
       "title": "ActionInput",
       "type": "object"
     },
-    "EpisodeInput": {
+    "EpisodeIntentInput": {
       "additionalProperties": false,
       "properties": {
         "episode_ids": {
@@ -1576,7 +1576,7 @@
             "exclusiveMinimum": 0,
             "type": "integer"
           },
-          "maxItems": 100,
+          "maxItems": 2000,
           "minItems": 1,
           "title": "Episode Ids",
           "type": "array"
@@ -1602,7 +1602,7 @@
         "status",
         "expected_episode_revision"
       ],
-      "title": "EpisodeInput",
+      "title": "EpisodeIntentInput",
       "type": "object"
     },
     "EpisodeResult": {
@@ -1677,7 +1677,7 @@
               "$ref": "#/$defs/ActionInput"
             },
             {
-              "$ref": "#/$defs/EpisodeInput"
+              "$ref": "#/$defs/EpisodeIntentInput"
             }
           ],
           "title": "Payload"

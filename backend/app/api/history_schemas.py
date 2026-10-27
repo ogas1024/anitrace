@@ -210,6 +210,18 @@ class ResumeInput(StrictModel):
     episode_id: EpisodeId
     position_seconds: Annotated[float, Field(ge=0, le=86400)] | None
     expected_revision: Revision
+    complete_through: bool = False
+    sync_episode: bool = False
+    expected_episode_revision: Revision | None = None
+
+    @model_validator(mode='after')
+    def completion_scope(self):
+        if self.complete_through:
+            if self.position_seconds is not None or self.expected_episode_revision is None:
+                raise ValueError('Cumulative completion requires a chapter snapshot and no partial position')
+        elif self.sync_episode or 'expected_episode_revision' in self.model_fields_set:
+            raise ValueError('Chapter sync only applies to cumulative completion')
+        return self
 
 
 class Baseline(StrictModel):
@@ -388,6 +400,12 @@ class EpisodeInput(StrictModel):
         return self
 
 
+class EpisodeIntentInput(EpisodeInput):
+    # Cumulative progress may span the provider's full bounded chapter scan.
+    # Transport still dispatches batches of at most 100, without retrying writes.
+    episode_ids: Annotated[list[EpisodeId], Field(min_length=1, max_length=2000)]
+
+
 class EpisodeItem(StrictModel):
     episode_id: EpisodeId
     episode_type: Annotated[int, Field(ge=0, le=6)]
@@ -441,7 +459,7 @@ class PortableIntent(StrictModel):
     request_key: Id
     payload_hash: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
     kind: Literal['watch_action', 'episode_write']
-    payload: ActionInput | EpisodeInput
+    payload: ActionInput | EpisodeIntentInput
     run_id: Id | None
     record_id: Id | None
     local_result: Literal['saved', 'unchanged', 'pending']

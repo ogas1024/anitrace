@@ -36,12 +36,16 @@ async (page) => {
   await tile('8.5').click()
   await dialog().getByRole('button', {name: '已经看到这里', exact: true}).click()
   await dialog().waitFor({state: 'hidden'})
-  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore, 'Progress must not manufacture history')
+  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore, 'Cumulative progress must not manufacture viewing dates')
+  const episodes = await get(`/api/v1/works/${work}/episodes`)
+  assert(episodes.items.filter(ep => ep.episode_type === 0 && ep.sort <= 8.5).every(ep => ep.run_completed && ep.episode_status === 'completed'), 'Cumulative progress includes all earlier regular chapters')
+  assert(!episodes.items.find(ep => ep.sort === 9 && ep.episode_type === 0).run_completed, 'Cumulative progress preserves later chapters')
+  assert(!episodes.items.find(ep => ep.episode_type === 1).run_completed, 'Cumulative progress excludes specials')
   assert((await get(`/api/v1/works/${work}/watching`)).current_run.id === run, 'Episode actions must not create another run')
   // A local-only failed request is recovered with the exact original key, once.
-  await tile('04').click()
+  await tile('10').click()
   await dialog().locator('.quick-options > summary').click()
-  await dialog().getByRole('checkbox', {name: '同步这一集的 Bangumi 已看状态'}).uncheck()
+  await dialog().getByRole('checkbox', {name: '同步所标记集数的 Bangumi 已看状态'}).uncheck()
   let writes = 0
   await page.route('**/watch-records', route => {writes++; return route.fulfill({status: 503, contentType: 'application/json', body: JSON.stringify({error: {message: '合成保存失败'}})})})
   await dialog().getByRole('button', {name: '看完这集', exact: true}).click()
@@ -54,6 +58,7 @@ async (page) => {
   await dialog().getByRole('button', {name: '知道了', exact: true}).click()
   // Backfill starts independent and unknown; it never silently completes this active run.
   await page.getByRole('tab', {name: '观看历程', exact: true}).click()
+  assert((await page.locator('.watch-run-heading h3').allTextContents()).some(text => text.includes('至少二刷')), 'Viewing rounds must have explicit labels')
   await page.getByRole('button', {name: '补录', exact: true}).click()
   assert((await dialog().locator('.watch-time-field > summary').innerText()).includes('时间未知'), 'Backfill must not invent today')
   await dialog().locator('.history-assignment > summary').click()
@@ -89,5 +94,5 @@ async (page) => {
   }
   await page.getByRole('button', {name: '展开观看日历', exact: true}).click()
   assert(await page.getByRole('region', {name: '观看日历', exact: true}).isVisible(), 'Mobile calendar must open')
-  return {passed: true, formInputsForDailyActions: 0, backfillIndependent: true, progressWithoutFacts: true, sameKeyRecovery: true, calendarLocal: true, widths}
+  return {passed: true, formInputsForDailyActions: 0, backfillIndependent: true, cumulativeUnknownDates: true, runLabels: true, sameKeyRecovery: true, calendarLocal: true, widths}
 }

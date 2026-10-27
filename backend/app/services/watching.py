@@ -191,7 +191,7 @@ class WatchingActions:
         try:
             with self.database.sessions() as session:
                 intent = history.require(session, WatchIntent, intent_id)
-                if intent.kind == 'episode_write' and intent.record_id:
+                if intent.kind == 'episode_write' and intent.local_result == 'saved':
                     self.idle_except(session, intent.work_id, intent.id)
                     history.revision(session.get(EpisodeSnapshot, intent.work_id),
                         intent.payload['expected_episode_revision'])
@@ -231,11 +231,11 @@ class WatchingActions:
                 (Operation.work_id == work_id) | (Operation.kind == 'bangumi_sync'))):
             raise ApiError(409, 'BUSY', '作品有其他未决修改，本地记录已保留。')
 
-    def record_and_sync(self, work_id, value, key):
+    def record_and_sync(self, work_id, value, key, *, action='record'):
         # The fact, creation key and remote intention commit in one local transaction.
         # A busy provider may prevent remote sync, never the local fact.
         claim = str(uuid4())
-        status, body = history._mutate(self.database, self.collections, 'record', work_id, value, key, remote_claim=claim)
+        status, body = history._mutate(self.database, self.collections, action, work_id, value, key, remote_claim=claim)
         intent_id = body['remote_operation_id']
         if intent_id != claim:
             return status, body
@@ -245,7 +245,7 @@ class WatchingActions:
                 return status, body
         if not self.collections.lock.acquire(blocking=False):
             self.finish(intent_id, error=ApiError(409, 'BUSY', '本地已保存，远端忙碌；请稍后显式同步。'),
-                episode_results=[dict(episode_id=value.episode_id, state='failed', error_code='BUSY')])
+                episode_results=self.failed_episodes(intent_id, 'BUSY'))
         else:
             try:
                 # A simultaneous same-key request may have completed while waiting.
@@ -262,6 +262,11 @@ class WatchingActions:
             body = dict(mutation.result_body, remote_error=operation.error_code)
             mutation.result_body = body
         return status, body
+
+    def failed_episodes(self, intent_id, code):
+        with self.database.sessions() as session:
+            return [dict(row, state='failed', error_code=code)
+                    for row in session.get(WatchIntent, intent_id).episode_results]
 
     def finish(self, intent_id, *, confirmed_status=None, error=None, uncertain=False, episode_results=None):
         from app.services.bangumi import apply_snapshot
@@ -373,7 +378,7 @@ class WatchingActions:
                 run_id = session.scalar(select(WatchRun.id).where(WatchRun.work_id == work_id,
                     WatchRun.state.in_(['active', 'paused'])))
             completed = set(session.scalars(select(WatchRecord.episode_id).where(WatchRecord.work_id == work_id,
-                WatchRecord.run_id == run_id, WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False)))) if run_id else set()
+                WatchRecord.run_id == run_id, WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))))
             rows = [dict(row, run_completed=row['episode_id'] in completed) for row in snapshot.items[offset:offset + limit]]
             return dict(items=rows, total=len(snapshot.items), limit=limit, offset=offset,
                 episode_revision=snapshot.revision, checked_at=snapshot.checked_at,
@@ -433,18 +438,24 @@ class WatchingActions:
         if any(by_id[ep]['episode_status'] not in (previous.get(ep), status) for ep in ids):
             raise ApiError(409, 'STATE_CHANGED', 'Bangumi 章节状态已变化，已保留实际快照，请重新选择。')
         diff = [ep for ep in ids if by_id[ep]['episode_status'] != status]
-        results = [dict(episode_id=ep, state='uncertain' if ep in diff else 'unchanged', error_code=None) for ep in ids]
+        results = [dict(episode_id=ep, state='failed' if ep in diff else 'unchanged',
+                        error_code='NOT_ATTEMPTED' if ep in diff else None) for ep in ids]
         with self.database.sessions.begin() as session:
             session.get(WatchIntent, intent.id).episode_results = results
         if not diff:
             return self.finish(intent.id, confirmed_status=actual, episode_results=results)
-        try:
-            provider.write_episodes(subject_id, diff, status, deadline=deadline)
-        except ProviderError as error:
-            if not error.uncertain:
-                results = [dict(row, state='failed', error_code=error.code) if row['state'] == 'uncertain' else row for row in results]
-                return self.finish(intent.id, error=error, episode_results=results)
-            return self.finish(intent.id, error=error, uncertain=True, episode_results=results)
+        for offset in range(0, len(diff), 100):
+            batch = diff[offset:offset + 100]
+            results = [dict(row, state='uncertain', error_code=None) if row['episode_id'] in batch else row for row in results]
+            with self.database.sessions.begin() as session:
+                session.get(WatchIntent, intent.id).episode_results = results
+            try:
+                provider.write_episodes(subject_id, batch, status, deadline=deadline)
+            except ProviderError as error:
+                if not error.uncertain:
+                    results = [dict(row, state='failed', error_code=error.code) if row['episode_id'] in batch else row for row in results]
+                return self.finish(intent.id, error=error,
+                    uncertain=any(row['state'] == 'uncertain' for row in results), episode_results=results)
         # Any read or storage error after dispatch is uncertain, never a safe retry.
         try:
             return self.confirm_episodes(intent, identity, subject_id, deadline)

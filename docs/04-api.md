@@ -307,8 +307,12 @@ GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,ch
 | PATCH watch-runs | expected_revision 必填，start_time/end_time/result 至少一项；不可改 work、创建轮次或直接改 state。仅 ended 可补 result；completed/abandoned 的明确结果与唯一有效完成／放弃记录在同事务内建立或修正，撤销唯一依据则降为 unknown。start_time/end_time 为 WatchTime，互相有确定矛盾时 422 |
 | PATCH watch-records | expected_revision 必填；watch_time/run_id/episode_id 至少一项。可显式 null 解关联；仍遵守 kind 的集 ID 规则及同作品约束。kind/source/work_id 不可改；不触发远端写 |
 | POST retract | 仅 expected_revision；重复撤销同键返回原结果，新键对已撤销行返回 unchanged；不撤销上游状态 |
-| PUT resume-point | 必填 run_id（可 null）、episode_id、position_seconds（null 或 0–86400）、expected_revision；null 为已看到该集的集级锚点，数值是该集未完成位置。它不声明前面所有集完成；需将此前正篇标为看过时调用独立 episode-collection 明确列表 |
+| PUT resume-point | 必填 run_id（可 null）、episode_id、position_seconds（null 或 0–86400）、expected_revision。默认仅位置锚点，保持旧语义；complete_through=true 时 position_seconds 必须 null、expected_episode_revision 必填，按完整章节快照累计将本集及之前同类型章节补为本轮／独立已看，去重并保留已有日期，新增记录为 unknown。可同时 sync_episode=true；本地事实／锚点／远端意图同事务落盘，远端失败不回滚。非累计模式禁止 sync_episode=true 或 expected_episode_revision |
 | PUT episode-collection | episode_ids 为 1–100 个唯一正整数，status 为 uncollected/wish/completed/dropped，expected_episode_revision 必填；只改本次差异集合，不产生观看记录；不得传 sort 范围或混入其他作品 |
+
+累计动作的范围由服务端按核验快照的 episode_type 与 sort 选择，不依赖前端加载的页、不虚构缺失编号；包含同类已抛弃章节，不含其它类型／后续章节，不自动完成条目。旧 resume 请求的摘要保持不变，同键仍恢复原结果。无 current run 时，episodes 的 run_completed 表示独立有效集记录，确保关闭同步也能显示本地已看。
+
+累计同步可覆盖完整有界快照（最多 2000 章）；逐请求最多 100 个 ID，中途失败／未决立即停止，剩余不再发送，恢复只读确认。v2 导出的意图 payload 集合上限相应放宽为 2000，外部 episode-collection 输入上限仍为 100；导入保留累计事实、锚点、请求键及全部逐集结果，无存储迁移。
 
 所有输入均拒绝未声明字段，表中的字段省略规则也是判别约束。作品级历史可以无章节；episode_completed 必须有已核验身份，元数据尚未可读时保留页面草稿，不能编造 episode ID。
 

@@ -18,7 +18,7 @@ export function EpisodeBrowser({work, watching, disabled, active, onSelect}: {ac
   const episodes = (query.data?.pages.flatMap(page => page.items) ?? []).sort((a, b) => a.episode_type - b.episode_type || a.sort - b.sort || a.episode_id - b.episode_id)
   const regular = episodes.filter(ep => ep.episode_type === 0), special = episodes.filter(ep => ep.episode_type !== 0)
   const tiles = (rows: Episode[]) => <div className="episode-grid">{rows.map(ep => {
-    const done = run ? ep.run_completed : ep.episode_status === 'completed'
+    const done = ep.run_completed || (!run && ep.episode_status === 'completed')
     const prior = Boolean(run && ep.episode_status === 'completed' && !ep.run_completed)
     const anchor = watching.resume_point?.episode_id === ep.episode_id
     const status = done ? run ? '本轮已记录' : '看过' : anchor ? '看到这里' : prior ? '上次已看' : ep.episode_status === 'dropped' ? '已跳过' : '未记录'

@@ -29,14 +29,14 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     const input = target.kind === 'action'
       ? {path: `${root}/watch-actions`, method: 'POST', remote: true, body: {action: target.action, watch_time: time, expected_collection_revision: initialWork.collection.revision, run_id: target.run?.id ?? null, expected_revision: target.run?.revision ?? null}}
       : progress
-      ? {path: `${root}/resume-point`, method: 'PUT', remote: false, body: {run_id: target.run?.id ?? null, episode_id: target.episode.episode_id, position_seconds: null, expected_revision: target.resumeRevision}}
+      ? {path: `${root}/resume-point`, method: 'PUT', remote: sync, body: {run_id: target.run?.id ?? null, episode_id: target.episode.episode_id, position_seconds: null, expected_revision: target.resumeRevision, complete_through: true, sync_episode: sync, expected_episode_revision: target.episodeRevision}}
       : {path: `${root}/watch-records`, method: 'POST', remote: sync, body: {kind: 'episode_completed', episode_id: target.episode.episode_id, run_id: target.run?.id ?? null, watch_time: time, sync_episode: sync, ...(sync ? {expected_episode_revision: target.episodeRevision} : {})}}
     try {
       await mutation.save.mutateAsync(input)
       setSaved(true)
       const resolution = historyResolutionFor(work.id)?.result
       if (!historyPendingFor(work.id) && (!resolution || !('state' in resolution) || resolution.state === 'succeeded')) {
-        announce(progress ? '已更新续看位置' : target.kind === 'episode' ? '已记下这集' : `${titles[target.action]}，已记录`)
+        announce(progress ? '已将这集及之前的集数标为看过' : target.kind === 'episode' ? '已记下这集' : `${titles[target.action]}，已记录`)
         close()
       }
     } catch { /* The draft and recovery identity remain in the dialog. */ }
@@ -46,8 +46,9 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     {target.kind === 'action' && <p className="quick-watch-description">{target.action === 'rewatch' ? '开启新一轮，保留之前的观看经历。' : target.action === 'finish' ? '确认整部看完了。中间没记集数也没关系。' : target.action === 'start' ? '从这里记下这次观看的开始。' : target.action === 'abandon' ? '结束这一轮，之前的记录会保留。' : target.action === 'pause' ? '这一轮先放一放，之后可以接着看。' : '接着上次的这一轮继续。'}</p>}
     {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)}>
       {target.kind === 'episode' && <div className="episode-quick-actions"><button className="button primary" onClick={() => {void submit()}}><Icon name="check" size={18} />{target.episode.run_completed ? '再看一次这集' : '看完这集'}</button><button className="button secondary" onClick={() => {void submit(true)}}><Icon name="bookmark" size={18} />已经看到这里</button></div>}
+      {target.kind === 'episode' && <p className="quick-watch-description">“看到这里”会将{target.episode.episode_type === 0 ? '正篇' : '同类章节'}从第一集到这集标为看过，保留已有记录的日期。</p>}
       <WatchTimeField value={time} onChange={setTime} />
-      {target.kind === 'episode' && <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><input type="checkbox" checked={sync} disabled={!target.canSync} onChange={e => setSync(e.target.checked)} />同步这一集的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记下这一集，不开启整部重看。'}“已经看到这里”只更新位置。</p></details>}
+      {target.kind === 'episode' && <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><input type="checkbox" checked={sync} disabled={!target.canSync} onChange={e => setSync(e.target.checked)} />同步所标记集数的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部重看。'}“看完这集”使用所选日期；“看到这里”补齐的集数日期未知，不影响之后的集数。</p></details>}
       {target.kind === 'action' && <button className="button primary quick-watch-confirm" onClick={() => {void submit()}}>{target.action === 'finish' ? '确认看完' : target.action === 'rewatch' || target.action === 'start' ? '确认开始' : '确认'}<Icon name="check" size={17} /></button>}
     </fieldset>}
     {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}

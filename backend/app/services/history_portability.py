@@ -96,14 +96,27 @@ def validate_history(value, work_ids):
         mutation = maps['mutations'].get(intent['request_key'])
         if mutation:
             record = mutation['result_body']['record']
-            if (intent['kind'] != 'episode_write' or record is None or record['id'] != intent['record_id']
-                    or mutation['result_body']['remote_operation_id'] != intent['id']
+            anchor = mutation['result_body']['resume_point']
+            if (intent['kind'] != 'episode_write' or mutation['result_body']['remote_operation_id'] != intent['id']
                     or mutation['payload_hash'] != intent['payload_hash']):
                 raise ValueError('Request key collision')
-            original_payload = {key: record[key] for key in ('kind', 'watch_time', 'run_id', 'episode_id')}
-            original_payload.update(sync_episode=True,
-                expected_episode_revision=intent['payload']['expected_episode_revision'])
-            digest = digest_input('record', intent['work_id'], original_payload)
+            if record is not None and anchor is None and record['id'] == intent['record_id']:
+                original_payload = {key: record[key] for key in ('kind', 'watch_time', 'run_id', 'episode_id')}
+                original_payload.update(sync_episode=True,
+                    expected_episode_revision=intent['payload']['expected_episode_revision'])
+                digest = digest_input('record', intent['work_id'], original_payload)
+            elif anchor is not None and record is None and intent['record_id'] is None:
+                if (anchor['run_id'] != intent['run_id'] or anchor['position_seconds'] is not None
+                        or anchor['episode_id'] not in intent['payload']['episode_ids']
+                        or intent['payload']['status'] != 'completed'):
+                    raise ValueError('Invalid cumulative completion intent')
+                original_payload = {key: anchor[key] for key in ('run_id', 'episode_id', 'position_seconds')}
+                original_payload.update(complete_through=True, sync_episode=True,
+                    expected_revision=anchor['revision'] - 1,
+                    expected_episode_revision=intent['payload']['expected_episode_revision'])
+                digest = digest_input('resume', intent['work_id'], original_payload)
+            else:
+                raise ValueError('Missing local basis for chapter intent')
         else:
             digest = digest_input(intent['kind'], intent['work_id'], intent['payload'])
         if digest != intent['payload_hash']:
@@ -118,8 +131,8 @@ def validate_history(value, work_ids):
             if intent['payload']['run_id'] is not None and intent['run_id'] != intent['payload']['run_id']:
                 raise ValueError('Intention run mismatch')
         else:
-            from app.api.history_schemas import EpisodeInput
-            EpisodeInput.model_validate(intent['payload'])
+            from app.api.history_schemas import EpisodeIntentInput
+            EpisodeIntentInput.model_validate(intent['payload'])
             for episode_id in intent['payload']['episode_ids']:
                 if episode_id not in maps['episodes'] or maps['episodes'][episode_id]['work_id'] != intent['work_id']:
                     raise ValueError('Invalid intent chapter')
