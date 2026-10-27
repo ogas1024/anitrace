@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
@@ -13,11 +14,11 @@ export function RecordActions({item, launch}: {item: TimelineItem; launch: (edit
   const mutation = useHistoryMutation(item.work_id)
   const [confirm, setConfirm] = useState(false)
   return <div className="history-record-actions">
-    <button type="button" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => launch({mode: 'edit', item})}>修正</button>
-    {item.item_type === 'record' && <button type="button" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => setConfirm(!confirm)}>撤销误记</button>}
-    {confirm && item.item_type === 'record' && <div className="notice" role="alert"><p>撤销这次记录？Bangumi 的已看状态会保留。</p><button type="button" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => {
+    <Button type="button" variant="link" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => launch({mode: 'edit', item})}>修正</Button>
+    {item.item_type === 'record' && <Button type="button" variant="link" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => setConfirm(!confirm)}>撤销误记</Button>}
+    {confirm && item.item_type === 'record' && <div className="notice" role="alert"><p>撤销这次记录？Bangumi 的已看状态会保留。</p><Button type="button" variant="link" className="text-button" disabled={mutation.busy || Boolean(mutation.pending)} onClick={() => {
       void mutation.save.mutateAsync({path: `/watch-records/${item.id}/retract`, method: 'POST', body: {expected_revision: item.revision}}).then(() => setConfirm(false)).catch(() => {})
-    }}>确认撤销</button><button type="button" className="text-button" onClick={() => setConfirm(false)}>保留记录</button></div>}
+    }}>确认撤销</Button><Button type="button" variant="link" className="text-button" onClick={() => setConfirm(false)}>保留记录</Button></div>}
     {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}
     {(confirm || mutation.save.isError || mutation.save.isPending) && <HistoryFeedback mutation={mutation} />}
   </div>
@@ -36,7 +37,7 @@ export function HistoryTimeline({filters, compact = false, empty = true}: {filte
   for (const group of groups) days.set(group.label, [...(days.get(group.label) ?? []), group])
   return <div className={`history-timeline ${compact ? 'is-compact' : ''}`}>
     {query.isPending && <p className="timeline-loading" role="status">正在读取观看记录…</p>}
-    {query.isError && <div className="notice error" role="alert"><p>{query.error.message}{query.data ? ' 上次的记录仍保留。' : ''}</p><button className="text-button" onClick={() => {void query.refetch()}}>重试</button></div>}
+    {query.isError && <div className="notice error" role="alert"><p>{query.error.message}{query.data ? ' 上次的记录仍保留。' : ''}</p><Button variant="link" className="text-button" onClick={() => {void query.refetch()}}>重试</Button></div>}
     {empty && query.data && !groups.length && !query.isError && <div className="timeline-empty"><Icon name="history" size={26} /><h3>{filters.time === 'unknown' ? '没有日期待补的记录' : '这段时间，还没有留下记录'}</h3><p>从一部作品、一集动画开始。过去看过的，也可以慢慢补回来。</p>{!compact && <Link className="button secondary" to="/library/completed">去看看我的作品</Link>}</div>}
     <ol className="timeline-days">{[...days].map(([day, entries]) => <li key={day} className="timeline-day">
       <div className="timeline-date"><time dateTime={/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined} aria-label={day}>{/^\d{4}-\d{2}-\d{2}$/.test(day) ? <><small>{day.slice(0, 4)}</small><strong>{day.slice(5).replace('-', '.')}</strong></> : day}</time><span className="timeline-date-dot" /></div>
@@ -59,9 +60,9 @@ export function HistoryTimeline({filters, compact = false, empty = true}: {filte
         </article>
       })}</div>
     </li>)}</ol>
-    {query.hasNextPage && <button className="text-button timeline-more" disabled={query.isFetchingNextPage} onClick={() => {void query.fetchNextPage()}}>{query.isFetchingNextPage ? '读取中…' : '更早的记录'}<Icon name="down" size={14} /></button>}
+    {query.hasNextPage && <Button variant="link" className="text-button timeline-more" disabled={query.isFetchingNextPage} onClick={() => {void query.fetchNextPage()}}>{query.isFetchingNextPage ? '读取中…' : '更早的记录'}<Icon name="down" size={14} /></Button>}
     {query.data && query.data.pages[0].unknown_total > 0 && filters.time !== 'unknown' && !compact && <Link className="timeline-undated" to="/history?time=unknown">还有一些故事，记不清具体日期<Icon name="arrow" size={15} /></Link>}
-    {editor.state && !editor.open && <button className="text-button" onClick={() => {if (editor.state) editor.launch(editor.state.work, editor.state.edit)}}>继续编辑草稿</button>}
+    {editor.state && !editor.open && <Button variant="link" className="text-button" onClick={() => {if (editor.state) editor.launch(editor.state.work, editor.state.edit)}}>继续编辑草稿</Button>}
     {editor.state && <HistoryEditor key={editor.state.key} work={editor.state.work} edit={editor.state.edit} open={editor.open} onClose={editor.close} />}
   </div>
 }

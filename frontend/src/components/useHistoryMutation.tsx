@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
@@ -81,8 +82,8 @@ export function HistoryFeedback({mutation, episodes = [], quiet = false, onRecov
     {(mutation.feedback || mutation.pending || mutation.busy) && <p role="status">{mutation.busy ? '正在保存，请稍候…' : mutation.feedback || '上次结果尚待确认。'}</p>}
     {results.length > 0 && <details className="history-episode-results"><summary>查看章节同步明细</summary><ul>{results.map(result => {const episode = episodes.find(ep => ep.episode_id === result.episode_id); return <li key={result.episode_id}>{episode ? episodeLabel(episode) : '已选章节（资料暂缺）'} · {{confirmed: '已确认', unchanged: '无需修改', failed: '同步失败', uncertain: '结果待确认'}[result.state]}</li>})}</ul></details>}
     {mutation.pending && !mutation.busy && <div className="history-actions">
-      <button type="button" className="text-button" onClick={async () => {const result = await mutation.confirm(); if (result) onRecovered?.(result)}}>{mutation.pending.remote ? '只读确认结果' : '确认本地保存（同一请求）'}</button>
-      {mutation.pending.remote && <button type="button" className="text-button" onClick={async () => {const result = await mutation.confirm(true); if (result) onRecovered?.(result)}}>刷新 Bangumi 并确认</button>}
+      <Button type="button" variant="link" className="text-button" onClick={async () => {const result = await mutation.confirm(); if (result) onRecovered?.(result)}}>{mutation.pending.remote ? '只读确认结果' : '确认本地保存（同一请求）'}</Button>
+      {mutation.pending.remote && <Button type="button" variant="link" className="text-button" onClick={async () => {const result = await mutation.confirm(true); if (result) onRecovered?.(result)}}>刷新 Bangumi 并确认</Button>}
     </div>}
   </div>
 }

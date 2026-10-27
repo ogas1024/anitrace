@@ -2,7 +2,7 @@
 
 这是正式版目标；当前示范覆盖范围见 STATUS。沿用 [产品定位](01-product.md)，不要把这里演变成另一套产品需求。截图和现有 CSS 是实现起点，不是永远不能改变的设计系统。
 
-2026-10-27 共享图标与控件已落实，后续页面先复用[第 8 节](#8-共享控件与图标2026-10-27)，当前截图与本轮验证见[自审](reviews/unified-ui-controls-2026-10-27.md)。
+2026-10-27 共享图标与控件已落实，后续页面先复用[第 8 节](#8-共享控件与图标2026-10-27)，最新外观与动效见[重做自审](reviews/ui-motion-redesign-2026-10-27.md)。
 
 ## 1. 布局与内容
 
@@ -130,21 +130,20 @@
 
 ## 8. 共享控件与图标（2026-10-27）
 
-当前实现使用 Lucide 图标＋Base UI 无样式交互组件；不套用组件库默认主题。风格参考 Forward／SenPlayer／VidHub：系统字体、石墨／雾白面板、克制的蓝灰强调色、轻线条、清楚的选中与焦点反馈，主要颜色来自海报。
+用户否定首次统一方案的僵硬按钮、通用图标与缺少动效。当前采用 **shadcn/ui + Tailwind CSS v4 + Motion**，图标保留用户指定的四个原导航图形。共享入口是约束后续实现的方式，不能以统一、库名或测试数量代替实际审美判断。本轮[自审、截图与操作演示](reviews/ui-motion-redesign-2026-10-27.md)替代上一轮的视觉交付；旧交互证据保留。
 
-| 需求 | 唯一入口 | 行为与限制 |
+| 层 | 入口 | 责任 |
 |---|---|---|
-| 图标 | `frontend/src/components/Icon.tsx` | Lucide 显式按需导入，24px 设计网格、1.65 线宽、currentColor；新名字在适配器登记，页面不画 SVG、不混图标源 |
-| 选择 | `components/ui/Select.tsx` | Base UI Select；value/options/onValueChange；标签、键盘、禁用、必选、选中勾。五态／分类用 collectionOptions 共用文字与图标 |
-| 文本／备注／日期输入 | `components/ui/Input.tsx` | Input／Textarea 保留原生语义、ref、required、自动填充与日期输入；外框和焦点由共享样式控制 |
-| 多选项 | `components/ui/Checkbox.tsx` | Base UI Checkbox，放在可点击的文字 label 内；表示一个表单选择 |
-| 立即生效偏好 | `components/ui/Switch.tsx` | Base UI Switch；服务端偏好只有确认成功才改变，失败保留已确认值 |
-| 可空数字 | `components/ui/NumberField.tsx` | Base UI NumberField；支持加减、键盘与直接编辑，保持 number/null；调用方验证关联范围 |
-| 按钮 | `.button`／`.text-button`／`.icon-button` | 复用既有主／次／文字／图标按钮；图标按钮有名称和约 44px 点击区域，不为单页另画外观 |
-| 控件样式 | `components/ui/controls.css` | 共享圆角／边框／填充／选中／动效 tokens，深浅色同时维护；新页面不在局部硬编码一套颜色 |
+| 官方组件源码 | `components/primitives`、`frontend/components.json` | 通过 shadcn 官方 CLI 的 base-nova 注册表生成 Button、Input、Textarea、Select、Checkbox、Switch、Field、ToggleGroup 等源码；按产品定制共享变体。Base UI 是其交互底座，与 shadcn 不是互斥选型 |
+| 业务控件 | `components/ui` | 页面复用 Button、Select、Input/Textarea、Checkbox、Switch、NumberField、Field、ToggleGroup；保留原请求、禁用、必选与草稿语义。NumberField 使用 Base UI 的可空数字行为，不另造数字解析器 |
+| 图标 | `components/Icon.tsx` | 通用图标经 Lucide；`nav_watching/nav_bookmark/nav_check/nav_history` 保留用户喜欢的原图形，只有此处允许这四个已确认的路径。页面和组件不得另画 SVG；新增通用图标在适配器登记 |
+| 视觉 tokens／Tailwind | `src/theme.css`、`components/ui/controls.css` | 系统字体和石墨／雾白色调。按 theme/base/legacy/components/utilities 明确层叠顺序，旧 CSS 不压过组件变体。颜色走语义变量；在组件源码修改全局变体，页面 className 主要负责布局 |
+| 页面与导航动效 | `PageTransition.tsx`、`AppShell.tsx`、`motionFeatures.ts` | 路由内容短退场／入场，退场区域 inert；桌面／移动导航共享布局指示，Motion 特性单独加载。query 筛选不重复重放整页动画，无逐海报强制入场 |
 
-复杂控件只在 ui 目录导入 Base UI，其他页面只使用本表入口。`uiConventions.test.ts` 随 `pnpm test` 检查图标源与控件入口；视觉和交互仍须实际浏览器验收。
+视觉按动作区分形状：首要动作胶囊，辅助操作文字／图标，输入与数字区约 16–18px 曲率，菜单与面板约 24–30px；不对所有元素套同一半径。设置采用少量明确分组与轻量行，不堆相同边框卡片。字体和海报仍是界面主体，保持真实缺图与未知状态。
 
-Select 在原生对话框内必须将 portal 放入同一 dialog；不能为了能看见而只提高 body 浮层的 z-index。内部菜单的 Escape 先关闭菜单、回焦选择框；再次 Escape 才遵守编辑器关闭与草稿规则。调用方显式传 disabled，不能假设原生 fieldset 会禁用 span 形式的开关／复选。选择引出新的确认框时，回焦目标必须是持久触发控件，不能保存临时 option。
+原生 dialog 保留 top layer 与焦点语义；Select 的 portal 在框内挂到同一个 dialog。内部 Escape 先关菜单并回焦，后续 Escape 才处理编辑器；非原生复选／开关／选择必须显式禁用。新确认框保存持久的触发控件作为回焦目标，不能指向临时 option。保存失败保留已确认值、人工标签与草稿，不因动效而延迟或乐观发布业务成功。
 
-登录、设置、搜索、资源、关联、补录与时间表单均复用这些入口。字段仍保留原来的数据校验、未知时间与保存失败边界。本轮截图和可复现验证见[统一控件自审](reviews/unified-ui-controls-2026-10-27.md)。
+动效用于解释操作：按钮按压短缩放并回弹、菜单约 200ms 展开、面板方向性入场与原生关闭过渡、开关滑动、页面轻量过渡、导航选中指示连续移动。必须检查运行中的帧与系统 reduced-motion；不只检查 CSS 声明。支持减少动态效果时取消页面／面板／按压移动，保留功能和焦点。未做真实 Safari／iOS 测试时如实记录。
+
+`uiConventions.test.ts` 检查共享图标／原生控件／底座导入边界；浏览器[控件脚本](../scripts/verify_ui_controls_browser.js)检查行为，[动效脚本](../scripts/verify_ui_motion_browser.js)检查真实运动、原导航图形、深浅色和减少动态效果。新增组件或样式后运行相关检查并查看实际渲染。

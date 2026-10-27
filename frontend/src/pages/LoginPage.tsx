@@ -1,6 +1,8 @@
+import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth'
+import { Field, FieldGroup, FieldLabel } from '../components/ui/Field'
 import { Icon } from '../components/Icon'
 
 export function LoginPage() {
@@ -23,10 +25,10 @@ export function LoginPage() {
         catch (reason) { setError(reason instanceof Error ? reason.message : '登录未完成，请重试。'); passwordInput.current?.focus() }
         finally { setPending(false) }
       }}>
-        <label htmlFor="username">账号</label><Input id="username" name="username" autoComplete="username" autoFocus required maxLength={100} value={username} disabled={pending} onChange={event => setUsername(event.target.value)} />
-        <label htmlFor="password">密码</label><Input ref={passwordInput} id="password" name="password" type="password" autoComplete="current-password" required maxLength={1024} value={password} disabled={pending} onChange={event => setPassword(event.target.value)} />
+        <FieldGroup><Field><FieldLabel htmlFor="username">账号</FieldLabel><Input id="username" name="username" autoComplete="username" autoFocus required maxLength={100} value={username} disabled={pending} onChange={event => setUsername(event.target.value)} />
+        </Field><Field><FieldLabel htmlFor="password">密码</FieldLabel><Input ref={passwordInput} id="password" name="password" type="password" autoComplete="current-password" required maxLength={1024} value={password} disabled={pending} onChange={event => setPassword(event.target.value)} /></Field></FieldGroup>
         {error && <p className="notice error" role="alert">{error}</p>}
-        <button className="button primary" type="submit" disabled={pending}>{pending ? '正在登录…' : '登录'}</button>
+        <Button variant="default" className="button primary" type="submit" disabled={pending}>{pending ? '正在登录…' : '登录'}</Button>
       </form>
       <p className="login-hint">私人收藏，仅供本人访问</p>
     </section>

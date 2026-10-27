@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/Button'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '../api/client'
@@ -68,14 +69,14 @@ function ProductionSettingsPage() {
       {(preferences.error || update.error) && <p className="notice error" role="alert">{(preferences.error ?? update.error)?.message}</p>}
     </section>
     <section><h2>服务连接</h2>{connections.isPending ? <p role="status">正在读取…</p> : connections.isError ? <p role="alert">{connections.error.message}</p> : <div className="connection-statuses">{connections.data.map(item => <div key={item.provider}><span>{item.provider === 'bangumi' ? 'Bangumi' : 'Emby'}</span><span className="muted">{item.error_code === 'SYNC_REQUIRED' ? '待同步' : item.state === 'not_configured' ? '未配置' : item.state === 'ready' ? '已连接' : item.state === 'syncing' ? '正在刷新' : item.error_code === 'NOT_CONNECTED' ? '尚未连接' : '连接异常'}</span>{item.last_success_at && <small>最近同步 {new Date(item.last_success_at).toLocaleString()}</small>}</div>)}</div>}
-      <button className="button secondary" disabled={sync.isPending || connections.data?.find(item => item.provider === 'bangumi')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'bangumi')?.configured} onClick={() => sync.mutate()}>刷新 Bangumi 收藏</button>
-      <button className="button secondary" disabled={embySync.isPending || connections.data?.find(item => item.provider === 'emby')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'emby')?.configured} onClick={() => embySync.mutate()}>刷新 Emby 入库状态</button>
+      <Button variant="secondary" className="button secondary" disabled={sync.isPending || connections.data?.find(item => item.provider === 'bangumi')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'bangumi')?.configured} onClick={() => sync.mutate()}>刷新 Bangumi 收藏</Button>
+      <Button variant="secondary" className="button secondary" disabled={embySync.isPending || connections.data?.find(item => item.provider === 'emby')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'emby')?.configured} onClick={() => embySync.mutate()}>刷新 Emby 入库状态</Button>
       {embySync.error && <p className="notice error" role="alert">{embySync.error.message}</p>}
       {operation.data && <p role="status">{operation.data.state === 'succeeded' ? '刷新已完成，请查看对应收藏或入库结果。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : '正在刷新…'}</p>}
       {(sync.error || operation.error) && <p className="notice error" role="alert">{(sync.error ?? operation.error)?.message}</p>}
     </section>
     <section><h2>数据导出</h2><p className="subtle">保存收藏快照、当前资源、媒体关联和展示偏好。</p>
-      <button className="button secondary" disabled={exporting} onClick={async () => {
+      <Button variant="secondary" className="button secondary" disabled={exporting} onClick={async () => {
         if (exporting) return
         setExporting(true); setExportError(''); setExported(false)
         try {
@@ -88,15 +89,15 @@ function ProductionSettingsPage() {
           setExported(true)
         } catch (reason) { setExportError(reason instanceof Error ? reason.message : '导出未完成，请重试。') }
         finally { setExporting(false) }
-      }}>{exporting ? '正在导出…' : '导出 JSON'}</button>
+      }}>{exporting ? '正在导出…' : '导出 JSON'}</Button>
       {exported && <p role="status">导出已生成，请查看浏览器下载。</p>}
       {exportError && <p className="notice error" role="alert">{exportError}</p>}
     </section>
-    <section><h2>登录</h2><button className="button secondary" disabled={loggingOut} onClick={async () => {
+    <section><h2>登录</h2><Button variant="secondary" className="button secondary" disabled={loggingOut} onClick={async () => {
       if (loggingOut) return
       setLoggingOut(true); setError('')
       try { await auth.signOut() } catch (reason) { setError(reason instanceof Error ? reason.message : '退出未完成，请重试。') } finally { setLoggingOut(false) }
-    }}>{loggingOut ? '正在退出…' : '退出登录'}</button>{error && <p className="notice error" role="alert">{error}</p>}</section>
+    }}>{loggingOut ? '正在退出…' : '退出登录'}</Button>{error && <p className="notice error" role="alert">{error}</p>}</section>
   </div>
 }
 

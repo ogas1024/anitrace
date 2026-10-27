@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { Input, Textarea } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -104,7 +105,7 @@ export function ResourceEditor({ work, dialogRef }: {
     <div className="section-heading">
       <h2 id="resource-heading">当前资源</h2>
       <button className="edit-link" aria-label="编辑当前资源" onClick={() => dialogRef.current?.showModal()}>
-        <Icon name="edit" size={15} />{dirty ? '继续编辑' : '编辑'}
+        <Icon data-icon="inline-start" name="edit" size={15} />{dirty ? '继续编辑' : '编辑'}
       </button>
     </div>
 
@@ -138,7 +139,7 @@ export function ResourceEditor({ work, dialogRef }: {
       }}>
       <div className="dialog-heading">
         <div><h2 id="editor-heading">编辑当前资源</h2><p className="muted">记录来源与版本，换版时直接更新。</p></div>
-        <button className="icon-button" aria-label="关闭编辑，保留草稿" disabled={save.isPending} onClick={close}><Icon name="close" /></button>
+        <Button variant="ghost" size="icon" className="icon-button" aria-label="关闭编辑，保留草稿" disabled={save.isPending} onClick={close}><Icon name="close" /></Button>
       </div>
       <form onSubmit={(event) => {
         event.preventDefault()
@@ -151,8 +152,8 @@ export function ResourceEditor({ work, dialogRef }: {
             onChange={(event) => { edit(changeSource(value, event.target.value)); lastUrlAttempt.current = ''; lastTitleAttempt.current = '' }}
             onBlur={() => { if (sourceUrl !== (work.resource.source_url ?? '')) void inspect('url') }} />
           <p id="source-help" className="field-hint">支持的资源页会自动读取标题，其他来源可粘贴标题；换链接会清空旧标题和标签。</p>
-          {canInspectUrl(sourceUrl) && <button type="button" className="text-button read-title" disabled={inspecting}
-            onClick={() => void inspect('url', true)}>{inspecting ? '正在读取标题…' : '重新读取标题与标签'}</button>}
+          {canInspectUrl(sourceUrl) && <Button type="button" variant="link" className="text-button read-title" disabled={inspecting}
+            onClick={() => void inspect('url', true)}>{inspecting ? '正在读取标题…' : '重新读取标题与标签'}</Button>}
           {inspectError && <p className={unsupportedSource ? 'notice' : 'notice error'} role={unsupportedSource ? 'status' : 'alert'}>{inspectError}</p>}
           <label htmlFor="source-title">帖子标题 <span className="optional">可粘贴</span></label>
           <Textarea id="source-title" className="source-title-input" rows={2} maxLength={1000}
@@ -160,8 +161,8 @@ export function ResourceEditor({ work, dialogRef }: {
             onChange={event => { edit({...value, source_title:event.target.value || null, tags:emptyTags()}); lastTitleAttempt.current = '' }}
             onBlur={() => { if (value.source_title !== work.resource.source_title) void inspect('title') }} />
           <div className="title-tools"><span className="subtle" role="status">{inspecting ? '识别中…' : '标签来自标题，可修正；尚未核验媒体文件。'}</span>
-            <button type="button" className="text-button" disabled={inspecting || !value.source_title?.trim()}
-              onClick={() => void inspect('title', true)}>重新解析</button></div>
+            <Button type="button" variant="link" className="text-button" disabled={inspecting || !value.source_title?.trim()}
+              onClick={() => void inspect('title', true)}>重新解析</Button></div>
           <TagChips tags={value.tags} />
           {warnings.length > 0 && <ul className="parse-warnings">{warnings.map(message => <li key={message}>{message}</li>)}</ul>}
           <ResourceTagsEditor tags={value.tags} disabled={inspecting || save.isPending}
@@ -171,9 +172,9 @@ export function ResourceEditor({ work, dialogRef }: {
             placeholder="未列出的信息，或挑选这个版本的原因。"
             onChange={(event) => { setDraft({...value, note:event.target.value}); save.reset() }} />
           <div className="editor-utilities">
-            <button type="button" className="text-button" disabled={!dirty} onClick={() => {cancelInspection(); setDraft(null); setWarnings([]); setInspectError(''); lastUrlAttempt.current = ''; lastTitleAttempt.current = ''; save.reset()}}>还原修改</button>
-            <button type="button" className="text-button" disabled={!sourceUrl && !note && !value.source_title && JSON.stringify(value.tags) === JSON.stringify(emptyTags())}
-              onClick={() => {edit({source_url:null,note:'',source_title:null,tags:emptyTags()}); lastUrlAttempt.current = ''; lastTitleAttempt.current = ''}}>清空内容</button>
+            <Button type="button" variant="link" className="text-button" disabled={!dirty} onClick={() => {cancelInspection(); setDraft(null); setWarnings([]); setInspectError(''); lastUrlAttempt.current = ''; lastTitleAttempt.current = ''; save.reset()}}>还原修改</Button>
+            <Button type="button" variant="link" className="text-button" disabled={!sourceUrl && !note && !value.source_title && JSON.stringify(value.tags) === JSON.stringify(emptyTags())}
+              onClick={() => {edit({source_url:null,note:'',source_title:null,tags:emptyTags()}); lastUrlAttempt.current = ''; lastTitleAttempt.current = ''}}>清空内容</Button>
           </div>
           {save.isError && <div className="notice error" role="alert">
             <p>{save.error.message}</p>
@@ -181,7 +182,7 @@ export function ResourceEditor({ work, dialogRef }: {
           </div>}
           <div className="dialog-actions">
             <span className="subtle">{dirty ? '修改尚未保存' : '与已保存内容一致'}</span>
-            <button className="button primary" type="submit" disabled={!dirty || inspecting}>{save.isPending ? '保存中…' : '保存修改'}</button>
+            <Button variant="default" className="button primary" type="submit" disabled={!dirty || inspecting}>{save.isPending ? '保存中…' : '保存修改'}</Button>
           </div>
         </fieldset>
       </form>

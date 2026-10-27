@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { Checkbox } from './ui/Checkbox'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -95,21 +96,21 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
   }, [mutation.ownedResolution, mutation.resolution, mutation.pending, mutation.busy])
   const currentMissing = selectedRun && !availableRuns.some(run => run.id === selectedRun)
   return <dialog ref={dialog} className="resource-dialog history-dialog" aria-labelledby={titleId} onKeyDown={trapDialogFocus} onCancel={e => {e.preventDefault(); close()}}>
-    <div className="dialog-heading"><div><h2 id={titleId}>{title}</h2><p className="muted">{work.title}</p></div><button type="button" className="icon-button" aria-label="关闭观看编辑器" disabled={mutation.busy} onClick={close}><Icon name="close" size={20} /></button></div>
+    <div className="dialog-heading"><div><h2 id={titleId}>{title}</h2><p className="muted">{work.title}</p></div><Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="关闭观看编辑器" disabled={mutation.busy} onClick={close}><Icon name="close" size={20} /></Button></div>
     <form ref={form} onSubmit={e => {e.preventDefault(); void submit()}}>
       <fieldset disabled={locked || saved}>
         {edit.mode === 'record' && <label>记录内容<Select aria-label="记录内容" disabled={locked || saved} value={kind} onValueChange={value => {const next = value as typeof kind; setKind(next); if (next === 'episode_completed') {setLoadChapters(true); setTime(nowTime())}}} options={[{value: 'work_completed', label: '一次整部看完'}, {value: 'episode_completed', label: '看完一集（含零散重看）'}]} /></label>}
         {(edit.mode === 'record' || (edit.mode === 'edit' && edit.item.item_type === 'record')) && <>
           <details className="history-assignment"><summary>归入某次观看</summary><label>所属轮次<Select aria-label="所属轮次" disabled={locked || saved} value={selectedRun ?? ''} onValueChange={value => setRunId(value || null)} options={[{value: '', label: '独立记录（不归入整部观看）'}, ...(currentMissing ? [{value: selectedRun ?? '', label: '已选历史轮次'}] : []), ...availableRuns.map(run => ({value: run.id, label: `${timeLabel(run.start_time)} · ${run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}`}))]} /></label></details>
-          {runPages.hasNextPage && <button type="button" className="text-button" disabled={runPages.isFetchingNextPage} onClick={() => {void runPages.fetchNextPage()}}>更多历史轮次</button>}
-          {(watching.isError || runPages.isError) && <p role="alert">轮次读取失败，已有选择与草稿保留。<button type="button" className="text-button" onClick={() => {void watching.refetch(); void runPages.refetch()}}>重读轮次</button></p>}
+          {runPages.hasNextPage && <Button type="button" variant="link" className="text-button" disabled={runPages.isFetchingNextPage} onClick={() => {void runPages.fetchNextPage()}}>更多历史轮次</Button>}
+          {(watching.isError || runPages.isError) && <p role="alert">轮次读取失败，已有选择与草稿保留。<Button type="button" variant="link" className="text-button" onClick={() => {void watching.refetch(); void runPages.refetch()}}>重读轮次</Button></p>}
         </>}
         {needsEpisode && <>
           <label>章节<Select aria-label="章节" disabled={locked || saved} required value={episodeId} onValueChange={setEpisodeId} options={[{value: '', label: '请选择实际章节', disabled: true}, ...[...known.values()].map(ep => ({value: String(ep.episode_id), label: episodeLabel(ep)}))]} /></label>
-          {!loadChapters && <button type="button" className="text-button" onClick={() => setLoadChapters(true)}>读取其他章节</button>}
+          {!loadChapters && <Button type="button" variant="link" className="text-button" onClick={() => setLoadChapters(true)}>读取其他章节</Button>}
           {episodes.isPending && loadChapters && <p role="status">正在读取章节…</p>}
-          {(episodes.isError || episodes.data?.pages.some(p => p.stale)) && <p className="notice error" role="alert">章节刷新未完成；保留已核验章节与草稿。<button type="button" className="text-button" onClick={() => {void episodes.refetch()}}>重读章节</button></p>}
-          {episodes.hasNextPage && <button type="button" className="text-button" disabled={episodes.isFetchingNextPage} onClick={() => {void episodes.fetchNextPage()}}>更多章节</button>}
+          {(episodes.isError || episodes.data?.pages.some(p => p.stale)) && <p className="notice error" role="alert">章节刷新未完成；保留已核验章节与草稿。<Button type="button" variant="link" className="text-button" onClick={() => {void episodes.refetch()}}>重读章节</Button></p>}
+          {episodes.hasNextPage && <Button type="button" variant="link" className="text-button" disabled={episodes.isFetchingNextPage} onClick={() => {void episodes.fetchNextPage()}}>更多章节</Button>}
           {selectedChapter && <p className="muted">Bangumi：{chapterLabel} · 本轮：{selectedChapter.run_completed ? '有完成记录' : '无完成记录'}；两者分别保留。</p>}
         </>}
         <WatchTimeField disabled={locked || saved} value={time} onChange={setTime} />
@@ -120,8 +121,8 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
       </fieldset>
       {mutation.save.isError && <p className="notice error" tabIndex={-1} role="alert">{mutation.save.error.message} 修改草稿已保留。{edit.mode === 'edit' || edit.mode === 'run' ? ' 若记录已在别处修改，请关闭后重新打开，再核对新内容。' : ''}</p>}
       <HistoryFeedback mutation={mutation} episodes={[...known.values()]} quiet onRecovered={result => {if (result.local_result !== 'pending') {setSaved(true)}}} />
-      {!saved && !locked && <button type="button" className="text-button" onClick={() => {dialog.current?.close(); onClose(true)}}>还原草稿</button>}
-      <div className="dialog-actions"><button type="button" className="button secondary" disabled={mutation.busy} onClick={close}>{saved ? '完成' : '关闭并保留草稿'}</button>{!saved && <button className="button primary" type="submit" disabled={locked || (syncEpisode && !episodes.data)}>{mutation.busy ? '保存中…' : edit.mode === 'edit' || edit.mode === 'run' ? '保存修正' : '记下这次观看'}</button>}</div>
+      {!saved && !locked && <Button type="button" variant="link" className="text-button" onClick={() => {dialog.current?.close(); onClose(true)}}>还原草稿</Button>}
+      <div className="dialog-actions"><Button type="button" variant="secondary" className="button secondary" disabled={mutation.busy} onClick={close}>{saved ? '完成' : '关闭并保留草稿'}</Button>{!saved && <Button variant="default" className="button primary" type="submit" disabled={locked || (syncEpisode && !episodes.data)}>{mutation.busy ? '保存中…' : edit.mode === 'edit' || edit.mode === 'run' ? '保存修正' : '记下这次观看'}</Button>}</div>
     </form>
   </dialog>
 }

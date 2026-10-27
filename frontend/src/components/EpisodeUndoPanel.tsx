@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useRef, useState } from 'react'
 import { historyResolutionFor } from '../api/history'
 import type { QuickWatch } from './QuickWatchDialog'
@@ -34,6 +35,6 @@ export function EpisodeUndoPanel({workId, target, sync, mutation, onClose}: {wor
     {localSaved && <p role="status">本地集记录已撤销。</p>}
     {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}
     <HistoryFeedback mutation={mutation} onRecovered={() => {if (phase.current === 'local') setLocalSaved(true)}} />
-    <div className="dialog-actions"><button className="button secondary" disabled={mutation.busy} onClick={onClose}>{localSaved ? '完成' : '取消'}</button>{!remoteAttempted && <button className="button primary" disabled={locked} onClick={() => {void submit()}}>{mutation.busy ? '正在撤销…' : localSaved && remote ? '同步取消已看' : '确认撤销'}</button>}</div>
+    <div className="dialog-actions"><Button variant="secondary" className="button secondary" disabled={mutation.busy} onClick={onClose}>{localSaved ? '完成' : '取消'}</Button>{!remoteAttempted && <Button variant="default" className="button primary" disabled={locked} onClick={() => {void submit()}}>{mutation.busy ? '正在撤销…' : localSaved && remote ? '同步取消已看' : '确认撤销'}</Button>}</div>
   </div>
 }

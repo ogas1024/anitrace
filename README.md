@@ -8,6 +8,8 @@
 
 示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。P4 已完成本机 Docker、导出导入与恢复验收，见 [P4 自审](docs/reviews/p4-portability-docker-2026-10-26.md)；完整真实服务与公网验收仍未执行。
 
+2026-10-27 按用户对外观与动作节奏的新反馈，接入 shadcn/ui＋Tailwind v4，重做共享按钮／表单与页面／导航动效，并恢复用户偏好的四个原导航图形。当前效果与实际操作演示见[本轮记录](docs/reviews/ui-motion-redesign-2026-10-27.md)；交互测试不等于用户审美验收。
+
 2026-10-25 按用户新要求更新为媒体库式 UI：作品大图、深浅外观、资源摘要与按需展开的编辑面板。查看 [桌面预览](docs/ui-reference-dark.png)、[手机预览](docs/ui-reference-mobile.png) 和 [视觉约定](docs/01-product.md#6-视觉与交互基线)。
 
 同日补充 Flux 方向的 [收藏媒体墙](docs/ui-library-dark.png)、[手机媒体墙](docs/ui-library-mobile.png)、[搜索](docs/ui-search-dark.png) 和 [竖海报详情](docs/ui-work-poster-dark.png)。公开 Bangumi 条目和海报是真实素材，21 部作品的收藏/入库状态是演示数据，搜索仅覆盖该示范集合。支持本地演示状态修改；正式 API 流程已在 P1 接通并以 fake provider 验证，真实账户身份与收藏只读检查已执行，真实写入尚未执行；详情已有外链位置，Emby 对象跳转仅在配置已核对的浏览器模板后启用，真实路由尚未联调。

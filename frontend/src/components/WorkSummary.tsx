@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 export function WorkSummary({ summary }: { summary: string }) {
@@ -18,7 +19,7 @@ export function WorkSummary({ summary }: { summary: string }) {
   }, [summary])
   return <div className="work-summary">
     <p id="work-summary" ref={text} className={`hero-summary ${expanded ? 'is-expanded' : ''}`}>{summary || '暂无作品简介。'}</p>
-    {(overflowing || expanded) && <button className="text-button summary-toggle" aria-expanded={expanded}
-      aria-controls="work-summary" onClick={() => setExpanded(!expanded)}>{expanded ? '收起简介' : '展开简介'}</button>}
+    {(overflowing || expanded) && <Button variant="link" className="text-button summary-toggle" aria-expanded={expanded}
+      aria-controls="work-summary" onClick={() => setExpanded(!expanded)}>{expanded ? '收起简介' : '展开简介'}</Button>}
   </div>
 }

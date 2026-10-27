@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/Button'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -35,7 +36,7 @@ export function WorkPage() {
   if (!query.data) return <div className="page-message" role="alert">
     <Icon name="library" size={32} /><h1>暂时无法读取条目</h1>
     <p>{query.error?.message ?? '条目数据暂不可用。'}</p>
-    <button className="button secondary" onClick={() => { void query.refetch() }}>重新读取</button>
+    <Button variant="secondary" className="button secondary" onClick={() => { void query.refetch() }}>重新读取</Button>
   </div>
 
   const work = query.data
@@ -77,9 +78,9 @@ export function WorkPage() {
         <WorkSummary key={work.id} summary={work.summary} />
         <CollectionControl work={work} hideQuick={!isDemoMode} />
         <div className="hero-actions">
-          <button className="button secondary" onClick={() => editor.current?.showModal()}>
-            <Icon name="edit" size={18} />编辑资源
-          </button>
+          <Button variant="ghost" className="button secondary" onClick={() => editor.current?.showModal()}>
+            <Icon data-icon="inline-start" name="edit" size={18} />编辑资源
+          </Button>
           <a className="button quiet" href="#resource">查看当前资源<Icon name="down" size={17} /></a>
         </div>
       </div>

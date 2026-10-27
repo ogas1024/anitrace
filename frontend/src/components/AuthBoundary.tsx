@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -47,7 +48,7 @@ export function AuthBoundary({children, loginPage}: {children: ReactNode; loginP
   let content: ReactNode
   if (session.isPending && !authenticated) content = <div className="page-message" role="status">正在确认登录状态…</div>
   else if (session.isError && !(session.error instanceof ApiError && session.error.status === 401) && !authenticated) {
-    content = <div className="page-message" role="alert"><h1>暂时无法连接</h1><p>{session.error.message}</p><button className="button secondary" onClick={() => void session.refetch()}>重试</button></div>
+    content = <div className="page-message" role="alert"><h1>暂时无法连接</h1><p>{session.error.message}</p><Button variant="secondary" className="button secondary" onClick={() => void session.refetch()}>重试</Button></div>
   } else if (!authenticated) {
     content = location.pathname === '/login' ? loginPage : <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   } else content = location.pathname === '/login' ? <Navigate to={safeNext(new URLSearchParams(location.search).get('next'))} replace /> : children

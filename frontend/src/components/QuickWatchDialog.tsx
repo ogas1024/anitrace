@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { Checkbox } from './ui/Checkbox'
 import { useEffect, useId, useRef, useState } from 'react'
 import { historyPendingFor, historyResolutionFor } from '../api/history'
@@ -41,18 +42,18 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     } catch { /* The draft and recovery identity remain in the dialog. */ }
   }
   return <dialog ref={dialog} className="resource-dialog quick-watch-dialog" aria-labelledby={id} onKeyDown={trapDialogFocus} onCancel={e => {e.preventDefault(); close()}}>
-    <header className="quick-watch-heading"><div><p>{work.title}</p><h2 id={id}>{undo ? `撤销 ${episodeLabel(target.episode)}` : episodeLabel(target.episode)}</h2></div><button className="icon-button" aria-label="关闭观看操作" disabled={mutation.busy} onClick={close}><Icon name="close" size={19} /></button></header>
+    <header className="quick-watch-heading"><div><p>{work.title}</p><h2 id={id}>{undo ? `撤销 ${episodeLabel(target.episode)}` : episodeLabel(target.episode)}</h2></div><Button variant="ghost" size="icon" className="icon-button" aria-label="关闭观看操作" disabled={mutation.busy} onClick={close}><Icon name="close" size={19} /></Button></header>
     {undo ? <EpisodeUndoPanel workId={work.id} target={target} sync={sync} mutation={mutation} onClose={finishUndo} /> : <>
       {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)}>
-        <div className="episode-quick-actions"><button className="button primary" disabled={done} onClick={() => {void submit()}}><Icon name="check" size={18} />{done ? '已看过' : '看完这集'}</button><button className="button secondary" onClick={() => {void submit(true)}}><Icon name="bookmark" size={18} />已经看到这里</button></div>
+        <div className="episode-quick-actions"><Button variant="default" className="button primary" disabled={done} onClick={() => {void submit()}}><Icon name="check" size={18} />{done ? '已看过' : '看完这集'}</Button><Button variant="secondary" className="button secondary" onClick={() => {void submit(true)}}><Icon name="bookmark" size={18} />已经看到这里</Button></div>
         <p className="quick-watch-description">“看到这里”会将{target.episode.episode_type === 0 ? '正篇' : '同类章节'}从第一集到这集标为看过，保留已有记录的日期。</p>
         {!done && <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />}
         <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数；“看到这里”补齐的日期未知。</p></details>
-        {(target.episode.run_completed || target.episode.episode_status === 'completed') && <button className="text-button" onClick={() => setUndo(true)}>撤销已看</button>}
+        {(target.episode.run_completed || target.episode.episode_status === 'completed') && <Button variant="link" className="text-button" onClick={() => setUndo(true)}>撤销已看</Button>}
       </fieldset>}
       {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}
       <HistoryFeedback mutation={mutation} onRecovered={result => {if (result.local_result !== 'pending') setSaved(true)}} />
-      {saved && <button className="button secondary" onClick={close}>知道了</button>}
+      {saved && <Button variant="secondary" className="button secondary" onClick={close}>知道了</Button>}
     </>}
   </dialog>
 }

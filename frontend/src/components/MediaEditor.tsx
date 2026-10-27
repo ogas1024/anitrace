@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { NumberField } from './ui/NumberField'
 import { Input } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
@@ -74,8 +75,8 @@ export function MediaEditor({work}: {work: WorkDetail}) {
   }
   return <>
     <div className="media-actions">
-      <button className="button secondary" onClick={() => {setOpen(true); dialog.current?.showModal()}}>关联媒体</button>
-      <button className="text-button" disabled={refreshing || !work.bindings.length} onClick={() => refresh.mutate()}>{refreshing ? '正在检查…' : '刷新入库状态'}</button>
+      <Button variant="secondary" className="button secondary" onClick={() => {setOpen(true); dialog.current?.showModal()}}>关联媒体</Button>
+      <Button variant="link" className="text-button" disabled={refreshing || !work.bindings.length} onClick={() => refresh.mutate()}>{refreshing ? '正在检查…' : '刷新入库状态'}</Button>
     </div>
     {work.bindings.length > 0 && <ul className="binding-summary">{work.bindings.map(binding => <li key={binding.id}>
       {binding.kind === 'movie' ? '电影' : `第 ${binding.season_number} 季`}{binding.episode_start !== null ? ` · 第 ${binding.episode_start}–${binding.episode_end} 集` : ''}
@@ -85,34 +86,34 @@ export function MediaEditor({work}: {work: WorkDetail}) {
     <dialog ref={dialog} className="resource-dialog media-dialog" aria-labelledby="media-editor-title" onKeyDown={trapDialogFocus}
       onCancel={event => {if (save.isPending) event.preventDefault(); else setOpen(false)}}>
       <div className="dialog-heading"><div><p className="eyebrow">EMBY</p><h2 id="media-editor-title">关联媒体</h2></div>
-        <button className="icon-button" aria-label="关闭媒体关联" disabled={save.isPending} onClick={() => {setOpen(false); dialog.current?.close()}}><Icon name="close" /></button></div>
+        <Button variant="ghost" size="icon" className="icon-button" aria-label="关闭媒体关联" disabled={save.isPending} onClick={() => {setOpen(false); dialog.current?.close()}}><Icon name="close" /></Button></div>
       <p className="muted">选择电影或具体季；保存仅确认对应关系，入库情况需另行刷新。</p>
       <fieldset disabled={save.isPending}>
         <form className="media-search" onSubmit={event => {event.preventDefault(); if (text.trim() === search && !series && offset === 0) void query.refetch(); setSearch(text.trim()); setSeries(null); setOffset(0)}}>
           <label htmlFor="media-search">搜索 Emby</label><div><Input id="media-search" value={text} maxLength={200} onChange={event => setText(event.target.value)} />
-            <button className="button secondary" type="submit" disabled={!text.trim()}>搜索</button></div>
+            <Button variant="secondary" className="button secondary" type="submit" disabled={!text.trim()}>搜索</Button></div>
         </form>
-        {series && <button className="text-button" onClick={() => {setSeries(null); setOffset(0)}}>← 返回名称候选</button>}
+        {series && <Button variant="link" className="text-button" onClick={() => {setSeries(null); setOffset(0)}}>← 返回名称候选</Button>}
         <div className="media-candidates" aria-live="polite">
-          {query.isPending ? <p role="status">正在读取候选…</p> : query.isError ? <div className="notice error" role="alert"><p>{query.error.message}</p><button className="text-button" onClick={() => {void query.refetch()}}>重新读取</button></div>
+          {query.isPending ? <p role="status">正在读取候选…</p> : query.isError ? <div className="notice error" role="alert"><p>{query.error.message}</p><Button variant="link" className="text-button" onClick={() => {void query.refetch()}}>重新读取</Button></div>
           : query.data && <>{series && <h3>{series.name} · 选择具体季</h3>}
             {query.data.items.length === 0 && <p className="muted">没有找到候选，可修改名称后再搜索。</p>}
             {query.data.items.map(item => <button className="media-candidate" key={item.item_id} onClick={() => choose(item)}>
               <span><strong>{item.name}</strong><small>{labels[item.kind]}{item.kind === 'season' ? ` ${item.season_number ?? '?'}` : ''}{item.year ? ` · ${item.year}` : ''}{item.tmdb_id ? ` · TMDB ${item.tmdb_id}` : ''}</small><small>{item.match_reason}</small></span>
               <span>{item.kind === 'series' ? '选季 →' : '添加 +'}</span></button>)}
-            {query.data.total > 24 && <div className="media-pagination"><button className="text-button" disabled={offset === 0} onClick={() => setOffset(offset - 24)}>上一页</button><span>{offset + 1}–{Math.min(offset + 24, query.data.total)} / {query.data.total}</span><button className="text-button" disabled={offset + 24 >= query.data.total} onClick={() => setOffset(offset + 24)}>下一页</button></div>}
+            {query.data.total > 24 && <div className="media-pagination"><Button variant="link" className="text-button" disabled={offset === 0} onClick={() => setOffset(offset - 24)}>上一页</Button><span>{offset + 1}–{Math.min(offset + 24, query.data.total)} / {query.data.total}</span><Button variant="link" className="text-button" disabled={offset + 24 >= query.data.total} onClick={() => setOffset(offset + 24)}>下一页</Button></div>}
           </>}
         </div>
         <h3>待保存的关联 <span className="subtle">{targets.length} / 20</span></h3>
         {!targets.length && <p className="muted">尚无关联。清空列表后保存可解除已有关系。</p>}
         <ul className="media-targets">{targets.map((target, index) => <li key={`${target.emby_item_id}-${index}`}><div className="media-target-heading"><strong>{target.label}</strong>
-          <button className="text-button" aria-label={`移除${target.label}`} onClick={() => edit(targets.filter((_, i) => i !== index))}>移除</button></div>
+          <Button variant="link" className="text-button" aria-label={`移除${target.label}`} onClick={() => edit(targets.filter((_, i) => i !== index))}>移除</Button></div>
           {target.kind === 'season' && <div className="episode-range"><span>集范围（可选）</span>
             <NumberField label="起始集" disabled={save.isPending} value={target.episode_start} onValueChange={value => edit(targets.map((x, i) => i === index ? {...x, episode_start: value} : x))} />
             <NumberField label="结束集" disabled={save.isPending} value={target.episode_end} onValueChange={value => edit(targets.map((x, i) => i === index ? {...x, episode_end: value} : x))} /></div>}
         </li>)}</ul>
         {validation && <p className="notice error" role="alert">{validation}</p>}{save.error && <p className="notice error" role="alert">{save.error.message}</p>}
-        <div className="dialog-actions"><button className="text-button" disabled={draft === null} onClick={() => {setDraft(null); setValidation(''); save.reset()}}>还原修改</button><button ref={saveButton} className="button primary" disabled={draft === null} onClick={submit}>{save.isPending ? '保存中…' : '保存关联'}</button></div>
+        <div className="dialog-actions"><Button variant="link" className="text-button" disabled={draft === null} onClick={() => {setDraft(null); setValidation(''); save.reset()}}>还原修改</Button><Button ref={saveButton} variant="default" className="button primary" disabled={draft === null} onClick={submit}>{save.isPending ? '保存中…' : '保存关联'}</Button></div>
       </fieldset>
     </dialog>
   </>

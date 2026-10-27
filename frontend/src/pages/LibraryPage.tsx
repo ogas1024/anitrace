@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/Button'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -12,6 +13,7 @@ import type { MediaFilter } from '../api/demoLibrary'
 import type { CollectionStatus } from '../api/types'
 import { Select } from '../components/ui/Select'
 import { collectionOptions } from '../components/ui/collectionOptions'
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/ToggleGroup'
 import { Icon } from '../components/Icon'
 import { PosterCard } from '../components/PosterCard'
 import { collectionLabels, readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
@@ -19,9 +21,9 @@ import { collectionLabels, readScoresPreference, writeScoresPreference } from '.
 function Recommendations({showScores}: {showScores: boolean}) {
   const query = useQuery({queryKey: [isDemoMode ? 'demo-recommendations' : 'recommendations'], queryFn: ({signal}) => isDemoMode ? getDemoRecommendations(signal) : getRecommendations(signal), retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false})
   if (query.isPending) return <p role="status">正在从想看中挑选…</p>
-  if (query.isError) return <p role="alert">暂时无法读取想看。<button className="text-button" onClick={() => void query.refetch()}>重试</button></p>
+  if (query.isError) return <p role="alert">暂时无法读取想看。<Button variant="link" className="text-button" onClick={() => void query.refetch()}>重试</Button></p>
   if (!query.data.items.length) return <Link className="button secondary" to="/search">搜索作品</Link>
-  return <section className="recommendations"><div className="section-heading"><h2>接下来，看点什么</h2><button className="text-button" onClick={() => void query.refetch()}>换一批</button></div>
+  return <section className="recommendations"><div className="section-heading"><h2>接下来，看点什么</h2><Button variant="link" className="text-button" onClick={() => void query.refetch()}>换一批</Button></div>
     <div className="poster-grid">{query.data.items.map(work => <PosterCard key={work.id} work={work} showScores={showScores} />)}</div>
   </section>
 }
@@ -69,9 +71,9 @@ export function LibraryPage({search = false}: {search?: boolean}) {
       <div><p className="library-eyebrow">{search ? '发现下一部喜欢的作品' : '我的动画收藏'}</p><h1 tabIndex={-1}>{title}<span className="library-count">{query.data && !isSearchStart ? query.data.total : ''}</span></h1></div>
     </div>
     <div className="library-toolbar">
-      {(!search || isDemoMode) && <div className="media-filters" role="group" aria-label="入库筛选">
-        {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <button key={value} aria-pressed={media === value} onClick={() => updateParams({media: value === 'all' ? '' : value})}>{label}</button>)}
-      </div>}
+      {(!search || isDemoMode) && <ToggleGroup className="media-filters" aria-label="入库筛选" spacing={1} value={[media]} onValueChange={values => {if (values[0]) updateParams({media: values[0] === 'all' ? '' : values[0]})}}>
+        {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
+      </ToggleGroup>}
       <div className="library-tools">
         <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-label="显示评分与排名" aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}><Icon name="star" size={15} /><span>评分</span></button>
         {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><Select id="collection-category" className="ui-select-quiet" value={status} options={collectionOptions} onValueChange={value => navigate(`/library/${value}`)} /></>}
@@ -83,16 +85,16 @@ export function LibraryPage({search = false}: {search?: boolean}) {
     {!search && !isDemoMode && connections.isPending ? <p role="status">正在读取连接状态…</p> : !search && !initialized ? <div className="library-empty"><h2>连接你的 Bangumi 收藏</h2><p>完成首次同步后，你的作品会出现在这里。</p><Link className="button secondary" to="/settings">前往设置</Link></div> : isSearchStart ? <div className="library-empty search-start"><Icon name="search" size={34} /><h2>从一个名字开始</h2><p>{isDemoMode ? '这里暂未连接你的 Bangumi 账户。' : '搜索 Bangumi 动画条目，选择状态后加入收藏。'}</p>
       <div className="search-examples">{['葬送的芙莉莲', '孤独摇滚！', '夏目友人帐'].map(term => <button key={term} onClick={() => updateParams({q: term})}>{term}<Icon name="arrow" size={14} /></button>)}</div>
     </div> : query.isPending ? <><p className="sr-only" role="status">正在读取作品…</p><div className="poster-grid skeleton-grid" aria-hidden="true">{Array.from({length: 12}, (_, index) => <div key={index}><div className="poster-frame" /><div className="skeleton-line" /></div>)}</div></>
-      : !query.data ? <div className="library-empty" role="alert"><h2>暂时无法读取作品</h2><p>{query.error?.message}</p><button className="button secondary" onClick={() => void query.refetch()}>重新读取</button></div>
+      : !query.data ? <div className="library-empty" role="alert"><h2>暂时无法读取作品</h2><p>{query.error?.message}</p><Button variant="secondary" className="button secondary" onClick={() => void query.refetch()}>重新读取</Button></div>
       : <>
-        {query.isRefetchError && <p className="notice error" role="alert">刷新失败，正在显示上次读取的内容。<button className="text-button" onClick={() => void query.refetch()}>重试</button></p>}
+        {query.isRefetchError && <p className="notice error" role="alert">刷新失败，正在显示上次读取的内容。<Button variant="link" className="text-button" onClick={() => void query.refetch()}>重试</Button></p>}
         {query.data.items.length ? <div className="poster-grid">{query.data.items.map(work => <PosterCard key={work.id} work={work} showScores={showScores} showStatus={search} />)}</div>
           : <div className="library-empty"><Icon name="library" size={34} /><h2>{offset ? '这一页没有作品' : search ? '没有找到这部作品' : media !== 'all' ? '没有符合筛选的作品' : '这里暂时没有作品'}</h2>
             <p>{search ? (isDemoMode ? '可以换个名字试试，当前只搜索公开示范条目。' : '可以换个名字试试。') : media !== 'all' ? '未关联和状态未知的作品不计入“未入库”。' : '可以先去想看里挑一部喜欢的作品。'}</p>
-            {(media !== 'all' || offset > 0) && <button className="button secondary" onClick={() => updateParams({media: '', offset: ''})}>查看全部</button>}
+            {(media !== 'all' || offset > 0) && <Button variant="secondary" className="button secondary" onClick={() => updateParams({media: '', offset: ''})}>查看全部</Button>}
           </div>}
         {!search && status === 'watching' && !q && media === 'all' && query.data.total === 0 && <Recommendations showScores={showScores} />}
-        {(query.data.total > query.data.limit || offset > 0) && <nav className="pagination" aria-label="翻页"><button className="button secondary" disabled={offset === 0} onClick={() => updateParams({offset: String(Math.max(0, offset - query.data!.limit))})}>上一页</button><span>{Math.floor(offset / query.data.limit) + 1} / {Math.max(1, Math.ceil(query.data.total / query.data.limit))}</span><button className="button secondary" disabled={offset + query.data.limit >= query.data.total} onClick={() => updateParams({offset: String(offset + query.data!.limit)})}>下一页</button></nav>}
+        {(query.data.total > query.data.limit || offset > 0) && <nav className="pagination" aria-label="翻页"><Button variant="secondary" className="button secondary" disabled={offset === 0} onClick={() => updateParams({offset: String(Math.max(0, offset - query.data!.limit))})}>上一页</Button><span>{Math.floor(offset / query.data.limit) + 1} / {Math.max(1, Math.ceil(query.data.total / query.data.limit))}</span><Button variant="secondary" className="button secondary" disabled={offset + query.data.limit >= query.data.total} onClick={() => updateParams({offset: String(offset + query.data!.limit)})}>下一页</Button></nav>}
       </>}
   </div>
 }

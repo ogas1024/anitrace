@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { Icon } from './Icon'
 import { Input } from './ui/Input'
@@ -18,7 +19,7 @@ export function WatchTimeField({value, onChange, disabled = false}: {value: Watc
   }
   const exactLocal = value.precision === 'exact' ? `${localDate(new Date(value.value))}T${String(new Date(value.value).getHours()).padStart(2, '0')}:${String(new Date(value.value).getMinutes()).padStart(2, '0')}` : ''
   return <details className="watch-time-field"><summary><span>观看时间</span><strong>{timeLabel(value)}</strong><Icon name="down" size={15} /></summary><div className="watch-time-options">
-    <div className="history-shortcuts"><button type="button" className="text-button" onClick={() => onChange(nowTime())}>现在</button><button type="button" className="text-button" onClick={() => onChange(todayTime())}>今天</button><button type="button" className="text-button" onClick={() => {const d = new Date(); d.setDate(d.getDate() - 1); onChange({precision: 'day', value: localDate(d), timezone: browserZone()})}}>昨晚（日期）</button></div>
+    <div className="history-shortcuts"><Button type="button" variant="link" className="text-button" onClick={() => onChange(nowTime())}>现在</Button><Button type="button" variant="link" className="text-button" onClick={() => onChange(todayTime())}>今天</Button><Button type="button" variant="link" className="text-button" onClick={() => {const d = new Date(); d.setDate(d.getDate() - 1); onChange({precision: 'day', value: localDate(d), timezone: browserZone()})}}>昨晚（日期）</Button></div>
     <label htmlFor={`${id}-precision`}>时间精度</label>
     <Select disabled={disabled} id={`${id}-precision`} value={value.precision} onValueChange={next => precision(next as WatchTime['precision'])}
       options={[{value: 'exact', label: '精确时刻'}, {value: 'day', label: '某一天'}, {value: 'month', label: '某个月'}, {value: 'year', label: '某一年'}, {value: 'range', label: '大致范围'}, {value: 'unknown', label: '时间未知'}]} />

@@ -1,3 +1,4 @@
+import { Button } from './ui/Button'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { historyPendingFor, subscribeHistoryPending } from '../api/history'
@@ -91,9 +92,9 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   return <div ref={control} className={`collection-control ${compact ? 'compact' : ''}`}>
     <div className="collection-buttons">
       {!isDemoMode && compact && current !== null && <Link className="collection-quick" to={`/subjects/${work.id}#watching`} state={{from: location.pathname + location.search}}>记录观看</Link>}
-      {!hideQuick && next && (!compact || isDemoMode || current === null) && <button className={compact ? 'collection-quick' : 'button primary'} disabled={pending || !baseline} onClick={() => change(next)} aria-label={`《${work.title}》${quickLabel}`}>
+      {!hideQuick && next && (!compact || isDemoMode || current === null) && <Button variant={compact ? 'link' : 'default'} className={compact ? 'collection-quick' : 'button primary'} disabled={pending || !baseline} onClick={() => change(next)} aria-label={`《${work.title}》${quickLabel}`}>
         <Icon name={next === 'completed' ? 'check' : next === 'watching' ? 'watching' : 'bookmark'} size={compact ? 14 : 18} />{submitting ? '保存中…' : unresolved ? '正在确认' : quickLabel}
-      </button>}
+      </Button>}
       <div className="collection-picker" title={baseline ? '更改观看状态' : '请先在设置完成收藏同步'}>
         <span className="sr-only">《{work.title}》观看状态</span>
         <Select aria-label={`《${work.title}》观看状态`} value={current ?? ''} disabled={pending || !baseline}
@@ -102,7 +103,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
           options={current ? collectionOptions : [{value: '', label: '未收藏', disabled: true}, ...collectionOptions]} />
       </div>
     </div>
-    {(save.isError || unresolved || recovery.isError || failedFeedback) && <div className="collection-error" role="alert"><span>{unresolved ? '正在确认；请稍后刷新。' : save.error?.message ?? recovery.error?.message ?? failedFeedback}</span><button className="text-button" onClick={async () => {
+    {(save.isError || unresolved || recovery.isError || failedFeedback) && <div className="collection-error" role="alert"><span>{unresolved ? '正在确认；请稍后刷新。' : save.error?.message ?? recovery.error?.message ?? failedFeedback}</span><Button variant="link" className="text-button" onClick={async () => {
       if (unresolved) {
         try {
           const result = await recoverPending(unresolved)
@@ -116,7 +117,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
         } catch (error) { setFeedback(error instanceof Error ? error.message : '暂时无法确认。') }
       }
       await refresh(); save.reset(); setFailedFeedback('')
-    }}>刷新状态</button></div>}
+    }}>刷新状态</Button></div>}
     {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '')}</p>}
     {confirmation && <StateConfirmation returnFocus={confirmation.returnFocus} work={confirmation.work} status={confirmation.status} busy={submitting} onClose={() => {if (!submitting) setConfirmation(null)}} onConfirm={() => {if (!pending) void save.mutateAsync({work: confirmation.work, status: confirmation.status}).then(() => setConfirmation(null)).catch(() => setConfirmation(null))}} />}
   </div>
