@@ -18,7 +18,7 @@ def recover_startup(database: Database, settings: Settings) -> None:
         session.execute(delete(LoginSession).where(
             (LoginSession.credential_version != credential_version(settings)) | (LoginSession.expires_at <= now)))
         for operation in session.scalars(select(Operation).where(Operation.state.in_(["queued", "running"]))):
-            if operation.kind == "collection_write":
+            if operation.kind in {"collection_write", "watch_action", "episode_write"}:
                 operation.state = "uncertain"
                 operation.error_code = "RESTART_UNCERTAIN"
                 operation.error_message = "进程中断，需只读确认结果。"

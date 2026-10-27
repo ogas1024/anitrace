@@ -42,6 +42,7 @@ class CollectionSnapshot(Base):
     missing_runs: Mapped[int] = mapped_column(Integer)
     confirmed_at: Mapped[str | None] = mapped_column(String(40))
     first_collected_locally_at: Mapped[str | None] = mapped_column(String(40))
+    history_hint: Mapped[str | None] = mapped_column(String(40))
 
 
 class ResourceNote(Base):
@@ -97,17 +98,22 @@ class ProviderState(Base):
     last_attempt_at: Mapped[str | None] = mapped_column(String(40))
     last_success_at: Mapped[str | None] = mapped_column(String(40))
     error_code: Mapped[str | None] = mapped_column(String(64))
+    episode_writes_blocked: Mapped[bool] = mapped_column(Boolean, server_default='0', default=False)
 
 
 class Operation(Base):
     __tablename__ = "operations"
     __table_args__ = (
-        CheckConstraint("kind IN ('collection_write','bangumi_sync','emby_sync')"),
+        CheckConstraint("kind IN ('collection_write','watch_action','episode_write','bangumi_sync','emby_sync')"),
         CheckConstraint("state IN ('queued','running','succeeded','failed','uncertain')"),
         CheckConstraint("(kind = 'collection_write' AND request_key IS NOT NULL AND work_id IS NOT NULL "
                         "AND target_status IS NOT NULL AND target_status IN ('wish','watching','completed','on_hold','dropped') "
                         "AND expected_revision IS NOT NULL AND expected_revision >= 0 AND payload_hash IS NOT NULL) OR "
-                        "(kind != 'collection_write' AND request_key IS NULL AND work_id IS NULL AND target_status IS NULL "
+                        "(kind IN ('watch_action','episode_write') AND request_key IS NOT NULL AND work_id IS NOT NULL "
+                        "AND expected_revision IS NOT NULL AND expected_revision >= 0 AND payload_hash IS NOT NULL "
+                        "AND ((kind = 'watch_action' AND target_status IS NOT NULL AND target_status IN ('watching','completed','on_hold','dropped')) "
+                        "OR (kind = 'episode_write' AND target_status IS NULL))) OR "
+                        "(kind IN ('bangumi_sync','emby_sync') AND request_key IS NULL AND work_id IS NULL AND target_status IS NULL "
                         "AND expected_revision IS NULL AND payload_hash IS NULL)"),
         CheckConstraint("(state IN ('queued','running','uncertain') AND finished_at IS NULL) OR "
                         "(state IN ('succeeded','failed') AND finished_at IS NOT NULL)"),
@@ -271,3 +277,40 @@ class HistoryMutation(Base):
     payload_hash: Mapped[str] = mapped_column(String(64))
     result_http_status: Mapped[int]
     result_body: Mapped[dict] = mapped_column(JSON)
+
+
+class EpisodeSnapshot(Base):
+    __tablename__ = 'episode_snapshots'
+    __table_args__ = (CheckConstraint('revision >= 1'),)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), primary_key=True)
+    revision: Mapped[int]
+    items: Mapped[list] = mapped_column(JSON)
+    checked_at: Mapped[str] = mapped_column(String(40))
+    collected: Mapped[bool] = mapped_column(Boolean)
+    refresh_error: Mapped[str | None] = mapped_column(String(64))
+    config_fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class WatchIntent(Base):
+    """Durable user intention and dedupe identity, never an outbound work queue."""
+    __tablename__ = 'watch_intents'
+    __table_args__ = (
+        ForeignKeyConstraint(['run_id', 'work_id'], ['watch_runs.id', 'watch_runs.work_id']),
+        CheckConstraint("kind IN ('watch_action','episode_write')"),
+        CheckConstraint("local_result IN ('saved','unchanged','pending')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    request_key: Mapped[str] = mapped_column(String(36), unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(24))
+    payload: Mapped[dict] = mapped_column(JSON)
+    run_id: Mapped[str | None] = mapped_column(String(36))
+    record_id: Mapped[str | None] = mapped_column(ForeignKey('watch_records.id'))
+    local_result: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[str] = mapped_column(String(40))
+    remote_before: Mapped[str | None] = mapped_column(String(16))
+    episode_results: Mapped[list] = mapped_column(JSON)
+    result_http_status: Mapped[int | None]
+    result_body: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    episode_side_effect: Mapped[bool] = mapped_column(Boolean, server_default='0', default=False)

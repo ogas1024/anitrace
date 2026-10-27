@@ -146,19 +146,29 @@ def prepare_episode(database, collections, work_id, episode_id):
 
 def mutate(database, collections, action, target, value, key):
     try:
+        if action == 'record' and value.sync_episode:
+            return collections.watching.record_and_sync(target, value, key)
         return _mutate(database, collections, action, target, value, key)
     except IntegrityError:
         raise ApiError(409, 'HISTORY_CONFLICT', '观看依据或关联已存在冲突，请刷新后确认。') from None
 
 
-def _mutate(database, collections, action, target, value, key):
+def _mutate(database, collections, action, target, value, key, *, remote_claim=None):
     payload = value.model_dump(mode='json', exclude_unset=action in {'patch_record', 'patch_run'})
+    if action == 'record' and not value.sync_episode:
+        payload.pop('expected_episode_revision', None)
     digest = digest_input(action, target, payload)
     # Idempotent replays need neither a fresh revision nor a readable provider.
     with database.sessions() as session:
+        # SQLite SELECTs otherwise observe different commits within this precheck.
+        session.execute(text('BEGIN'))
         existing = previous(session, key, digest)
         if existing:
             return existing
+        from app.db.models import Operation, WatchIntent
+        if session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+                select(WatchIntent.id).where(WatchIntent.request_key == key)):
+            raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         if action in {'patch_record', 'retract'}:
             work_id = require(session, WatchRecord, target).work_id
         elif action == 'patch_run':
@@ -176,6 +186,9 @@ def _mutate(database, collections, action, target, value, key):
         existing = previous(session, key, digest)
         if existing:
             return existing
+        if session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+                select(WatchIntent.id).where(WatchIntent.request_key == key)):
+            raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         result = dto.MutationResult(local_result='saved').model_dump(mode='json')
         status = 200
         if action == 'baseline':
@@ -198,6 +211,13 @@ def _mutate(database, collections, action, target, value, key):
             result['record'] = output(row)
             result['run'] = output(session.get(WatchRun, row.run_id)) if row.run_id else None
             status = 201
+            if value.sync_episode:
+                remote_payload = dto.EpisodeInput(episode_ids=[value.episode_id], status='completed',
+                    expected_episode_revision=value.expected_episode_revision).model_dump(mode='json')
+                intent = collections.watching.create_intent(session, work_id, 'episode_write',
+                    remote_payload, key, digest, record=row, local='saved', intent_id=remote_claim)
+                intent.episode_results = [dict(episode_id=value.episode_id, state='uncertain', error_code=None)]
+                result['remote_operation_id'] = intent.id
         elif action in {'patch_record', 'retract'}:
             row = require(session, WatchRecord, target)
             revision(row, value.expected_revision)
@@ -334,7 +354,10 @@ def watching(session, work_id, limit, offset):
     return dict(baseline=output(baseline), runs=[output(row) for row in session.scalars(
         all_runs.order_by(WatchRun.created_at.desc(), WatchRun.id.desc()).limit(limit).offset(offset))],
         current_run=output(current), resume_point=output(anchor),
-        hint='external_state' if last and last.state_reason == 'external_state' else None,
+        hint=(snapshot.history_hint if snapshot and snapshot.history_hint and current is None else
+              'external_state' if last and last.state_reason == 'external_state' else
+              'rewatch_or_state_correction' if snapshot and snapshot.status == 'watching' and current is None
+              and baseline is not None else None),
         total=session.scalar(select(func.count()).select_from(all_runs.subquery())), limit=limit, offset=offset)
 
 

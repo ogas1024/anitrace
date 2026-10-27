@@ -108,6 +108,43 @@ class EpisodeDetail(DTO):
     name_cn: str = ''
 
 
+EPISODE_STATES = {0: 'uncollected', 1: 'wish', 2: 'completed', 3: 'dropped'}
+EPISODE_TYPES = {value: key for key, value in EPISODE_STATES.items()}
+
+
+class Episode(DTO):
+    id: int = Field(gt=0)
+    subject_id: int | None = Field(default=None, gt=0)
+    type: int = Field(ge=0, le=6)
+    sort: float
+    name: str
+    name_cn: str = ''
+
+
+class EpisodeCollection(DTO):
+    episode: Episode
+    type: int = Field(ge=0, le=3)
+    updated_at: int = Field(ge=0)
+
+
+class EpisodePage(DTO):
+    total: int = Field(ge=0, le=2000)
+    limit: int = Field(ge=1, le=1000)
+    offset: int = Field(ge=0)
+    data: list[EpisodeCollection] | list[Episode]
+
+
+class RequestBudget:
+    def __init__(self, provider, seconds, attempts):
+        self.deadline = provider.clock() + seconds
+        self.remaining = attempts
+
+    def consume(self):
+        if self.remaining <= 0:
+            raise ProviderError(502, 'REQUEST_BUDGET_EXCEEDED', '本次章节请求已达到上限，请稍后刷新。')
+        self.remaining -= 1
+
+
 def validate_ua(value: str | None) -> bool:
     return bool(value and value.isascii() and not any(ord(c) < 32 or ord(c) == 127 for c in value) and len(value) <= 256 and
                 re.match(r'^[A-Za-z0-9_.-]+/AniTrace(?:/[A-Za-z0-9_.-]+)?(?: .*|$)', value))
@@ -126,6 +163,7 @@ class Bangumi:
         self.cache: dict[tuple, tuple[float, object]] = {}
         # One read lock coalesces identical reads; credentials never enter cache keys.
         self.read_lock = threading.RLock()
+        self.budgets = threading.local()
 
     def close(self):
         self.client.close()
@@ -133,6 +171,10 @@ class Bangumi:
     def _request(self, method, path, *, params=None, body=None, write=False, deadline=None):
         deadline = min(deadline or self.clock() + 15, self.clock() + 15)
         for attempt in range(1 if write else 3):
+            budget = getattr(self.budgets, 'current', None)
+            if budget is not None:
+                deadline = min(deadline, budget.deadline)
+                budget.consume()
             if self.clock() < self.cooldown_until:
                 error = ProviderError(429, 'RATE_LIMITED', 'Bangumi 请求过于频繁，请稍后刷新。')
                 error.retry_after = max(1, math.ceil(self.cooldown_until - self.clock()))
@@ -252,6 +294,49 @@ class Bangumi:
         if value.id != episode_id:
             raise ProviderError()
         return value
+
+    def episodes(self, subject_id: int, *, collected: bool, deadline=None):
+        """One complete bounded scan; no partial result and no process cache."""
+        deadline = min(deadline or self.clock() + 15, self.clock() + 15)
+        path = f'/v0/users/-/collections/{subject_id}/episodes' if collected else '/v0/episodes'
+        offset, total, seen, rows = 0, None, set(), []
+        for _ in range(20):
+            params = {'limit': 100, 'offset': offset}
+            if not collected:
+                params['subject_id'] = subject_id
+            page = self._read(EpisodePage, 'GET', path, params=params, deadline=deadline)
+            if total is None:
+                total = page.total
+            if (page.total != total or page.offset != offset or len(page.data) > page.limit
+                    or offset + len(page.data) > total or (offset < total and not page.data)):
+                raise ProviderError(502, 'INCONSISTENT_SCAN', '章节分页不完整，保留上次快照。')
+            for item in page.data:
+                if collected != isinstance(item, EpisodeCollection):
+                    raise ProviderError()
+                episode = item.episode if collected else item
+                if episode.id in seen or episode.subject_id not in (None, subject_id):
+                    raise ProviderError(502, 'INCONSISTENT_SCAN', '章节身份重复或归属不符。')
+                seen.add(episode.id)
+                try:
+                    updated = (datetime.fromtimestamp(item.updated_at, timezone.utc).isoformat().replace('+00:00', 'Z')
+                               if collected and item.updated_at else None)
+                except (ValueError, OverflowError, OSError):
+                    raise ProviderError() from None
+                rows.append(dict(episode_id=episode.id, episode_type=episode.type, sort=episode.sort,
+                    name=episode.name, name_cn=episode.name_cn,
+                    episode_status=EPISODE_STATES[item.type] if collected else None, provider_updated_at=updated))
+            offset += len(page.data)
+            if offset == total:
+                return rows
+        raise ProviderError(502, 'INCONSISTENT_SCAN', '章节分页超过本次读取上限。')
+
+    def write_episodes(self, subject_id, episode_ids, status, *, deadline=None):
+        if len(episode_ids) == 1:
+            self._request('PUT', f'/v0/users/-/collections/-/episodes/{episode_ids[0]}',
+                          body={'type': EPISODE_TYPES[status]}, write=True, deadline=deadline)
+        else:
+            self._request('PATCH', f'/v0/users/-/collections/{subject_id}/episodes',
+                body={'episode_id': episode_ids, 'type': EPISODE_TYPES[status]}, write=True, deadline=deadline)
 
     def search(self, q: str, limit: int, offset: int) -> SearchPage:
         # The experimental upstream can cap a page at 20 even when asked for

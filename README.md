@@ -2,7 +2,7 @@
 
 给自己使用的 Bangumi 收藏前端：简洁地查看想看、在看、看过的动画，按需查看当前资源来源和 Emby 入库情况。
 
-**新增需求：** [观看记录与时间线](docs/19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成协议与核心契约核对，见[准备记录](docs/reviews/h00-history-preparation-2026-10-27.md)；H01 历史与可迁移后端底座已完成本地验收，见[自审](docs/reviews/h01-history-foundation-2026-10-27.md)。下一步 H02 状态与观看动作，页面留 H03，`/history` 仍为占位。Bangumi 五态保持一致，AniTrace 保存补录、多次观看与可选集记录，页面功能在没有 Emby 时也必须完整可用；Emby 自动采集是可选辅助。
+**新增需求：** [观看记录与时间线](docs/19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成协议与核心契约核对，见[准备记录](docs/reviews/h00-history-preparation-2026-10-27.md)；H01 历史与可迁移后端底座已完成本地验收，见[自审](docs/reviews/h01-history-foundation-2026-10-27.md)。H02 状态与观看动作已完成后端本地验收，见[自审](docs/reviews/h02-watching-actions-2026-10-27.md)；下一步 H03 页面，`/history` 仍为占位。Bangumi 五态保持一致，AniTrace 保存补录、多次观看与可选集记录，页面功能在没有 Emby 时也必须完整可用；Emby 自动采集是可选辅助。
 
 **当前阶段：P0–P4 必需项本地实现及验收完成（2026-10-26），下一阶段 P5。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查及当前在看与 Emby 的[单条目只读链路](docs/reviews/p3-real-readonly-2026-10-26.md)；尚未进行真实写入或部署，Emby 浏览器对象跳转仍未验收。P3 的拆季/集范围、失败保留、迁移和界面证据见[自审](docs/reviews/p3-emby-2026-10-26.md)。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
@@ -18,7 +18,7 @@
 
 - Bangumi 是第一版的条目与观看状态来源；AniTrace 提供个人界面。
 - 没有评论、讨论、动态、小组；评分和排名可选显示。
-- 当前页面仍只提供条目级状态；H01 已提供认证历史 API、粗日期、补录／修正／撤销与 v2 导出恢复。两层页面、观看动作与集状态写回尚未实现，目标见 [观看记录方案](docs/19-watching-history.md)。
+- 当前页面仍只提供条目级状态；H01 已提供认证历史 API、粗日期、补录／修正／撤销与 v2 导出恢复。H02 已提供明确观看动作、章节快照／写回与只读恢复；两层页面尚未实现，目标见 [观看记录方案](docs/19-watching-history.md)。
 - Emby 和资源来源是辅助信息，不将产品扩展为下载器或媒体管理器。
 - Web 优先，Docker 部署到 NAS，经 Ali-0 Caddy 对公网提供服务。
 - 开发从第一天就以前端、后端和数据随时可能完全重构为前提；当前选型与契约不永久冻结，保留数据可备份、可导出、可迁移的能力。
@@ -79,7 +79,7 @@ uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 80
 
 在另一个终端进入 `frontend`，运行 `pnpm install --frozen-lockfile`、`pnpm dev`，访问 <http://127.0.0.1:5173>。用 `admin` 和刚才交互输入的密码登录，查看连接状态、设置及退出。未配置 Bangumi/Emby 时显示“未配置”；配置文件存在不等于已连接。正式入口已接通收藏媒体墙、搜索和五态修改，不会回退到 demo 数据。配置 Bangumi 时，通过部署配置提供个人 token 文件和 `ANITRACE_BANGUMI_USER_AGENT=ogas/AniTrace/0.1.0`（替换为自己的开发者标识），重启后在设置点击“刷新 Bangumi 收藏”；身份一致的首次完整同步成功前禁止状态写入。开启自动同步时启动后及每 15 分钟只读同步；个人 token 失效不自动刷新或降级匿名。登录截图：[桌面](docs/ui-login-dark.png)、[手机](docs/ui-login-mobile.png)。
 
-`init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。当前迁移 head 为 `0005_watch_history`，新增本地历史与长期去重表；资源编辑时间允许未知，原有约束／来源／人工标签／绑定保持。升级先备份；本轮只验临时副本，现用库未升级。不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
+`init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。当前迁移 head 为 `0006_watching_actions`，新增观看意图、章节快照、轻提示和章节写入安全锁；保留既有历史／长期去重／来源／人工标签／绑定。升级先备份；本轮只验临时副本，现用库未升级。不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
 
 密码轮换用 `hash-password --output <new-file>` 写新文件，通过配置渠道替换后重启，撤销所有旧会话；命令不覆盖已有文件。可选 Agent token 由显式 `ANITRACE_AGENT_TOKEN_FILE` 提供至少 32 随机字节编码成的 URL-safe 值，不与浏览器 cookie 混用；未配置则关闭 Bearer。完整配置与生产 HTTPS 约束见 [运维](docs/07-operations.md)。这些是本地运行步骤，不是部署授权或公网验收。
 

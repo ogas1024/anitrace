@@ -362,7 +362,12 @@ def test_migration_from_p2_preserves_resource_and_identity(tmp_path):
     with database.sessions() as session:
         from app.db.models import Instance
         session.get(Instance, 1).mode = 'production'
-        key = add_work(session)
+        # Use the frozen P2 schema, rather than a newer ORM column list.
+        key = str(uuid4())
+        session.execute(text("INSERT INTO works(id,bangumi_subject_id,name,name_cn,summary,metadata_checked_at,created_at) "
+            "VALUES(:id,123456,'Fixture','临时作品','keep','2026-10-26T00:00:00Z','2026-10-26T00:00:00Z')"), {'id':key})
+        session.execute(text("INSERT INTO collection_snapshots(work_id,present,status,revision,missing_runs,confirmed_at,first_collected_locally_at) "
+            "VALUES(:id,1,'watching',3,0,'2026-10-26T00:00:00Z','2026-10-26T00:00:00Z')"), {'id':key})
         session.add(ResourceNote(work_id=key, source_url=None, note='保留', source_title='raw 1080p', tags={'resolution': '720p'}, updated_at='2026-10-26T00:00:00Z'))
         session.commit()
     database.engine.dispose()

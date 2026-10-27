@@ -7,6 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from app.api.schemas import Collection
 
 
 class StrictModel(BaseModel):
@@ -156,20 +157,18 @@ class RecordInput(StrictModel):
     watch_time: WatchTime
     run_id: Id | None = None
     episode_id: EpisodeId | None = None
-    # H02 introduces explicit chapter write intentions. H01 is local only.
-    sync_episode: Literal[False] = False
-
-    @model_validator(mode='before')
-    @classmethod
-    def strict_false(cls, value):
-        if isinstance(value, dict) and 'sync_episode' in value and value['sync_episode'] is not False:
-            raise ValueError('H01 only supports local facts')
-        return value
+    sync_episode: bool = False
+    expected_episode_revision: Revision | None = None
 
     @model_validator(mode='after')
     def check_kind(self):
         if (self.kind == 'episode_completed') != (self.episode_id is not None):
             raise ValueError('Episode identity must match kind')
+        if self.sync_episode:
+            if self.kind != 'episode_completed' or self.expected_episode_revision is None:
+                raise ValueError('Chapter sync requires chapter and revision')
+        elif 'expected_episode_revision' in self.model_fields_set:
+            raise ValueError('Revision only applies to chapter sync')
         return self
 
 
@@ -279,8 +278,8 @@ class MutationResult(StrictModel):
     run: Run | None = None
     record: Record | None = None
     resume_point: ResumePoint | None = None
-    remote_operation_id: None = None
-    remote_error: None = None
+    remote_operation_id: Id | None = None
+    remote_error: str | None = None
 
 
 class EpisodeIdentity(StrictModel):
@@ -312,6 +311,7 @@ class PortableHistory(StrictModel):
     records: list[Record]
     resume_points: list[ResumePoint]
     mutations: list[PortableMutation]
+    intents: list['PortableIntent'] = Field(default_factory=list)
 
 
 class WorkSummary(StrictModel):
@@ -345,7 +345,109 @@ class Watching(StrictModel):
     runs: list[Run]
     current_run: Run | None
     resume_point: ResumePoint | None
-    hint: Literal['external_state'] | None
+    hint: Literal['external_state', 'rewatch_or_state_correction'] | None
     total: int
     limit: int
     offset: int
+
+
+EpisodeStatus = Literal['uncollected', 'wish', 'completed', 'dropped']
+
+
+class ActionInput(StrictModel):
+    action: Literal['start', 'rewatch', 'pause', 'resume', 'finish', 'abandon']
+    watch_time: WatchTime
+    expected_collection_revision: Revision
+    run_id: Id | None
+    expected_revision: Revision | None
+
+    @model_validator(mode='after')
+    def scope(self):
+        if self.action in {'start', 'rewatch'}:
+            if self.run_id is not None or self.expected_revision is not None:
+                raise ValueError('New run cannot refer to an old run')
+        elif (self.run_id is None) != (self.expected_revision is None) or (
+                self.run_id is None and self.action != 'finish'):
+            raise ValueError('Existing run and revision required')
+        return self
+
+
+class EpisodeInput(StrictModel):
+    episode_ids: Annotated[list[EpisodeId], Field(min_length=1, max_length=100)]
+    status: EpisodeStatus
+    expected_episode_revision: Revision
+
+    @model_validator(mode='after')
+    def unique_ids(self):
+        if len(set(self.episode_ids)) != len(self.episode_ids):
+            raise ValueError('Duplicate episode IDs')
+        self.episode_ids = sorted(self.episode_ids)
+        return self
+
+
+class EpisodeItem(StrictModel):
+    episode_id: EpisodeId
+    episode_type: Annotated[int, Field(ge=0, le=6)]
+    sort: float
+    name: str
+    name_cn: str
+    episode_status: EpisodeStatus | None
+    provider_updated_at: Timestamp | None
+    run_completed: bool = False
+
+
+class Episodes(StrictModel):
+    items: list[EpisodeItem]
+    total: int
+    limit: int
+    offset: int
+    episode_revision: Revision
+    checked_at: Timestamp
+    stale: bool
+    refresh_error: str | None
+
+
+class EpisodeResult(StrictModel):
+    episode_id: EpisodeId
+    state: Literal['confirmed', 'unchanged', 'failed', 'uncertain']
+    error_code: str | None = None
+
+
+class ActionResult(StrictModel):
+    intent_id: Id
+    local_result: Literal['saved', 'unchanged', 'pending']
+    run: Run | None
+    record: Record | None
+    operation_id: Id
+    collection: Collection
+
+
+class StoredIntentErrorDetail(StrictModel):
+    code: str
+    message: str
+    operation_id: Id
+
+
+class StoredIntentError(StrictModel):
+    error: StoredIntentErrorDetail
+
+
+class PortableIntent(StrictModel):
+    id: Id
+    work_id: Id
+    request_key: Id
+    payload_hash: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
+    kind: Literal['watch_action', 'episode_write']
+    payload: ActionInput | EpisodeInput
+    run_id: Id | None
+    record_id: Id | None
+    local_result: Literal['saved', 'unchanged', 'pending']
+    created_at: Timestamp
+    remote_before: Literal['wish', 'watching', 'completed', 'on_hold', 'dropped'] | None
+    episode_results: list[EpisodeResult]
+    result_http_status: Annotated[int, Field(ge=200, le=599)] | None
+    result_body: ActionResult | StoredIntentError | None
+    episode_side_effect: bool = False
+
+
+PortableHistory.model_rebuild()

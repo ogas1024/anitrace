@@ -122,7 +122,7 @@ def test_active_wal_backup_restore_revokes_sessions_never_replays(tmp_path, docu
     assert Path(str(source) + '-wal').stat().st_size > 0
     backup = tmp_path / 'backup.sqlite3'
     manifest = backup_database(source, backup)
-    assert manifest['database_revision'] == '0005_watch_history'
+    assert manifest['database_revision'] == '0006_watching_actions'
     restored = tmp_path / 'restored.sqlite3'; restore_database(backup, restored)
     assert semantic(export_database(restored)) == semantic(export_database(source))
     recovered = Database(restored)

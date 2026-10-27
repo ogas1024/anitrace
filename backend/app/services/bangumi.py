@@ -52,6 +52,10 @@ def cache_subject(session, subject: Subject, *, full=False):
 def apply_snapshot(row, status, *, explicit=False):
     from sqlalchemy.orm import object_session
     from app.services.history import reconcile_run
+    if row.status == 'completed' and status == 'watching':
+        row.history_hint = 'rewatch_or_state_correction'
+    elif status != 'watching':
+        row.history_hint = None
     reconcile_run(object_session(row), row.work_id, status)
     present = status is not None
     if explicit or (row.present, row.status) != (present, status):
@@ -95,6 +99,8 @@ class Collections:
         self.confirm_attempts: dict[str, int] = {}
         self.confirm_due: dict[str, float] = {}
         self.fingerprint = hashlib.sha256((settings.bangumi_token or '').encode()).hexdigest()
+        from app.services.watching import WatchingActions
+        self.watching = WatchingActions(self)
 
     def require_provider(self):
         if self.provider is None:
@@ -225,6 +231,9 @@ class Collections:
                 return
             try:
                 self._confirm_pending_locked(automatic=not manual)
+                self.watching.confirm_locked(automatic=not manual)
+                if not manual:
+                    self.watching.refresh_active_locked()
             except Exception:
                 # Confirmation failure cannot turn a published complete scan into a failed scan.
                 logging.getLogger(__name__).error('bangumi read confirmation failed')
@@ -312,6 +321,9 @@ class Collections:
                 current = row.status if row else None
                 if revision != (row.revision if row else 0):
                     raise ApiError(409, 'REVISION_CONFLICT', '状态已变化，请刷新后重新选择。')
+                from app.db.models import HistoryMutation, WatchIntent
+                if session.get(HistoryMutation, key) or session.scalar(select(WatchIntent.id).where(WatchIntent.request_key == key)):
+                    raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于观看记录。')
                 state = session.get(ProviderState, 'bangumi')
                 if not state.last_success_at or state.config_fingerprint != self.fingerprint:
                     raise ApiError(409, 'SYNC_REQUIRED', '请先完成一次 Bangumi 收藏同步。')
@@ -367,6 +379,7 @@ class Collections:
             return
         try:
             self._confirm_pending_locked(automatic=automatic)
+            self.watching.confirm_locked(automatic=automatic)
         finally:
             self.lock.release()
 

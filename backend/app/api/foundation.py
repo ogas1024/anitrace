@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -57,12 +57,21 @@ class OperationError(BaseModel):
 
 class OperationResult(BaseModel):
     id: UUID
-    kind: Literal["collection_write", "bangumi_sync", "emby_sync"]
+    kind: Literal["collection_write", "watch_action", "episode_write", "bangumi_sync", "emby_sync"]
     state: Literal["queued", "running", "succeeded", "failed", "uncertain"]
     created_at: str
     finished_at: str | None
     work: WorkCard | None
     error: OperationError | None
+    intent_id: UUID | None = None
+    local_result: Literal['saved', 'unchanged', 'pending'] | None = None
+    run_id: UUID | None = None
+    record_id: UUID | None = None
+    episode_results: list['EpisodeResult'] = Field(default_factory=list)
+
+
+from app.api.history_schemas import EpisodeResult
+OperationResult.model_rebuild()
 
 
 def operation_result(operation: Operation | None, session: Session) -> OperationResult:
@@ -76,8 +85,13 @@ def operation_result(operation: Operation | None, session: Session) -> Operation
         detail = get_work(session, operation.work_id)
         work = WorkCard.model_validate(detail.model_dump())
     error = OperationError(code=operation.error_code, message=operation.error_message or "操作未完成。") if operation.error_code else None
+    from app.db.models import WatchIntent
+    intent = session.get(WatchIntent, operation.id) if operation.kind in {'watch_action', 'episode_write'} else None
     return OperationResult(id=operation.id, kind=operation.kind, state=operation.state,
-                           created_at=operation.created_at, finished_at=operation.finished_at, work=work, error=error)
+        created_at=operation.created_at, finished_at=operation.finished_at, work=work, error=error,
+        intent_id=intent.id if intent else None, local_result=intent.local_result if intent else None,
+        run_id=intent.run_id if intent else None, record_id=intent.record_id if intent else None,
+        episode_results=intent.episode_results if intent else [])
 
 
 @router.get("/preferences", response_model=Preferences, operation_id="getPreferences")

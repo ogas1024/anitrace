@@ -257,7 +257,7 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
 
-H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；其余为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
+H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已新增 watch-actions、episodes／episode-collection 与 sync_episode=true 的独立远端结果；imports／events 仍为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
 
 ### 分页、认证与异常
 
@@ -270,7 +270,7 @@ H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)
 
 ## 8. H00 核心请求与响应准备契约
 
-日期 2026-10-27；用于 H01–H04 分阶段实现。H01 已发布上一节列明的本地路由；watch-actions、episodes／episode-collection、imports 仍为目标，不在当前 OpenAPI。H01 的 POST watch-records 只接受 sync_episode=false；true／expected_episode_revision 均 422，H02 再接独立远端结果。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
+日期 2026-10-27；用于 H01–H04 分阶段实现。H01 已发布上一节列明的本地路由；H02 已在生成 OpenAPI 发布 watch-actions、episodes／episode-collection 与 sync_episode=true；imports 仍为目标。章节同步必须同时提供 expected_episode_revision；本地历史的 201 不表示远端成功，remote_error 是可空错误码，详情查询 remote_operation_id。路由沿第 7 节，业务输入严格校验并禁止额外字段、bool 代替整数、非有限数值。UUID／正整数章节 ID／非负 revision 均在边界验证；响应中的 ID、revision、recorded_at、source 由服务端产生，不接受客户端伪造。所有历史写请求带 UUID `Idempotency-Key`；同键同规范化输入恢复原结果，同键不同输入 409。JSON 键顺序不改变输入身份。
 
 ### 时间、列表与章节 DTO
 
@@ -295,7 +295,7 @@ GET `/timeline` 参数固定为 `work_id?`、`run_id?`、`time=known|unknown`（
 
 GET `/works/{id}/watching` 返回 `{baseline,runs,current_run,resume_point,hint}`，前三个单值可空；runs 按创建顺序倒序、每页 24／最多 100，支持 limit/offset 并附 total，current_run 不受该页限制；hint 为可空的外部状态差异码，不生成观看事实。Run 输出 `{id,work_id,state,result,start_time,end_time,revision}`，时间为 WatchTime，未结束的 end_time 为 unknown，result=null；ended 的 result 为 completed/abandoned/unknown。独立 `record` 可不属于 run；作品时间线仍查询 `/timeline?work_id=...`。
 
-GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,checked_at,stale,refresh_error}`；本地分页默认 100／最多 200，不把客户端分页直接透传上游。每项 `{episode_id,episode_type,sort,name,name_cn,episode_status,provider_updated_at,run_completed}`。episode_status 为 03 的四态或 null（未知），run_completed 仅由选定 run 的本地有效记录推导，默认选 current_run；允许 `run_id`，跨作品拒绝。失败有旧快照时返回旧数据＋stale/error；从未成功读取时返回错误，不能响应伪造空列表。`episode_revision` 为该 work 完整章节快照 revision，不是上游 updated_at；只有完整快照或经确认的目标状态改变时递增。
+GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,checked_at,stale,refresh_error}`；本地分页默认 100／最多 200，不把客户端分页直接透传上游。每项 `{episode_id,episode_type,sort,name,name_cn,episode_status,provider_updated_at,run_completed}`。episode_status 为 03 的四态或 null（未知），run_completed 仅由选定 run 的本地有效记录推导，默认选 current_run；允许 `run_id`，跨作品拒绝；`refresh=true` 显式刷新，其余读取复用凭据一致的 15 分钟状态／24 小时公开元数据缓存，同目标并发合并。失败有旧快照时返回旧数据＋stale/error；从未成功读取时返回错误，不能响应伪造空列表。`episode_revision` 为该 work 完整章节快照 revision，不是上游 updated_at；只有完整快照或经确认的目标状态改变时递增。
 
 ### 写入输入与结果
 

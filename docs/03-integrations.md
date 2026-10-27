@@ -24,7 +24,7 @@
 
 首次只读连接通过 `/v0/me` 取得数字用户 ID，持久绑定该身份；后续 token 指向不同账号必须停止同步并提示，不得合并或覆盖旧数据。token 只在服务端，不出现在 URL、日志、导出或浏览器中。`/v0/me` 成功只证明身份可读，不证明具备全部收藏读写权限；写权限按实际凭据和接口响应处理，不擅自用修改收藏测试权限。不得仅凭 OpenAPI 中的权限标签，假设旧 OAuth 文档标为未实现的 scope 参数已经可用。
 
-使用官方 API 的动画搜索、条目详情、用户收藏列表、单条收藏读取，以及收藏新增/修改能力；不访问评论、讨论或人物动态；章节读取／写入为新增观看记录阶段目标，见第 4 节，当前尚未接入。上游状态数字只在适配器处理：1→wish、2→completed、3→watching、4→on_hold、5→dropped。具体端点、认证与分页参数由官方 OpenAPI 核对，不根据网页 HTML 猜接口。[官方定义](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)
+使用官方 API 的动画搜索、条目详情、用户收藏列表、单条收藏读取，以及收藏新增/修改能力；不访问评论、讨论或人物动态；章节读取／写入已在 H02 接入并以合成 HTTP 验证，见第 4 节；真实章节写入尚未验收。上游状态数字只在适配器处理：1→wish、2→completed、3→watching、4→on_hold、5→dropped。具体端点、认证与分页参数由官方 OpenAPI 核对，不根据网页 HTML 猜接口。[官方定义](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)
 
 本次核对的官方仓库版本为 [`65d29cff`](https://github.com/bangumi/api/tree/65d29cff2331e08c0110d30d515f7f1b6488f845)，OpenAPI SHA-256 为 `5a7ddb7ddec132293b1aa08102e6ac63e31b2925574658e927d6f931df2519da`。协议 fixture 与本地验收见 [P1 自审](reviews/p1-bangumi-2026-10-26.md)。
 
@@ -134,9 +134,9 @@ Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质
 
 第一版没有证据可证明来源帖子与实际库文件相符；不要在 UI 写“已核验版本”。来源为空是合法状态。
 
-## 4. 新增观看接入目标（尚未实现）
+## 4. 新增观看接入（H02 本地实现，辅助待实现）
 
-以下只用于 [观看记录阶段](19-watching-history.md)，不宣称现有 provider 已支持。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 仅增加按需 GET /v0/episodes/{episode_id} 的最小归属核验，复用既有协调锁、24 小时只读缓存与冷却；已核验身份本地保留。完整章节快照和写回留 H02，真实章节读写和播放器事件均未验收。
+以下用于 [观看记录阶段](19-watching-history.md)。H02 已实现 Bangumi 章节协议与预算，并以合成 HTTP 验证；可选 Emby 自动记录尚未实现。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 仅增加按需 GET /v0/episodes/{episode_id} 的最小归属核验，复用既有协调锁、24 小时只读缓存与冷却；已核验身份本地保留。H02 已交付完整章节快照和专用写回，见[自审](reviews/h02-watching-actions-2026-10-27.md)；真实章节读写和播放器事件均未验收。
 
 ### Bangumi 章节协议
 

@@ -165,20 +165,27 @@ def test_0004_upgrade_backs_up_and_preserves_existing_business_rows(tmp_path):
     with database.sessions.begin() as session:
         from app.db.models import Instance,ResourceNote,MediaBinding
         session.get(Instance,1).mode='production'
-        work_id=add_work(session)
+        # Freeze the old fixture shape; current CollectionSnapshot has new columns.
+        work_id=str(uuid4())
+        from sqlalchemy import text
+        session.execute(text("INSERT INTO works(id,bangumi_subject_id,name,name_cn,summary,metadata_checked_at,created_at) "
+            "VALUES(:id,123456,'Keep','保留','','now','now')"), {'id':work_id})
+        session.execute(text("INSERT INTO collection_snapshots(work_id,present,status,revision,missing_runs) "
+            "VALUES(:id,1,'watching',3,0)"), {'id':work_id})
         session.add(ResourceNote(work_id=work_id,source_url='https://example.com/source',source_title='[Group] 1080p',
             tags={'resolution':'720p'},note='manual [sic] [?]',updated_at='2026-10-27T00:00:00Z'))
         session.add(MediaBinding(id=str(uuid4()),work_id=work_id,kind='season',emby_server_id='fixture-server',
             emby_item_id='fixture-season',season_number=1,episode_start=1,episode_end=8,confirmed_at='2026-10-27T00:00:00Z'))
     with sqlite3.connect(settings.database_path) as connection:
         tables=('works','collection_snapshots','resource_notes','media_bindings')
+        columns={name:','.join(row[1] for row in connection.execute(f'PRAGMA table_info({name})')) for name in tables}
         before={name:connection.execute(f'SELECT * FROM {name}').fetchall() for name in tables}
     backup=migrate_production(settings)
     with sqlite3.connect(backup) as connection:
         assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0004_emby_media'
     with sqlite3.connect(settings.database_path) as connection:
-        assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0005_watch_history'
-        assert {name:connection.execute(f'SELECT * FROM {name}').fetchall() for name in tables}==before
+        assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0006_watching_actions'
+        assert {name:connection.execute(f'SELECT {columns[name]} FROM {name}').fetchall() for name in tables}==before
         assert connection.execute('PRAGMA foreign_key_check').fetchall()==[]
         for name in ('watch_baselines','watch_runs','watch_records','resume_points','history_mutations'):
             assert connection.execute(f'SELECT count(*) FROM {name}').fetchone()[0]==0

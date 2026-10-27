@@ -56,8 +56,41 @@ def watching(work_id: UUID, limit: Limit = 24, offset: Offset = 0, session=Depen
 @router.post('/works/{work_id}/watch-records', response_model=dto.MutationResult, status_code=201,
              operation_id='createWatchRecord', responses={200: {'model': dto.MutationResult}})
 def create_record(request: Request, work_id: UUID, value: dto.RecordInput, request_key: Key):
-    """保存本地明确观看事实；H01 不提供章节写回。"""
+    """本地事实先保存；可选的章节写回独立报告，不回滚历史。"""
     return change(request, 'record', work_id, value, request_key)
+
+
+def remote_response(request, status, body):
+    if status >= 400:
+        body = {'error': body['error'] | {'request_id': request.state.request_id}}
+    headers = {}
+    if status == 429:
+        import math
+        import time
+        provider = request.app.state.collections.require_provider()
+        headers['Retry-After'] = str(max(1, math.ceil(getattr(provider, 'cooldown_until', time.monotonic() + 60) - time.monotonic())))
+    return JSONResponse(status_code=status, content=body, headers=headers)
+
+
+@router.post('/works/{work_id}/watch-actions', response_model=dto.ActionResult,
+             operation_id='watchAction', responses={202: {'model': dto.ActionResult}})
+def watch_action(request: Request, work_id: UUID, value: dto.ActionInput, request_key: Key):
+    status, body = request.app.state.collections.watching.action(str(work_id), value, str(request_key))
+    return remote_response(request, status, body)
+
+
+@router.get('/works/{work_id}/episodes', response_model=dto.Episodes, operation_id='getEpisodes')
+def episodes(request: Request, work_id: UUID, run_id: UUID | None = None,
+             limit: Annotated[int, Query(ge=1, le=200)] = 100, offset: Offset = 0, refresh: bool = False):
+    return request.app.state.collections.watching.episodes(str(work_id), run_id=str(run_id) if run_id else None,
+        limit=limit, offset=offset, refresh=refresh)
+
+
+@router.put('/works/{work_id}/episode-collection', response_model=dto.ActionResult,
+            operation_id='setEpisodeCollection', responses={202: {'model': dto.ActionResult}})
+def episode_collection(request: Request, work_id: UUID, value: dto.EpisodeInput, request_key: Key):
+    status, body = request.app.state.collections.watching.episode_write(str(work_id), value, str(request_key))
+    return remote_response(request, status, body)
 
 
 @router.put('/works/{work_id}/watch-baseline', response_model=dto.MutationResult,

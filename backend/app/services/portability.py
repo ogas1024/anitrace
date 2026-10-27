@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 from app.api.schemas import ResourceInput
-from app.db.models import (CollectionSnapshot, LoginSession, MediaBinding,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, LoginSession, MediaBinding,
                            MediaObservation, Operation, Preference, ProviderState, ResourceNote, Work)
 from app.db.session import BACKEND_ROOT, Database, migration_config
 from app.services.resources import utc_now
@@ -274,6 +274,7 @@ def restore_database(source: Path, output: Path) -> None:
             with database.sessions.begin() as session:
                 session.execute(delete(LoginSession))
                 session.execute(delete(MediaObservation))
+                session.execute(delete(EpisodeSnapshot))
                 for state in session.scalars(select(ProviderState)):
                     state.config_fingerprint = None
                     state.last_success_at = None
@@ -281,9 +282,9 @@ def restore_database(source: Path, output: Path) -> None:
                 for operation in session.scalars(select(Operation).where(Operation.state.in_(['queued', 'running', 'uncertain']))):
                     operation.result_body = None
                     operation.result_http_status = None
-                    operation.error_code = 'RESTORE_UNCERTAIN' if operation.kind == 'collection_write' else 'SYNC_INTERRUPTED'
+                    operation.error_code = 'RESTORE_UNCERTAIN' if operation.kind in {'collection_write', 'watch_action', 'episode_write'} else 'SYNC_INTERRUPTED'
                     operation.error_message = '恢复后需重新只读检查。'
-                    if operation.kind == 'collection_write':
+                    if operation.kind in {'collection_write', 'watch_action', 'episode_write'}:
                         operation.state = 'uncertain'
                         operation.finished_at = None
                     else:

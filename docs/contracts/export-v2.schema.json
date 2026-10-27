@@ -862,14 +862,28 @@
           "default": null
         },
         "remote_operation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "title": "Remote Operation Id",
-          "type": "null"
+          "title": "Remote Operation Id"
         },
         "remote_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
-          "title": "Remote Error",
-          "type": "null"
+          "title": "Remote Error"
         }
       },
       "required": [
@@ -1452,6 +1466,13 @@
           },
           "title": "Mutations",
           "type": "array"
+        },
+        "intents": {
+          "items": {
+            "$ref": "#/$defs/PortableIntent"
+          },
+          "title": "Intents",
+          "type": "array"
         }
       },
       "required": [
@@ -1463,6 +1484,444 @@
         "mutations"
       ],
       "title": "PortableHistory",
+      "type": "object"
+    },
+    "ActionInput": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "rewatch",
+            "pause",
+            "resume",
+            "finish",
+            "abandon"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "watch_time": {
+          "discriminator": {
+            "mapping": {
+              "day": "#/$defs/CalendarTime",
+              "exact": "#/$defs/ExactTime",
+              "month": "#/$defs/CalendarTime",
+              "range": "#/$defs/RangeTime",
+              "unknown": "#/$defs/UnknownTime",
+              "year": "#/$defs/CalendarTime"
+            },
+            "propertyName": "precision"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnknownTime"
+            },
+            {
+              "$ref": "#/$defs/ExactTime"
+            },
+            {
+              "$ref": "#/$defs/CalendarTime"
+            },
+            {
+              "$ref": "#/$defs/RangeTime"
+            }
+          ],
+          "title": "Watch Time"
+        },
+        "expected_collection_revision": {
+          "minimum": 0,
+          "title": "Expected Collection Revision",
+          "type": "integer"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run Id"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Revision"
+        }
+      },
+      "required": [
+        "action",
+        "watch_time",
+        "expected_collection_revision",
+        "run_id",
+        "expected_revision"
+      ],
+      "title": "ActionInput",
+      "type": "object"
+    },
+    "EpisodeInput": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_ids": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Episode Ids",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "uncollected",
+            "wish",
+            "completed",
+            "dropped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "expected_episode_revision": {
+          "minimum": 0,
+          "title": "Expected Episode Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "episode_ids",
+        "status",
+        "expected_episode_revision"
+      ],
+      "title": "EpisodeInput",
+      "type": "object"
+    },
+    "EpisodeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_id": {
+          "exclusiveMinimum": 0,
+          "title": "Episode Id",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "unchanged",
+            "failed",
+            "uncertain"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        }
+      },
+      "required": [
+        "episode_id",
+        "state"
+      ],
+      "title": "EpisodeResult",
+      "type": "object"
+    },
+    "PortableIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "request_key": {
+          "title": "Request Key",
+          "type": "string"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "watch_action",
+            "episode_write"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionInput"
+            },
+            {
+              "$ref": "#/$defs/EpisodeInput"
+            }
+          ],
+          "title": "Payload"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run Id"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Record Id"
+        },
+        "local_result": {
+          "enum": [
+            "saved",
+            "unchanged",
+            "pending"
+          ],
+          "title": "Local Result",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "remote_before": {
+          "anyOf": [
+            {
+              "enum": [
+                "wish",
+                "watching",
+                "completed",
+                "on_hold",
+                "dropped"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remote Before"
+        },
+        "episode_results": {
+          "items": {
+            "$ref": "#/$defs/EpisodeResult"
+          },
+          "title": "Episode Results",
+          "type": "array"
+        },
+        "result_http_status": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 200,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result Http Status"
+        },
+        "result_body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionResult"
+            },
+            {
+              "$ref": "#/$defs/StoredIntentError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result Body"
+        },
+        "episode_side_effect": {
+          "default": false,
+          "title": "Episode Side Effect",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "request_key",
+        "payload_hash",
+        "kind",
+        "payload",
+        "run_id",
+        "record_id",
+        "local_result",
+        "created_at",
+        "remote_before",
+        "episode_results",
+        "result_http_status",
+        "result_body"
+      ],
+      "title": "PortableIntent",
+      "type": "object"
+    },
+    "ActionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "intent_id": {
+          "title": "Intent Id",
+          "type": "string"
+        },
+        "local_result": {
+          "enum": [
+            "saved",
+            "unchanged",
+            "pending"
+          ],
+          "title": "Local Result",
+          "type": "string"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Run"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Record"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "collection": {
+          "$ref": "#/$defs/Collection"
+        }
+      },
+      "required": [
+        "intent_id",
+        "local_result",
+        "run",
+        "record",
+        "operation_id",
+        "collection"
+      ],
+      "title": "ActionResult",
+      "type": "object"
+    },
+    "Collection": {
+      "properties": {
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "wish",
+                "watching",
+                "completed",
+                "on_hold",
+                "dropped"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "present",
+        "status",
+        "revision"
+      ],
+      "title": "Collection",
+      "type": "object"
+    },
+    "StoredIntentError": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/StoredIntentErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "StoredIntentError",
+      "type": "object"
+    },
+    "StoredIntentErrorDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "operation_id"
+      ],
+      "title": "StoredIntentErrorDetail",
       "type": "object"
     }
   }

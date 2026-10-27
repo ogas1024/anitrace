@@ -2,10 +2,10 @@
 import json
 
 from app.api.history_schemas import PortableHistory, bounds
-from app.db.models import HistoryMutation, ResumePoint, WatchBaseline, WatchEpisode, WatchRecord, WatchRun
+from app.db.models import HistoryMutation, Operation, ResumePoint, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun
 
 TABLES = {'episodes': WatchEpisode, 'baselines': WatchBaseline, 'runs': WatchRun,
-          'records': WatchRecord, 'resume_points': ResumePoint, 'mutations': HistoryMutation}
+          'records': WatchRecord, 'resume_points': ResumePoint, 'mutations': HistoryMutation, 'intents': WatchIntent}
 
 
 def empty_history():
@@ -82,21 +82,90 @@ def validate_history(value, work_ids):
                 if snapshot['revision'] > target['revision']:
                     raise ValueError('Mutation result from future revision')
                 references(snapshot)
+        operation_id = row['result_body']['remote_operation_id']
+        if operation_id is not None:
+            intent = maps['intents'].get(operation_id)
+            if intent is None or intent['work_id'] != row['work_id'] or intent['request_key'] != row['request_key']:
+                raise ValueError('Invalid remote intention association')
+    keys = set()
+    for intent in value['intents']:
+        if intent['request_key'] in keys:
+            raise ValueError('Duplicate intent request key')
+        keys.add(intent['request_key'])
+        from app.services.history import digest_input
+        mutation = maps['mutations'].get(intent['request_key'])
+        if mutation:
+            record = mutation['result_body']['record']
+            if (intent['kind'] != 'episode_write' or record is None or record['id'] != intent['record_id']
+                    or mutation['result_body']['remote_operation_id'] != intent['id']
+                    or mutation['payload_hash'] != intent['payload_hash']):
+                raise ValueError('Request key collision')
+            original_payload = {key: record[key] for key in ('kind', 'watch_time', 'run_id', 'episode_id')}
+            original_payload.update(sync_episode=True,
+                expected_episode_revision=intent['payload']['expected_episode_revision'])
+            digest = digest_input('record', intent['work_id'], original_payload)
+        else:
+            digest = digest_input(intent['kind'], intent['work_id'], intent['payload'])
+        if digest != intent['payload_hash']:
+            raise ValueError('Intention payload digest mismatch')
+        for field, table in (('run_id', 'runs'), ('record_id', 'records')):
+            identity = intent[field]
+            if identity is not None and (identity not in maps[table] or maps[table][identity]['work_id'] != intent['work_id']):
+                raise ValueError('Invalid intent reference')
+        if intent['kind'] == 'watch_action':
+            from app.api.history_schemas import ActionInput
+            ActionInput.model_validate(intent['payload'])
+            if intent['payload']['run_id'] is not None and intent['run_id'] != intent['payload']['run_id']:
+                raise ValueError('Intention run mismatch')
+        else:
+            from app.api.history_schemas import EpisodeInput
+            EpisodeInput.model_validate(intent['payload'])
+            for episode_id in intent['payload']['episode_ids']:
+                if episode_id not in maps['episodes'] or maps['episodes'][episode_id]['work_id'] != intent['work_id']:
+                    raise ValueError('Invalid intent chapter')
+            result_ids = [row['episode_id'] for row in intent['episode_results']]
+            if sorted(result_ids) != sorted(intent['payload']['episode_ids']):
+                raise ValueError('Incomplete chapter results')
+        if (intent['result_body'] is None) != (intent['result_http_status'] is None):
+            raise ValueError('Incomplete intent result')
+        if intent['result_body'] is not None:
+            from app.api.history_schemas import ActionResult
+            from app.api.errors import ErrorResponse
+            body = intent['result_body']
+            if intent['result_http_status'] >= 400:
+                # Stored failures do not contain a request-specific request_id.
+                ErrorResponse.model_validate({'error': dict(body['error'], request_id='portable')})
+                if body['error']['operation_id'] != intent['id']:
+                    raise ValueError('Invalid error intention')
+            else:
+                parsed = ActionResult.model_validate(body)
+                if parsed.intent_id != intent['id'] or parsed.operation_id != intent['id']:
+                    raise ValueError('Invalid intent result identity')
+                for field, table in (('run', 'runs'), ('record', 'records')):
+                    snapshot = body[field]
+                    if snapshot is not None:
+                        target = maps[table].get(snapshot['id'])
+                        if (target is None or target['work_id'] != intent['work_id']
+                                or snapshot['revision'] > target['revision']
+                                or intent[field + '_id'] != snapshot['id']):
+                            raise ValueError('Invalid intention result reference')
     return value
 
 
 def export_history(connection):
     result = empty_history()
-    json_fields = {'watch_time', 'start_time', 'end_time', 'source', 'result_body'}
+    json_fields = {'watch_time', 'start_time', 'end_time', 'source', 'result_body', 'payload', 'episode_results'}
     for key, model in TABLES.items():
         for raw in connection.execute(f'SELECT * FROM {model.__tablename__} ORDER BY 1'):
             row = dict(raw)
             for field in json_fields & row.keys():
-                row[field] = json.loads(row[field])
+                row[field] = json.loads(row[field]) if row[field] is not None else None
             for field in ('time_lower', 'time_upper', 'date_lower', 'date_upper'):
                 row.pop(field, None)
             if 'retracted' in row:
                 row['retracted'] = bool(row['retracted'])
+            if 'episode_side_effect' in row:
+                row['episode_side_effect'] = bool(row['episode_side_effect'])
             result[key].append(row)
     return PortableHistory.model_validate(result).model_dump(mode='json')
 
@@ -115,3 +184,22 @@ def import_history(session, value):
             session.add(model(**row))
         # Explicit dependency order: identities, baselines, runs, records, anchors, mutations.
         session.flush()
+    # Portable intentions are recoverable observations, never a queued outbound write.
+    from app.services.watching import TARGETS
+    for intent in value['intents']:
+        status = intent['result_http_status']
+        pending = status is None
+        error = intent['result_body'].get('error') if status and status >= 400 else None
+        payload = intent['payload']
+        session.add(Operation(id=intent['id'], kind=intent['kind'],
+            state='uncertain' if pending else 'failed' if error else 'succeeded',
+            request_key=intent['request_key'], work_id=intent['work_id'], payload_hash=intent['payload_hash'],
+            target_status=TARGETS[payload['action']] if intent['kind'] == 'watch_action' else None,
+            expected_revision=payload.get('expected_collection_revision', payload.get('expected_episode_revision')),
+            created_at=intent['created_at'], finished_at=None if pending else intent['created_at'],
+            result_http_status=202 if pending else status, result_body=intent['result_body'],
+            error_code='RESTORE_UNCERTAIN' if pending else error['code'] if error else None,
+            error_message='恢复后仅可只读确认。' if pending else error['message'] if error else None))
+        if intent['episode_side_effect'] or error and error['code'] == 'EPISODE_SIDE_EFFECT':
+            from app.db.models import ProviderState
+            session.get(ProviderState, 'bangumi').episode_writes_blocked = True
