@@ -1,0 +1,12 @@
+changelog:
+  categories:
+    - title: 修复
+      labels: ['kind:bug']
+    - title: 体验与功能
+      labels: ['kind:idea', 'kind:improvement']
+    - title: 重构与数据变化
+      labels: ['kind:refactor']
+    - title: 维护
+      labels: ['kind:maintenance', dependencies]
+    - title: 其他
+      labels: ['*']

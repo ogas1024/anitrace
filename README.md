@@ -16,6 +16,10 @@
 
 同日增加 dmhy 标题自动读取与常用资源标签：读取失败可粘贴标题、标签可手工修正，保存时一起替换当前资源。规则与 API 见 [资源标题与标签](docs/11-resource-tags.md)。已有示范数据库先运行下述 `init-demo` 升级到 `0002_resource_tags`，升级前备份；不要重建数据库。
 
+## 反馈与长期维护
+
+手机随手记录问题或灵感到 [GitHub Issues](https://github.com/ogas1024/AniTrace/issues)，只写原话也可以；新反馈进入 Inbox，**记录／整理不自动启动开发**。维护与检查入口见 [CONTRIBUTING](CONTRIBUTING.md) 和 [GitHub 工作流](docs/24-github-workflow.md)。GitHub 保存源码、反馈、CI、私有 GHCR 镜像与发布记录；线上服务仍在现有服务器，发布镜像不自动部署。
+
 ## 产品边界
 
 - Bangumi 是第一版的条目与观看状态来源；AniTrace 提供个人界面。

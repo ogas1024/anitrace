@@ -1,0 +1,47 @@
+name: Reusable checks
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Source checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.10.9'
+          python-version: '3.13.12'
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.14.0'
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.32.1 --activate
+          uv sync --project backend --frozen
+          pnpm --dir frontend install --frozen-lockfile
+      - name: Backend, documents and release metadata
+        run: |
+          (cd backend && uv run --frozen pytest -q)
+          uv run --project backend --frozen python scripts/check_docs.py
+          uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
+          uv run --project backend --frozen python scripts/release_metadata.py
+      - name: Frontend
+        run: |
+          pnpm --dir frontend test
+          pnpm --dir frontend build
+      - name: Shell and workflow validation
+        run: |
+          shellcheck docker/entrypoint.sh
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+          git diff --exit-code

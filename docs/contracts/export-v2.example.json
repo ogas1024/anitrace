@@ -107,6 +107,10 @@
     ],
     "resume_points": [],
     "mutations": [],
+    "intents": [],
+    "emby_mappings": [],
+    "emby_evidence": [],
+    "emby_requests": [],
     "imports": [
       {
         "id": "20000000-0000-4000-8000-000000000002",

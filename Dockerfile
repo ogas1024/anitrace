@@ -16,7 +16,11 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=cache,id=anitrace-uv,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
 
 FROM python:3.13.12-slim-bookworm@sha256:a58daefb915e1e03ad48f3ca4df8832065412c5c35cacb9d39f4229184de12b6 AS runtime
-LABEL org.opencontainers.image.title="AniTrace" org.opencontainers.image.version="0.1.0"
+ARG VERSION=0.1.0
+ARG REVISION=unknown
+ARG SOURCE=https://github.com/ogas1024/AniTrace
+LABEL org.opencontainers.image.title="AniTrace" org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.revision="${REVISION}" org.opencontainers.image.source="${SOURCE}"
 ENV PATH="/app/backend/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     ANITRACE_ENV=production ANITRACE_DATA_DIR=/data
 RUN groupadd --gid 10001 anitrace && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin anitrace \

@@ -1,0 +1,27 @@
+name: 随手记下
+description: 问题、体验、灵感都可以；信息不全也先保存，不会自动开始开发。
+title: ""
+labels: ["stage:inbox"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        写人话就好，可以粘贴截图。**记录不等于执行**，不必判断原因或提出技术方案。
+        请勿附上密码、token、Cookie 或私人数据库／导出。
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 发生了什么，或者想到了什么？
+      placeholder: 正在做什么、哪里不顺手、希望怎样都可以。记不清的部分直接说不确定。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充现场（可留空）
+      placeholder: 手机／电脑、页面、时间、截图、报错、是否再次出现。
+  - type: input
+    id: version
+    attributes:
+      label: 使用的版本（不知道可留空）
+      placeholder: 版本号、部署记录或镜像摘要。

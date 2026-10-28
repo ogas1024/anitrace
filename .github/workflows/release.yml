@@ -1,0 +1,164 @@
+name: Prepare release
+run-name: Prepare ${{ inputs.tag }} (no production deployment)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已在 main 准备好发布计划的版本，例如 v0.1.0'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.10.9'
+          python-version: '3.13.12'
+      - name: Validate version, data plan and unused tag
+        id: plan
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --no-project --python 3.13.12 python scripts/release_metadata.py --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/refs.json"
+          jq -e --arg ref "refs/tags/$RELEASE_TAG" 'all(.[]; .ref != $ref)' "$RUNNER_TEMP/refs.json"
+      - name: Canonical registry name
+        id: image
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+  checks:
+    needs: preflight
+    uses: ./.github/workflows/checks.yml
+  images:
+    needs: [preflight, checks]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.10.9'
+          python-version: '3.13.12'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build a content-addressed candidate
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ needs.preflight.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VERSION=${{ needs.preflight.outputs.version }}
+            REVISION=${{ github.sha }}
+            SOURCE=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=release-${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=release-${{ matrix.arch }}
+          provenance: mode=max
+          sbom: true
+      - name: Test the exact pushed candidate with synthetic data
+        env:
+          IMAGE: ${{ needs.preflight.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          docker tag "$IMAGE@$DIGEST" anitrace:release-check
+          uv sync --project backend --frozen
+          (cd backend && uv run --frozen python ../scripts/verify_container.py --image-tag release-check --seed-json ../docs/contracts/export-v2.example.json)
+      - name: Record only passed image digests
+        env:
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PLATFORM: linux/${{ matrix.arch }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          uv run --no-project --python 3.13.12 python scripts/release_metadata.py --tag "$RELEASE_TAG" --digest "$DIGEST" --revision "$GITHUB_SHA" --platform "$PLATFORM" --receipt-output "$RUNNER_TEMP/digests/$ARCH.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: passed-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*.json
+          retention-days: 7
+          if-no-files-found: error
+  draft:
+    needs: [preflight, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.10.9'
+          python-version: '3.13.12'
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: passed-digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - name: Assemble validated images and prepare a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+          IMAGE: ${{ needs.preflight.outputs.image }}
+        run: |
+          uv run --no-project --python 3.13.12 python scripts/release_metadata.py --tag "$RELEASE_TAG" --revision "$GITHUB_SHA" --receipts "$RUNNER_TEMP/digests"
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/refs.json"
+          jq -e --arg ref "refs/tags/$RELEASE_TAG" 'all(.[]; .ref != $ref)' "$RUNNER_TEMP/refs.json"
+          if result=$(docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" 2>&1); then
+            echo 'Refusing to overwrite an existing image version.' >&2
+            exit 1
+          elif ! [[ "$result" == *"not found"* || "$result" == *"manifest unknown"* ]]; then
+            echo 'Unable to verify that the image version is unused.' >&2
+            exit 1
+          fi
+          mapfile -t digests < <(jq -r .digest "$RUNNER_TEMP"/digests/*.json)
+          sources=()
+          for digest in "${digests[@]}"; do sources+=("$IMAGE@$digest"); done
+          docker buildx imagetools create --tag "$IMAGE:$RELEASE_TAG" "${sources[@]}"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          uv run --no-project --python 3.13.12 python scripts/release_metadata.py --tag "$RELEASE_TAG" --revision "$GITHUB_SHA" --receipts "$RUNNER_TEMP/digests" --image "$IMAGE" --digest "$digest" --repository "$GITHUB_REPOSITORY" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --manifest-output "$RUNNER_TEMP/release-manifest.json" --notes-output "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "AniTrace $RELEASE_TAG" --generate-notes --notes-file "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP/release-manifest.json"
+          cat "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_STEP_SUMMARY"

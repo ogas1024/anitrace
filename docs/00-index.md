@@ -21,6 +21,8 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 
 ## 文档地图与职责
 
+长期维护、手机反馈与 GitHub 发布见 [24 GitHub 工作流](24-github-workflow.md)：Issue 收集／整理与执行分开，CI、GHCR、Release 与线上部署分别验收。新反馈不会自动触发编码 Agent。
+
 | 文件 | 唯一主要职责 | 谁在什么时候读 |
 |---|---|---|
 | [17 Git 工作流](17-git-workflow.md) | Agent 主动处理版本管理、检查点、回退及确认边界 | 每轮开发开始和交付时 |
