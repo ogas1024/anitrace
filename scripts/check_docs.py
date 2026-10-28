@@ -44,34 +44,95 @@ def semantic_check(data: dict) -> None:
 
 def anchors(path: Path) -> set[str]:
     values: set[str] = set()
-    for line in path.read_text().splitlines():
+    occurrences: dict[str, int] = {}
+    for line in prose_lines(path):
         if re.match(r"^#{1,6} ", line):
             text = re.sub(r"^#+\s+", "", line).lower()
+            text = re.sub(r"\s+#+\s*$", "", text)
+            text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
             text = re.sub(r"[^\w\-\s]", "", text)
-            values.add(re.sub(r"\s", "-", text))
+            slug = re.sub(r"\s", "-", text)
+            suffix = occurrences.get(slug, 0)
+            candidate = f"{slug}-{suffix}" if suffix else slug
+            while candidate in values:
+                suffix += 1
+                candidate = f"{slug}-{suffix}"
+            values.add(candidate)
+            occurrences[slug] = suffix + 1
     return values
+
+
+def prose_lines(path: Path) -> list[str]:
+    """Ignore fenced examples; their headings and links are not document content."""
+    lines: list[str] = []
+    fence: str | None = None
+    for line in path.read_text().splitlines():
+        match = re.match(r"^\s{0,3}(`{3,}|~{3,})(.*)$", line)
+        if match:
+            marker, remainder = match.groups()
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and len(marker) >= len(fence) and not remainder.strip():
+                fence = None
+            continue
+        if fence is None:
+            lines.append(line)
+    if fence is not None:
+        raise ValueError(f"Unclosed code fence: {path}")
+    return lines
+
+
+def markdown_files() -> list[Path]:
+    # Deliberately scoped: do not scan dependencies, runtime data or .recovery.
+    files = set(ROOT.glob("*.md"))
+    for directory in ("docs", ".github", "deploy"):
+        files.update((ROOT / directory).rglob("*.md"))
+    return sorted(files)
+
+
+def local_targets(path: Path) -> list[str]:
+    text = "\n".join(prose_lines(path))
+    targets = re.findall(r"\[[^\]]*\]\(([^)]+)\)", text)
+    targets += re.findall(r"^\s{0,3}\[[^\]]+\]:\s*(\S+)", text, re.MULTILINE)
+    return [target for target in targets if not urlsplit(target).scheme]
 
 
 def check_links() -> int:
     count = 0
-    files = [ROOT / "README.md", ROOT / "AGENTS.md", *sorted((ROOT / "docs").glob("*.md"))]
-    for path in files:
-        text = path.read_text()
-        if text.count("```") % 2:
-            raise ValueError(f"Unclosed code fence: {path.relative_to(ROOT)}")
-        for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
-            if target.startswith(("https://", "http://", "mailto:")):
-                continue
+    errors: list[str] = []
+    for path in markdown_files():
+        for target in local_targets(path):
             pathname, _, fragment = unquote(target).partition("#")
             resolved = (path.parent / pathname).resolve() if pathname else path
             if not resolved.is_relative_to(ROOT):
-                raise ValueError(f"Non-portable local link from {path.name}: {target}")
-            if not resolved.exists():
-                raise ValueError(f"Missing link from {path.name}: {target}")
-            if fragment and resolved.suffix == ".md" and fragment not in anchors(resolved):
-                raise ValueError(f"Missing heading from {path.name}: {target}")
+                errors.append(f"Non-portable local link from {path.relative_to(ROOT)}: {target}")
+            elif not resolved.exists():
+                errors.append(f"Missing link from {path.relative_to(ROOT)}: {target}")
+            elif fragment and resolved.suffix == ".md" and fragment not in anchors(resolved):
+                errors.append(f"Missing heading from {path.relative_to(ROOT)}: {target}")
             count += 1
+    if errors:
+        raise ValueError("\n".join(errors))
     return count
+
+
+def check_inventory() -> int:
+    index = ROOT / "docs/README.md"
+    linked = {(index.parent / unquote(target).split("#", 1)[0]).resolve()
+              for target in local_targets(index)}
+    active = {path.resolve() for directory in ("product", "reference", "guides", "maintainers", "decisions")
+              for path in (ROOT / "docs" / directory).rglob("*.md")}
+    missing = sorted(str(path.relative_to(ROOT)) for path in active - linked)
+    if missing:
+        raise ValueError("Active documents missing from docs/README.md: " + ", ".join(missing))
+    mapping = json.loads((ROOT / "docs/archive/path-map.json").read_text())
+    for old, new in mapping.items():
+        for name in (old, new):
+            if not (ROOT / name).resolve().is_relative_to(ROOT):
+                raise ValueError(f"Non-portable migration path: {name}")
+        if (ROOT / old).exists() or not (ROOT / new).is_file():
+            raise ValueError(f"Invalid documentation migration: {old} -> {new}")
+    return len(active)
 
 
 def main() -> None:
@@ -150,8 +211,10 @@ def main() -> None:
             raise AssertionError('Invalid v2 machine-contract example accepted')
 
     links = check_links()
+    documents = check_inventory()
     print(f"PASS: schema valid; 5 valid examples; {len(invalid)} invalid cases rejected; {links} local links checked.")
     print(f'PASS: v2 schema/example valid; {len(invalid_v2)} invalid v2 cases rejected. History relational checks run in backend tests.')
+    print(f"PASS: {documents} active documents indexed; historical path migration valid.")
     print("Documentation checks only; no application tests or external account calls.")
 
 

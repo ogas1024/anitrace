@@ -13,7 +13,7 @@
 - 正式检查共 **90 个 Emby GET＋1 个公开 Bangumi GET**；之前连接／用户选择另有 **3 个 Emby GET**。请求钩子限制方法、协议／主机／端口、路径与请求预算；不跟随重定向，不访问流、播放、扫描或文件。**远端写入 0**，没有读取 Bangumi 私人收藏或章节状态。
 - 临时采集开关保持关闭，真实 Webhook 秘密未配置；未改真实 Emby／正式配置／NAS／Caddy。不能从这次只读成功推断真实通知已能到达 AniTrace。
 
-接口依据：[官方用户查询](https://dev.emby.media/reference/RestAPI/UserService.html)、[指定用户条目](https://dev.emby.media/reference/RestAPI/UserLibraryService/getUsersByUseridItemsById.html)。实际摘要只证明字段可读，可靠完成仍须满足 [H05](../22-emby-watching.md) 的证据规则。
+接口依据：[官方用户查询](https://dev.emby.media/reference/RestAPI/UserService.html)、[指定用户条目](https://dev.emby.media/reference/RestAPI/UserLibraryService/getUsersByUseridItemsById.html)。实际摘要只证明字段可读，可靠完成仍须满足 [H05](../reference/emby-watching.md) 的证据规则。
 
 ## 已配置 Emby 的本地完整闭环
 

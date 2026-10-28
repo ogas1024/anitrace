@@ -1,13 +1,8 @@
 [
-  {"name":"stage:inbox","color":"D4C5F9","description":"原始反馈，尚未整理；不授权执行"},
-  {"name":"stage:ready","color":"C2E0C6","description":"已整理的候选工作，等待用户选择"},
-  {"name":"stage:doing","color":"1D76DB","description":"用户已明确选中并正在实现"},
-  {"name":"stage:await-release","color":"FBCA04","description":"实现已验证，等待上线核对"},
   {"name":"kind:bug","color":"D73A4A","description":"观察到行为异常，根因可待核实"},
   {"name":"kind:idea","color":"A2EEEF","description":"灵感或需求，不代表已经采纳"},
   {"name":"kind:improvement","color":"84B6EB","description":"改善已有体验"},
   {"name":"kind:refactor","color":"5319E7","description":"重做实现或模型，明确保留资料与迁移"},
   {"name":"kind:maintenance","color":"EDEDED","description":"依赖、工程、文档与运维维护"},
-  {"name":"dependencies","color":"0366D6","description":"依赖更新；通过检查后人工决定合并"},
-  {"name":"deferred","color":"CFD3D7","description":"暂缓，无日期或实现承诺"}
+  {"name":"dependencies","color":"0366D6","description":"依赖更新；通过检查后人工决定合并"}
 ]

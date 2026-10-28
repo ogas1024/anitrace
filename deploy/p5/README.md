@@ -16,7 +16,7 @@
 
 [compose.yaml](compose.yaml) 固定正式镜像、非 root／只读根／单 worker、相对 data 卷、文件 secrets 与两条私有监听；没有 build／自动 pull。`deployment.env.example` 仅保留 Origin 示例，实际 Compose 已固定用户确认的 Origin，不依赖该示例文件。`Caddyfile.snippet` 已经加入实际站点；Glance 书签已更新。三个服务的受管理配置经脱敏 diff 核对一致。
 
-本目录保留 P5 首次发布时的配置与证据快照。后续 Emby 正式接入已由 Homelab `codex/anitrace-emby` 管理，当前使用／手动步骤见[Emby 指南](../../docs/23-emby-setup.md)；不要把此首发快照的「未启用 Emby」当成当前状态。
+本目录保留 P5 首次发布时的配置与证据快照。后续 Emby 正式接入已由 Homelab `codex/anitrace-emby` 管理，当前使用／手动步骤见[Emby 指南](../../docs/guides/emby.md)；不要把此首发快照的「未启用 Emby」当成当前状态。
 
 ## 已通过的实际发布检查
 

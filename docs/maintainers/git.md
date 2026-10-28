@@ -1,0 +1,71 @@
+# Git 工作流
+
+默认 **main + 按工作目的命名的短期分支 + 按需 worktree + PR**。main 是共享的可交付源码；线上运行版本单独记录。没有 develop、长期 release 分支，也不要求一个个人项目配置第二人审批。
+
+## 1. 授权与默认行为
+
+Agent 主动检查 Git、建任务分支、按需隔离工作区、精确暂存、签名提交和处理含义明确的冲突；无需用户逐次指挥。push、远端 PR／合并／设置／发布、部署和破坏性操作仍按具体授权执行。已有授权继续有效，不反复确认。
+
+**共享 main 只通过 GitHub PR 整合。** 本地通过后留在任务分支，准备可审查的交付。尚未获远端授权不提前本地 merge 到 main，避免制造领先或分叉的“第二主线”。此规则替代建仓前的自动本地整合默认。
+
+需要对外操作时，只问剩余的具体动作：目标分支、提交范围、检查结果、是否触发 CI／发布；不要让用户选择底层 Git 命令。不授权的动作不做，其余本地工作继续。
+
+## 2. 开始与同步
+
+```bash
+git status --short --branch
+git diff --stat
+git diff --cached --stat
+git log -5 --oneline
+git worktree list
+```
+
+先看路径再看内容，保护已有暂存和未提交工作。按需 fetch 已确认的远端后检查 ahead/behind；网络不可用可继续本地，明确基线未刷新。不盲目 pull、不全仓 stash、不 reset 清场。
+
+main 干净且可快进时使用 `git merge --ff-only origin/main`。若有本地独有提交，先保存引用并判断归属，把应交付内容放到任务分支；不得 reset 丢弃。任务分支从核对过的 main 建立，名称描述改动，而非执行者：
+
+| 类型 | 示例 |
+|---|---|
+| 功能 | `feat/watch-calendar` |
+| 修复 | `fix/episode-focus` |
+| 重构 | `refactor/history-model` |
+| 文档 | `docs/maintenance-workflow` |
+| 工程／依赖 | `chore/update-dependencies` |
+
+用简短英文和连字符；Issue 编号按需加入，例如 `fix/42-episode-focus`，不强制每个分支先有 Issue。Git 不规定这一套前缀，它是本项目为了可读性选用的惯例；避免工具／Agent 名称和长期任务分支。
+
+已有 PR 需要主线新变化时 merge `origin/main` 到任务分支，解决冲突后重验。默认不 rebase／amend 已共享提交；不依赖 force push。
+
+## 3. worktree 与检查点
+
+普通任务复用当前目录；并行预览、插入紧急修复、历史 bisect 或当前目录有无关工作时才用 worktree。优先使用受管 worktree。每份实例使用独立数据库、端口和临时配置，worktree 不隔离外部账号或运行数据。
+
+大重构开始前记录基线 HEAD；必要时保存不覆盖的本地 `checkpoint/<日期>-<目的>` 引用。未完成探索可作明确的本地 WIP 提交，不当作可交付版本。代码引用不能替代数据库一致性备份。
+
+## 4. 提交
+
+一个提交描述一个逻辑变化，必要的代码、测试、契约一起提交。沿用 `fix(collection): …`、`feat(history): …`、`docs(workflow): …` 等简短前缀与中文说明；不为格式另加阻塞工具。
+
+精确暂存路径／块，审阅 staged diff，运行 `git diff --cached --check`，只提交实际验证的内容。禁止 `git add .` 收入无关修改、数据库、备份或秘密。提交后读取真实 ID 和签名；签名存在与本机信任验证分开报告。Bitwarden 不可用时保留结果，不关闭签名或生成私钥。
+
+## 5. PR 与合并
+
+1. 验证并自审后，按授权只推当前任务分支，开 Draft 或正式 PR；内容使用 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md)。工作仍在探索时 Draft 有用，小修改无需人为等待。
+2. 关联 Issue，默认 `Refs #N`；应用变更不随合并自动关闭。纯仓库文档／流程任务可在正文明确验收是合入仓库，使用 `Closes #N`。
+3. 等当前 PR 的实际必需 CI 通过，处理所有相关意见；当前 main 规则要求分支最新，不能用旧 commit 的绿灯代替。单人自审即可，不制造虚假 approval。
+4. 默认用 **merge commit** 保留已签名的小提交及 PR 边界，与现有仓库一致。只有未合并的探索提交较多且已明确选择时才 squash；不对共享历史美容重写。
+5. 获合并授权后通过 GitHub 合并；本地 main 再 fetch／快进到远端结果。若没有合并授权，交付可合并 PR 并说明剩余一步。
+
+远端目前启用合并后删分支设置；实际授权合并包含 GitHub 按已知设置清理该已合并分支。手工删除本地分支／worktree 前确认修改与忽略文件已保留；不清理未合并的实验或用户数据。
+
+## 6. 修复与撤回
+
+优先新增修复或 revert 提交，经同一验证／PR 路径进入 main。局部退回只恢复需要的行为；查找丢失引用使用 reflog 后建立恢复分支，不 reset 试错。
+
+代码回退不撤销数据库迁移、用户新增资料或 Bangumi 操作。涉及数据先按 [发布与恢复](releases.md) 判断兼容性；破坏性迁移优先前向修复。保留旧数据到用户允许清理。
+
+## 7. 交付给用户
+
+用普通语言交代：用户现在得到什么、如何验证、本地签名提交／分支、PR／合并状态、上线与数据状态。没有推送就是本地结果，不叫远端备份；没有上线就不说用户正在使用新版。
+
+选择依据是 [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow) 的轻量分支模式；签名、默认 merge 与授权边界是本项目的具体取舍。
