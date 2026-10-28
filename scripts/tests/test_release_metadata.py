@@ -2,12 +2,10 @@
 import copy
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from release_metadata import load_plan, load_receipts, receipt
+from scripts.release_metadata import load_plan, load_receipts, receipt
 
 
 class ReleaseMetadataTests(unittest.TestCase):
