@@ -64,6 +64,8 @@ def check_links() -> int:
                 continue
             pathname, _, fragment = unquote(target).partition("#")
             resolved = (path.parent / pathname).resolve() if pathname else path
+            if not resolved.is_relative_to(ROOT):
+                raise ValueError(f"Non-portable local link from {path.name}: {target}")
             if not resolved.exists():
                 raise ValueError(f"Missing link from {path.name}: {target}")
             if fragment and resolved.suffix == ".md" and fragment not in anchors(resolved):
