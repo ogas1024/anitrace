@@ -19,7 +19,15 @@ async page => {
     await page.getByRole('button', {name: '登录', exact: true}).click()
   }
   const state = page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true})
-  await state.focus(); await page.keyboard.press('Enter')
+  // Login can render the work before the connection baseline enables writes.
+  // focus() does not auto-wait for enabled controls as click() does.
+  await page.waitForFunction(() => {
+    const trigger = document.querySelector('.collection-picker [role=combobox]')
+    return trigger && !trigger.disabled
+  })
+  await state.focus()
+  assert(await state.evaluate(el => el === document.activeElement), 'Keyboard test must focus the enabled trigger')
+  await page.keyboard.press('Enter')
   await page.getByRole('listbox').waitFor()
   await page.locator('.ui-select-popup[data-open]:not([data-starting-style])').waitFor()
   await page.locator('[role=option][data-selected][data-highlighted]').waitFor()

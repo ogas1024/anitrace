@@ -1,0 +1,372 @@
+{
+  "environment": "synthetic authenticated application; fake external HTTP",
+  "suites": [
+    {
+      "name": "experience",
+      "results": [
+        {
+          "script": "verify_history_experience_browser.js",
+          "result": {
+            "passed": true,
+            "formInputsForDailyActions": 0,
+            "backfillIndependent": true,
+            "cumulativeUnknownDates": true,
+            "runLabels": true,
+            "sameKeyRecovery": true,
+            "calendarLocal": true,
+            "widths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ]
+          }
+        },
+        {
+          "script": "verify_local_viewings_browser.js",
+          "result": {
+            "passed": true,
+            "singleViewingFlat": true,
+            "knownAndUnknownVisible": true,
+            "backfillCounts": true,
+            "retractionCollapses": true,
+            "noTerminalDoubleCount": true,
+            "headings": [
+              "三刷正在看",
+              "二刷已看完",
+              "一刷已看完"
+            ],
+            "widths": [
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              }
+            ]
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "state",
+      "results": [
+        {
+          "script": "verify_state_watching_browser.js",
+          "result": {
+            "passed": true,
+            "oneFiveStateMenu": true,
+            "episodeUndoLocalAndRemote": true,
+            "failurePreservesCorrection": true,
+            "readonlyRecovery": true,
+            "itemRoundsOnly": true,
+            "headings": [
+              "二刷正在看",
+              "一刷已看完"
+            ],
+            "widths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ]
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "controls",
+      "results": [
+        {
+          "script": "verify_ui_controls_browser.js",
+          "result": {
+            "passed": true,
+            "keyboardSelect": true,
+            "modalPortalAndEscape": true,
+            "manualDraftAndSaveLock": true,
+            "numberRangeAndFailure": true,
+            "requiredChapter": true,
+            "switchPersistenceAndFailure": true,
+            "widths": [
+              1440,
+              390,
+              320,
+              844
+            ],
+            "reducedMotion": true
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "motion",
+      "results": [
+        {
+          "script": "verify_ui_motion_browser.js",
+          "result": {
+            "passed": true,
+            "routeDuring": "0.106835",
+            "navDuring": "matrix(1, 0, 0, 1, -79.4531, 0)",
+            "panelDuring": {
+              "opacity": "0",
+              "transform": "matrix(1, 0, 0, 1, 0, 36)"
+            },
+            "popupDuring": [
+              {
+                "playState": "running",
+                "duration": 200
+              }
+            ],
+            "pressed": "0.96",
+            "originalNavigationGlyphs": true,
+            "reducedPanel": {
+              "transform": "none",
+              "animations": 0
+            },
+            "widths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ],
+            "libraryWidths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ]
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "baseline",
+      "results": [
+        {
+          "script": "verify_h04_browser.js",
+          "result": {
+            "widths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ],
+            "candidates": 30,
+            "created": 29,
+            "covered": 1,
+            "import_provider_requests": 0,
+            "lost_response_same_key_recovered": true,
+            "date_edit": "2018",
+            "viewings": 0
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "auxiliary",
+      "results": [
+        {
+          "script": "verify_h05_browser.js",
+          "result": {
+            "passed": true,
+            "widths": [
+              {
+                "width": 1440,
+                "client": 1440,
+                "scroll": 1425
+              },
+              {
+                "width": 390,
+                "client": 390,
+                "scroll": 375
+              },
+              {
+                "width": 320,
+                "client": 320,
+                "scroll": 305
+              }
+            ],
+            "isolated": true
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "core",
+      "results": [
+        {
+          "script": "verify_h06_core_browser.js",
+          "result": {
+            "passed": true,
+            "emby": "not_configured",
+            "bindings": 0,
+            "page_flow": "start → episode → cumulative progress → pause/resume → complete → rewatch → unknown backfill → year correction → both timelines → download → logout",
+            "runs": 2,
+            "viewings": 3,
+            "local_timeline_upstream_delta": 0,
+            "widths": [
+              {
+                "width": 1440,
+                "scroll": 1425,
+                "client": 1440
+              },
+              {
+                "width": 390,
+                "scroll": 375,
+                "client": 390
+              },
+              {
+                "width": 320,
+                "scroll": 305,
+                "client": 320
+              }
+            ]
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    },
+    {
+      "name": "edges",
+      "results": [
+        {
+          "script": "verify_h06_edges_browser.js",
+          "result": {
+            "passed": true,
+            "pagination": [
+              24,
+              27
+            ],
+            "merged_events": 1,
+            "conflict_draft_retained": true,
+            "reopened_draft_retained": true,
+            "upstream_delta": 0
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    }
+  ],
+  "passed": true,
+  "date": "2026-10-28",
+  "base_commit": "9fc1068",
+  "branch": "codex/h06-core-acceptance",
+  "review": "same-agent self-review; no independent review",
+  "checks": {
+    "backend": {
+      "passed": 471,
+      "warnings": 1
+    },
+    "frontend": {
+      "passed": 53,
+      "strict_build": "passed"
+    },
+    "browser": {
+      "fixtures": 8,
+      "scripts": 9,
+      "passed": true
+    },
+    "download_recovery": {
+      "json_semantics_preserved": true,
+      "wal_restore_preserved": true,
+      "restored_viewings": 3,
+      "restored_current_run": "active",
+      "external_http_requests": 0
+    }
+  },
+  "not_run": [
+    "current Docker build/run (OrbStack socket absent)",
+    "real-service reads/writes",
+    "real webhook/client observation (W16)",
+    "Safari/iOS/screen reader",
+    "deployment",
+    "CI/dependency scan",
+    "push/remote PR"
+  ],
+  "acceptance_source_sha256": {
+    "scripts/verify_h06_browser.mjs": "12e6b6b2fb2faa20b759f26c5be57cd62e3921a5a7480320a04cbc04f3cbe9c9",
+    "scripts/verify_h06_core_browser.js": "0297261e1eea4a5e9d19da523e5a862a424aa358ec2cc907f91626fa5bcf071b",
+    "scripts/verify_h06_edges_browser.js": "94b3b357567578945ece2b2223b69b800f07b63c34a15fe91efd9ff61857aa1c",
+    "scripts/verify_h06_recovery.py": "29a6511918b1020b66c040beaa989c39e23b796b81fe09c6d4c56ecf9f554e4e",
+    "scripts/verify_ui_controls_browser.js": "e2ac978aaaf3a5efee9cea69494e4902d6ddac98758853d384fd616f4b3ced88",
+    "backend/tests/test_h06_core.py": "3e1123f8c010d6cb7a12fab9ef8da746e0a5f8093629395f5e54db073b545cab"
+  }
+}

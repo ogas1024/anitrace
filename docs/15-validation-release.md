@@ -94,7 +94,7 @@
 
 ## 6. 观看记录阶段的证据门槛（分阶段验收）
 
-[H00–H06](14-development-tasks.md) 对应 [W01–W17](06-acceptance.md)；2026-10-27 已完成 H00 [协议与开发准备](reviews/h00-history-preparation-2026-10-27.md)，H01 已完成后端底座的 W01/W02、W11 手动重复、W12 人工修正、W13 业务认证和 W15，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 的 W03–W07 后端已用合成 HTTP 验证，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03–H06 未实现，完整 W 矩阵尚未执行。核心与可选辅助分别交付，原 P0–P4 证据范围不变。
+[H00–H06](14-development-tasks.md) 对应 [W01–W17](06-acceptance.md)；2026-10-27 已完成 H00 [协议与开发准备](reviews/h00-history-preparation-2026-10-27.md)，H01 已完成后端底座的 W01/W02、W11 手动重复、W12 人工修正、W13 业务认证和 W15，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 的 W03–W07 后端已用合成 HTTP 验证，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03–H06 核心与 H05 辅助均已本地完成；2026-10-28 的核心 W／辅助合成回归及受影响 A 矩阵见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)。A23 当前容器重建与 W16／真实服务验收为 not_run，旧 P5 不据此整体标完成。核心与可选辅助分别交付，原 P0–P4 证据范围不变。
 
 - **核心完成**：H00–H04 及 H06；通过 06 定义的核心 W 范围和受影响 A 用例／旧 P5 回归，尤其 W17 无 Emby 页面闭环。H05 未实现、Emby 未配置或未取得播放器样本均不能阻塞核心交付。
 - 核心由实现者验证页面操作、Bangumi 协议替身与写回恢复、本地历史、实际渲染、export v2／v1 读取及数据库恢复；真实 Bangumi 读写仍按授权与证据分别报告。不要求用户逐项审查文档或代码。
