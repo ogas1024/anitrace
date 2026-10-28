@@ -1,0 +1,57 @@
+// P5: actual authenticated UI, synthetic provider, new uncollected search result.
+async page => {
+  const origin = 'http://127.0.0.1:18008'
+  const assert = (value, message) => {if (!value) throw new Error(message)}
+  const get = async path => (await page.request.get(origin + path)).json()
+  await page.goto(origin + '/search?q=fixture')
+  await page.getByRole('textbox', {name: '账号', exact: true}).fill('admin')
+  await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
+  await page.getByRole('button', {name: '登录', exact: true}).click()
+  const card = page.locator('.poster-card').filter({hasText: '合成动画 999'})
+  await card.waitFor()
+  assert((await get('/__p5')).writes.length === 0, 'Search must not write a collection')
+  await card.getByRole('button', {name: '《合成动画 999》加入想看', exact: true}).click()
+  await page.waitForFunction(() => document.querySelector('.poster-card [role=combobox]')?.dataset.value === 'wish')
+  await card.getByRole('link', {name: '查看《合成动画 999》', exact: true}).click()
+  const state = page.getByRole('combobox', {name: '《合成动画 999》观看状态', exact: true})
+  await state.click()
+  await page.locator('[role=option][data-value=on_hold]').click()
+  await page.waitForFunction(() => document.querySelector('.collection-picker [role=combobox]')?.dataset.value === 'on_hold')
+  const work = await get('/api/v1/works/by-bangumi/999')
+  assert(work.collection.status === 'on_hold', 'New search result must persist its new state')
+  await page.request.post(origin + '/__p5', {data: {reject: true}})
+  const refused = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/collection'))
+  await state.click()
+  await page.locator('[role=option][data-value=dropped]').click()
+  assert((await refused).status() >= 400, 'Rejected provider write must fail')
+  await page.getByRole('alert').first().waitFor()
+  assert((await get(`/api/v1/works/${work.id}`)).collection.status === 'on_hold', 'Failure retains confirmed state')
+  assert((await get('/__p5')).writes.length === 3, 'One attempt per explicit action, no automatic retry')
+  await page.request.post(origin + '/__p5', {data: {reject: false}})
+  await page.getByRole('button', {name: '编辑资源', exact: true}).click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('textbox', {name: '来源链接', exact: true}).fill('https://example.org/p5-source')
+  await dialog.getByRole('textbox', {name: '备注', exact: false}).fill('P5 synthetic resource preservation')
+  await dialog.getByRole('button', {name: '保存修改', exact: true}).click()
+  await dialog.waitFor({state: 'hidden'})
+  await page.reload()
+  await page.getByRole('button', {name: '编辑资源', exact: true}).waitFor()
+  const saved = await get(`/api/v1/works/${work.id}`)
+  assert(saved.resource.source_url === 'https://example.org/p5-source' && saved.resource.note === 'P5 synthetic resource preservation', 'Resource survives reload')
+  const widths = []
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({width, height: 1000})
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Missing-poster detail must fit')
+    widths.push(width)
+  }
+  await page.screenshot({path: 'docs/ui-p5-search-resource-mobile.png', animations: 'disabled'})
+  await page.goto(origin + '/settings')
+  const downloadReady = page.waitForEvent('download')
+  await page.getByRole('button', {name: '导出 JSON', exact: true}).click()
+  const download = await downloadReady
+  await download.saveAs('/tmp/anitrace-p5-search-export.json')
+  const exported = await get('/api/v1/export')
+  const row = exported.works.find(item => item.id === work.id)
+  assert(exported.format_version === 2 && row.resource.note === saved.resource.note && row.collection.status === 'on_hold', 'Export retains added work, state and source')
+  return {passed: true, widths, explicit_provider_write_attempts: 3, added_work_exported: true}
+}

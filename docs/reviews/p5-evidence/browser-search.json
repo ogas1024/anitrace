@@ -1,0 +1,26 @@
+{
+  "environment": "synthetic authenticated application; fake external HTTP",
+  "suites": [
+    {
+      "name": "p5",
+      "results": [
+        {
+          "script": "verify_p5_browser.js",
+          "result": {
+            "passed": true,
+            "widths": [
+              1440,
+              390,
+              320
+            ],
+            "explicit_provider_write_attempts": 3,
+            "added_work_exported": true
+          }
+        }
+      ],
+      "page_errors": [],
+      "external_browser_requests": []
+    }
+  ],
+  "passed": true
+}

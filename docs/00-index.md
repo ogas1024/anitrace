@@ -10,7 +10,7 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 
 1. 阅读根目录 [AGENTS](../AGENTS.md)、[开发规范](16-engineering-standard.md)、[Git 工作流](17-git-workflow.md) 与 [当前进度](STATUS.md)，确认操作边界与现有实现。
 2. 阅读 [产品](01-product.md)、[范例](10-reference.md)，运行 [README](../README.md#启动本地示范) 的启动和检查命令。
-3. 打开 [开发任务清单](14-development-tasks.md)，从第一个未完成且依赖满足的任务继续。当前 T00–T17 必需项已完成本地验收，下一阶段 T18/P5；T11a 来源读取器仍为可选增强。
+3. 打开 [开发任务清单](14-development-tasks.md)，从第一个未完成且依赖满足的任务继续。当前 T00–T18 必需项已完成本地验收，P5 的[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)与[发布候选](../deploy/p5/README.md)已准备，下一步 T19 真实联调／部署；T11a 来源读取器仍为可选增强。
 4. 按任务链接阅读具体契约；改完执行相应验收并更新 STATUS。不要从历史聊天或旧备份推导现行需求。
 
 新增体验修订：[20 观看体验重设计](20-history-experience.md)；本地实现与验证见[重设计自审](reviews/history-experience-redesign-2026-10-27.md)。

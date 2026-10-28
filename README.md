@@ -4,7 +4,7 @@
 
 **新增需求：** [观看记录与时间线](docs/19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成协议与核心契约核对，见[准备记录](docs/reviews/h00-history-preparation-2026-10-27.md)；H01 历史与可迁移后端底座已完成本地验收，见[自审](docs/reviews/h01-history-foundation-2026-10-27.md)。H02 状态与观看动作已完成后端本地验收，见[自审](docs/reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线已完成本地验收，见[自审](docs/reviews/h03-history-ui-2026-10-27.md)；H03 已按体验反馈重做为集数直接操作、轮次时间线与辅助日历，见[重设计记录](docs/reviews/history-experience-redesign-2026-10-27.md)；H04 Bangumi 历史基线也已完成本地验收，见[自审](docs/reviews/h04-bangumi-baseline-2026-10-27.md)；H05 Emby 观看联动已完成本地实现与合成验收，见[使用与边界](docs/22-emby-watching.md)；真实 Webhook 尚未联调；H06 核心本地验收与辅助合成回归已完成，见[验收矩阵](docs/reviews/h06-core-acceptance-2026-10-28.md)。Bangumi 五态保持一致，AniTrace 保存补录、多次观看与可选集记录，页面功能在没有 Emby 时也必须完整可用；Emby 自动采集是可选辅助。
 
-**当前阶段：P0–P4 必需项本地实现及验收完成（2026-10-26），下一阶段 P5。** 正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查及当前在看与 Emby 的[单条目只读链路](docs/reviews/p3-real-readonly-2026-10-26.md)；尚未进行真实写入或部署，Emby 浏览器对象跳转仍未验收。P3 的拆季/集范围、失败保留、迁移和界面证据见[自审](docs/reviews/p3-emby-2026-10-26.md)。P2 的桌面/手机与资源边界证据见[自审](docs/reviews/p2-resources-ui-2026-10-26.md)，蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
+**当前阶段：P5/T18 本地整体验收完成（2026-10-28），T19 正式发布准备中。** A01–A27、观看记录回归、当前 arm64 原生／amd64 仿真容器及恢复通过，见[P5 逐项证据](docs/reviews/p5-release-acceptance-2026-10-28.md)；[发布候选](deploy/p5/README.md)使用已确认的 `anitrace.ogas.work`，尚未部署。正式入口支持登录、Bangumi 收藏同步、动画搜索/详情、五态修改、随机想看、服务端偏好、当前来源/标签与 Emby 人工关联/入库观察；使用 fake 账户完成本地验收，并已完成真实 Bangumi 身份/全量收藏只读检查及当前在看与 Emby 的[单条目只读链路](docs/reviews/p3-real-readonly-2026-10-26.md)；尚未进行真实写入或部署，Emby 浏览器对象跳转仍未验收。蜜柑/Nyaa 自动取标题仍为可选待办。原媒体墙和资源示范保留为独立本机开发模式。旧代码和当时文档在 `.recovery/2026-10-24-before-example-203241/`，不属于当前开发基线。
 
 示范仅供本机开发，不能部署公网或用作正式认证入口。正式与 demo 数据库有持久身份标记并拒绝混用；正式业务要求 session 或独立 Bearer。P4 已完成本机 Docker、导出导入与恢复验收，见 [P4 自审](docs/reviews/p4-portability-docker-2026-10-26.md)；完整真实服务与公网验收仍未执行。
 
@@ -27,7 +27,7 @@
 
 ## 执行入口
 
-整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署仍单独确认。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。现有范例可复用，后续从 T18/P5 整体矩阵继续。
+整个项目遵循 [开发规范](docs/16-engineering-standard.md)；Agent 按 [Git 主动工作流](docs/17-git-workflow.md) 处理日常分支、签名提交、检查点和本地整合，推送与部署按具体授权执行。完整开发入口是 [开发文档总览](docs/00-index.md)，可执行工作见 [任务清单](docs/14-development-tasks.md)。T18 本地矩阵已完成，后续从 T19 的秘密供应、Homelab 配置和实际发布继续。
 
 先读 [AGENTS.md](AGENTS.md)，再按下表阅读。不要凭本 README 开始猜测同步规则。
 

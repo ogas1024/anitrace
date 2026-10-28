@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -34,16 +35,21 @@ def unused_port():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--keep-browser', action='store_true')
+    parser.add_argument('--image-tag', default='p4-local')
+    parser.add_argument('--seed-json', type=Path, help='Synthetic export only; never use a private export')
     args = parser.parse_args()
-    work = Path(tempfile.mkdtemp(prefix='anitrace-p4-container-'))
+    seed = json.loads(args.seed_json.read_text()) if args.seed_json else None
+    if seed is not None:
+        assert seed['format_version'] == 2 and seed['history']['records'], 'Use a v2 fixture with history'
+    work = Path(tempfile.mkdtemp(prefix='anitrace-container-'))
     data = work / 'data'; data.mkdir(mode=0o700)
     password = 'synthetic-container-test-2026'
     password_file = work / 'password-hash'
     password_file.write_text(PasswordHasher().hash(password)); password_file.chmod(0o600)
     port, tls_port = unused_port(), unused_port()
-    project = f'anitrace-p4-{os.getpid()}'
+    project = f'anitrace-check-{os.getpid()}'
     env = {key: value for key, value in os.environ.items() if not key.startswith('ANITRACE_')}
-    env.update(ANITRACE_IMAGE_TAG='p4-local', ANITRACE_PUBLIC_ORIGIN=f'https://127.0.0.1:{tls_port}',
+    env.update(ANITRACE_IMAGE_TAG=args.image_tag, ANITRACE_PUBLIC_ORIGIN=f'https://127.0.0.1:{tls_port}',
         ANITRACE_HOST_DATA_DIR=str(data), ANITRACE_PASSWORD_HASH_PATH=str(password_file),
         ANITRACE_UID=str(os.getuid()), ANITRACE_GID=str(os.getgid()), ANITRACE_AUTO_SYNC='false',
         ANITRACE_HOST_PORT=str(port), ANITRACE_ADMIN_USERNAME='admin')
@@ -81,9 +87,28 @@ def main():
         run('docker', 'exec', cid, 'python', '-c',
             "from pathlib import Path; import shutil; "
             "processes=[p for p in Path('/proc').iterdir() if p.name.isdigit()]; "
-            "workers=[p for p in processes if (p/'comm').read_text().strip()=='uvicorn']; "
+            "workers=[p for p in processes if any(Path(a.decode()).name=='uvicorn' "
+            "for a in (p/'cmdline').read_bytes().split(b'\\0') if a)]; "
             "assert len(workers)==1; assert shutil.which('node') is None; assert shutil.which('uv') is None; "
             "assert not Path('app/demo.py').exists()")
+        image = json.loads(run('docker', 'image', 'inspect', f'anitrace:{args.image_tag}'))[0]
+        def revision():
+            return dc('exec', '-T', 'anitrace', 'python', '-c',
+                "import sqlite3; c=sqlite3.connect('/data/anitrace.sqlite3'); "
+                "print(c.execute('SELECT version_num FROM alembic_version').fetchone()[0]); "
+                "assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; "
+                "assert not c.execute('PRAGMA foreign_key_check').fetchall()")
+        assert revision() == '0008_emby_watching'
+        if seed is not None:
+            dc('stop')
+            data = work / 'seeded'; data.mkdir(mode=0o700)
+            (data / 'synthetic.json').write_text(json.dumps(seed))
+            env['ANITRACE_HOST_DATA_DIR'] = str(data)
+            dc('run', '--rm', '--no-deps', 'anitrace', 'python', '-m', 'app.cli', 'import',
+               '--input', '/data/synthetic.json', '--database', '/data/anitrace.sqlite3')
+            dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
+            cid = dc('ps', '-q')
+            assert revision() == '0008_emby_watching'
         # Real loopback HTTPS proxy, synthetic self-signed certificate only.
         key, cert = work / 'test-key.pem', work / 'test-cert.pem'
         run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(key),
@@ -123,9 +148,18 @@ def main():
         assert https('/settings')[0] == 200
         assert https('/api/v1/not-real')[0] == 404
         assert https('/assets/missing.js')[0] == 404
-        assert https('/api/v1/export', headers={'Cookie': cookie})[0] == 200
+        status, _, exported_raw = https('/api/v1/export', headers={'Cookie': cookie})
+        assert status == 200
+        exported = json.loads(exported_raw)
+        assert exported['format_version'] == 2
+        if seed is not None:
+            for field in ('history', 'works', 'bangumi_user_id'):
+                assert exported[field] == seed[field], field
         dc('restart'); ready()
         assert json.loads(https('/api/v1/preferences', headers={'Cookie': cookie})[2])['show_ratings'] is True
+        restarted = json.loads(https('/api/v1/export', headers={'Cookie': cookie})[2])
+        for field in ('history', 'works', 'preferences', 'bangumi_user_id'):
+            assert restarted[field] == exported[field], field
         # Active DB backup and independent restore, then old cookie is rejected.
         dc('exec', '-T', 'anitrace', 'python', '-m', 'app.cli', 'backup', '--output', '/data/check.sqlite3')
         dc('exec', '-T', 'anitrace', 'python', '-m', 'app.cli', 'restore', '--input', '/data/check.sqlite3', '--database', '/data/restored.sqlite3')
@@ -145,10 +179,32 @@ def main():
         env['ANITRACE_HOST_DATA_DIR'] = str(restored)
         dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
         assert https('/api/v1/auth/session', headers={'Cookie': cookie})[0] == 401
+        assert revision() == '0008_emby_watching'
+        dc('exec', '-T', 'anitrace', 'python', '-m', 'app.cli', 'export', '--output', '/data/restored-export.json')
+        recovered = json.loads((restored / 'restored-export.json').read_text())
+        for field in ('history', 'works', 'preferences', 'bangumi_user_id'):
+            assert recovered[field] == exported[field], field
+        dc('stop')
+        # Exercise the actual image entrypoint against a synthetic P4 database.
+        old = work / 'old-p4'; old.mkdir(mode=0o700)
+        env['ANITRACE_HOST_DATA_DIR'] = str(old)
+        dc('run', '--rm', '--no-deps', 'anitrace', 'python', '-c',
+           "from alembic import command; from app.db.session import migration_config; import sqlite3; from pathlib import Path; "
+           "p=Path('/data/anitrace.sqlite3'); command.upgrade(migration_config(p),'0004_emby_media'); "
+           "c=sqlite3.connect(p); c.execute(\"UPDATE instance SET mode='production'\"); "
+           "c.execute('UPDATE preferences SET show_ratings=1'); c.commit()")
+        dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
+        assert revision() == '0008_emby_watching'
+        with sqlite3.connect(old / 'anitrace.sqlite3') as connection:
+            assert connection.execute('SELECT show_ratings FROM preferences').fetchone()[0] == 1
+        backups = list((old / 'backups').glob('*.sqlite3'))
+        assert len(backups) == 1
+        with sqlite3.connect(backups[0]) as connection:
+            assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0] == '0004_emby_media'
+        assert json.loads(Path(str(backups[0]) + '.manifest.json').read_text())['database_revision'] == '0004_emby_media'
         dc('stop')
         # Unknown migration: start fails closed without Uvicorn or data loss.
         broken = work / 'broken'; broken.mkdir(mode=0o700)
-        import sqlite3
         with sqlite3.connect(broken / 'anitrace.sqlite3') as connection:
             connection.execute('CREATE TABLE instance (id INTEGER PRIMARY KEY, mode TEXT)')
             connection.execute("INSERT INTO instance VALUES (1,'production')")
@@ -174,7 +230,17 @@ def main():
             dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
             retained = True
             print(f'Browser URL: http://127.0.0.1:{port}/settings ; synthetic login admin / {password}')
-        (work / 'evidence.json').write_text(json.dumps({'project': project, 'directory': str(work), 'port': port, 'retained': retained}))
+        (work / 'evidence.json').write_text(json.dumps({
+            'project': project, 'directory': str(work), 'port': port, 'retained': retained,
+            'image_id': image['Id'], 'platform': f"{image['Os']}/{image['Architecture']}",
+            'image_tag': args.image_tag, 'migration': '0008_emby_watching',
+            'seeded_history_records': len(seed['history']['records']) if seed else 0,
+            'passed': True,
+            'checks': ['fresh_init', 'non_root', 'readonly_root', 'single_worker', 'no_demo',
+                       'https_cookie_origin', 'spa_api_404', 'v2_export', 'restart_persistence',
+                       'graceful_shutdown', 'backup_restore_semantics', 'session_revocation',
+                       'p4_upgrade_with_backup', 'migration_failure_closed'],
+        }, indent=2) + '\n')
         print(f'Evidence directory: {work}')
     finally:
         if proxy: proxy.shutdown(); proxy.server_close()

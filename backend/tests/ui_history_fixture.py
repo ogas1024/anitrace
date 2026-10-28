@@ -29,7 +29,7 @@ from test_watching_actions import Upstream
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def create_fixture(directory=None, port=18003, frontend_directory=None):
+def create_fixture(directory=None, port=18003, frontend_directory=None, mount_static=True):
     fresh = directory is None
     directory = directory or Path(tempfile.mkdtemp(prefix='anitrace-h03-ui-'))
     document = load_document(ROOT / 'docs/contracts/export-v1.example.json')
@@ -104,7 +104,8 @@ def create_fixture(directory=None, port=18003, frontend_directory=None):
     def observations():
         return {'upstream_requests': len(upstream.requests), 'upstream_writes': len(upstream.writes)}
 
-    mount_frontend(app, frontend_directory or ROOT / 'frontend/dist')
+    if mount_static:
+        mount_frontend(app, frontend_directory or ROOT / 'frontend/dist')
     print(f'Synthetic H03 fixture: http://127.0.0.1:{port}/subjects/{work_id}', flush=True)
     print(f'Temporary database: {directory}', flush=True)
     return app

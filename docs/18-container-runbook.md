@@ -2,6 +2,8 @@
 
 P4 提供的正式镜像已经过本机合成数据验收；NAS、Caddy、DNS 与公网发布仍需单独授权。一个容器、一个 Uvicorn worker，同时提供 API 和前端静态文件；不是示范入口。
 
+2026-10-28 已完成 P5 当前 `0008` 镜像的 arm64 原生／amd64 本机仿真验收，含页面 v2 历史保真、重启／恢复、旧 P4 备份升级和失败停止；见[P5 证据](reviews/p5-release-acceptance-2026-10-28.md)。NAS 原机和公网仍未执行。用户确认域名 `anitrace.ogas.work`，具体镜像、Compose、私有 overlay 端口与回滚候选见[发布方案](../deploy/p5/README.md)。
+
 ## 构建与启动
 
 以下在项目根目录执行，需要 Docker Engine/Compose。示例 Origin 必须在实际部署时换为最终 HTTPS 地址；本轮未选择生产域名或开放端口。
@@ -74,6 +76,8 @@ docker build -t anitrace:p4-local .
 ```
 
 脚本实测新目录启动、非 root/只读根、health、SPA/API 404、本机 TLS 反代 Secure cookie/Origin、重启持久化、一致性备份恢复、旧会话拒绝及迁移失败停止启动。临时数据保留在输出路径；默认停止并移除脚本自己的容器，不删除数据或用户实例。浏览器可选 `--keep-browser` 仅用于本机 development 合成账号，检查后按输出 project 名 `docker compose -p <project> -f compose.yaml down` 收尾（实际使用的配置参数见脚本）；不能部署该验收配置。
+
+当前脚本可用 `--image-tag p5-local` 选择镜像；`--seed-json /absolute/path/to/synthetic-v2.json` 只接受有历史的合成 v2 资料，额外比较历史／作品／偏好在 API 导出、重启与隔离恢复后的语义。不要传真实私人导出。P5 使用实际页面生成的合成下载；`0004` 临时旧库的入口备份升级与 manifest 也在容器中实测。
 
 镜像使用 Node/Python/uv 的版本及多架构索引 SHA-256，pnpm 和 uv 锁定安装；运行镜像只含 Python 运行依赖、当前源码、迁移、Schema 和静态产物。根目录只读，只有数据卷和受限 tmpfs 可写；drop ALL capabilities、no-new-privileges、init 信号转发、资源/PID/日志限制在 Compose 配置。静态 hash assets 可缓存，HTML 重新验证；API 与导出 no-store。构建上下文排除数据、secrets、历史、依赖和示范素材。
 

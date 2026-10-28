@@ -1,0 +1,28 @@
+{
+  "project": "anitrace-check-14394",
+  "directory": "/var/folders/bj/vd0gqr6j1sz2x4ly0w40zlfc0000gn/T/anitrace-container-ixnsud53",
+  "port": 57006,
+  "retained": false,
+  "image_id": "sha256:0025c42227d6fb0bd6ef722e03e5f2d766ccc5e0b9655128a99d4bd3576cde20",
+  "platform": "linux/arm64",
+  "image_tag": "p5-local",
+  "migration": "0008_emby_watching",
+  "seeded_history_records": 10,
+  "passed": true,
+  "checks": [
+    "fresh_init",
+    "non_root",
+    "readonly_root",
+    "single_worker",
+    "no_demo",
+    "https_cookie_origin",
+    "spa_api_404",
+    "v2_export",
+    "restart_persistence",
+    "graceful_shutdown",
+    "backup_restore_semantics",
+    "session_revocation",
+    "p4_upgrade_with_backup",
+    "migration_failure_closed"
+  ]
+}

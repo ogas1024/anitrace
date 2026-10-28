@@ -23,6 +23,7 @@ const suites = [
   ['emby-enabled', 'ui_emby_acceptance_fixture', 18007, ['verify_emby_enabled_browser.js']],
   ['edges', 'ui_history_fixture', 18004, ['verify_h06_edges_browser.js']],
   ['core', 'ui_history_fixture', 18004, ['verify_h06_core_browser.js']],
+  ['p5', 'ui_p5_fixture', 18008, ['verify_p5_browser.js']],
 ].filter(([name]) => !process.env.ANITRACE_H06_SUITES || process.env.ANITRACE_H06_SUITES.split(',').includes(name))
 const report = {environment: 'synthetic authenticated application; fake external HTTP', suites: []}
 let browser
@@ -36,7 +37,8 @@ try {
       server.listen(port, '127.0.0.1', () => server.close(resolve))
     })
     const factories = {ui_history_fixture: `create_fixture(port=${port})`, ui_h04_fixture: 'create_h04_fixture()',
-      ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()'}
+      ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()',
+      ui_p5_fixture: 'create_p5_fixture()'}
     const factory = factories[module]
     // The old UI fixture's relative artwork is useful for local display but is
     // deliberately outside the production export contract. Serve an HTTPS fake
@@ -91,7 +93,7 @@ try {
     }
   }
   report.passed = true
-  for (const file of suites.some(([name]) => name === 'core') ? ['ui-h06-core-desktop.png', 'ui-h06-core-mobile.png', 'ui-h06-core-light.png'] : []) {
+  for (const file of process.env.ANITRACE_H06_COPY_SCREENSHOTS === 'true' && suites.some(([name]) => name === 'core') ? ['ui-h06-core-desktop.png', 'ui-h06-core-mobile.png', 'ui-h06-core-light.png'] : []) {
     await copyFile(path.join(output, file), path.join(root, 'docs', file))
   }
 } catch (error) {
