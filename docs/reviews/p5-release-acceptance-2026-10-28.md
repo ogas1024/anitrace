@@ -38,7 +38,7 @@
 | A26 | passed（fake） | emby 中正式 Bearer 按 BGM 定位→来源→绑定→202 刷新→操作查询→重读观察；部分失败保留已成功来源，不假装跨接口原子 |
 | A27 | passed | resource_sources／resource_tags／resource_authenticated 的允许站点单帖、零重定向、超时／大响应／脚本、未知站点零网络、标题解析与人工修正、草稿／迟到保护；蜜柑／Nyaa 自动读取仍为 T11a 可选增强 |
 
-矩阵对应[验收定义](../06-acceptance.md)与[三个交付门槛](../15-validation-release.md)。机器证据见 [summary](p5-evidence/summary.json)、[页面回归](p5-evidence/browser-regression.json)与[搜索添加](p5-evidence/browser-search.json)。测试数量只辅助定位，不代替表内行为。
+矩阵对应[验收定义](../reference/acceptance.md)与[三个交付门槛](../maintainers/verification.md)。机器证据见 [summary](p5-evidence/summary.json)、[页面回归](p5-evidence/browser-regression.json)与[搜索添加](p5-evidence/browser-search.json)。测试数量只辅助定位，不代替表内行为。
 
 ## 观看记录和可移植性
 

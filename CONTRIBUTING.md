@@ -1,35 +1,34 @@
 # 维护 AniTrace
 
-日常反馈在 GitHub Issues，当前实现与验证范围在 [STATUS](docs/STATUS.md)，工程入口在 [文档总览](docs/00-index.md)。完整操作见 [GitHub 维护流程](docs/24-github-workflow.md)。
+这是一个持续使用、持续改造的个人项目。用户只需说明哪里不顺手或希望怎样；Agent 负责把自然语言变成可验证的变化。无需先写技术方案，也不用把每个小修复升级成完整项目。
 
-## 记录与整理
+## 一次日常修改
 
-手机 GitHub 的“随手记下”或空白 Issue 都可用。只写原话也足够，截图／设备／时间／版本按需补充。默认进入 `stage:inbox`，不启动编码 Agent。
+1. **收下反馈**：一句原话即可保存到 [Issue](https://github.com/ogas1024/AniTrace/issues/new/choose)。保留原意，观察与猜测分开；记录不自动开发。
+2. **选择目标**：用户明确要做什么后，Agent 核对当前版本与代码，写几条用户可观察的验收结果。小修复直接做，无需先开 Issue 或等计划审批。
+3. **实现闭环**：开 `feat/<目的>`、`fix/<目的>` 或其他按改动类型命名的短期分支；必要的 UI、API、持久化、测试与契约一起完成。复杂重构才写[工作计划](docs/maintainers/templates/work-plan.md)。
+4. **验证与自审**：按[风险选择检查](docs/maintainers/verification.md)，看实际输出和 UI。通过后签名提交；说明证据、数据影响和限制。
+5. **交付到 GitHub**：准备 PR，已有授权内推送／创建／更新；否则一次说明分支、范围和验证，请用户确认剩余远端动作。CI 通过并自审后按授权合并，保持 main 可用。
+6. **按需上线**：应用变更先待发布；发布和部署分开。上线核对后关闭反馈。纯仓库文档／工程流程任务在合入默认分支并完成相应验证后即可关闭，不等待无关的容器发布。
 
-Agent 整理时保留原话，分开记录观察、期望、假设和已经核实的依据。信息不足标为待核实；临近执行再读必要代码与当前运行版本，不为每条灵感扫描全仓库。
+例如“详情页的集数不好点，帮我改”已授权本地实现和验证；“帮我记录一下”只收集；“把这次改动推上去并开 PR”涵盖该分支的推送与 PR，不自动涵盖合并或部署。不要求用户重复已给出的授权。
 
-`stage:ready` 仅表示候选工作；只有用户明确选择任务才开始实现。实现后先 `stage:await-release`，确认实际上线和结果后关闭 Issue。PR 用 `Refs #编号`，避免合并时过早自动关闭。
+## 常用入口
 
-## 实现与检查
+| 场景 | 使用的文档 |
+|---|---|
+| 先看现在的事实 | [STATUS](docs/STATUS.md) |
+| 找命令与代码入口 | [开发指南](docs/guides/development.md) |
+| 控制实现质量和 Agent 上下文 | [开发规范](docs/maintainers/development.md) |
+| 提交、PR、同步、撤回 | [Git 工作流](docs/maintainers/git.md) |
+| Issue、Projects、Actions、依赖维护 | [GitHub 工作流](docs/maintainers/github.md) |
+| 判断做什么检查、怎么证明 | [验证规范](docs/maintainers/verification.md) |
+| 镜像、版本、上线与恢复 | [发布流程](docs/maintainers/releases.md) |
+| 完全重构 | [重构指南](docs/guides/refactoring.md) |
+| 新增／更新文档 | [文档维护规则](docs/maintainers/documentation.md) |
 
-按 [AGENTS](AGENTS.md) 和 [Git 工作流](docs/17-git-workflow.md) 处理短期分支、签名提交和数据保护。关联 Issue，说明用户能观察的验收结果；没有对应 Issue 的小修复可以直接说明范围。
+## 维护节奏
 
-```bash
-uv sync --project backend --frozen
-(cd backend && uv run --frozen pytest -q)
-uv run --project backend --frozen python scripts/check_docs.py
-uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
-uv run --project backend --frozen python scripts/release_metadata.py
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend test
-pnpm --dir frontend build
-shellcheck docker/entrypoint.sh
-```
+一次只推进一个主要目标；临时修复可用独立 worktree。空闲时批量整理 Inbox 中的反馈，优先实际影响使用的问题；没有截止日期就不造 Sprint。定期在使用反馈中检查未发布变更、依赖 PR 和恢复能力；这是人工选择的节奏，不启用后台 Agent 或定时任务。
 
-CI 的动作、脚本检查和源码检查不代替本轮相关的浏览器验收。数据／迁移修改需核对旧资料的含义、关联、备份与恢复。
-
-## 发布
-
-准备对应版本的 `.github/releases/vX.Y.Z.json` 与 Markdown，统一应用版本，更新锁文件，在副本核对迁移。手动运行 **Prepare release**，通过源码检查和双架构容器验收后生成私有 GHCR 镜像、清单和 GitHub draft release。
-
-发布说明审核后再发布 Release；生产更新单独授权，按 digest 部署。CI、Issue、Dependabot 和创建 Release 都没有生产服务器权限。不要自动合并依赖 PR，不用镜像自动更新器切换现用库。
+用 Project 的 Inbox／Ready／Doing／Done 四列看进度；PR 表达代码审查，Issue 关闭触发 Done。标签只分类，不再复制阶段；看板未接入前照常使用 Issue／PR。发布按用户需要分批，不要求每个 commit 发版。文档随行为变更，不为每轮聊天添加“总结文档”。重大且难以逆转的决定才写 [ADR](docs/decisions/README.md)，普通取舍留在 PR。

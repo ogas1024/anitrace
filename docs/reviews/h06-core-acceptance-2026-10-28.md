@@ -30,7 +30,7 @@
 | 范围 | 结果 | 证据与限制 |
 |---|---|---|
 | W08 Emby、W09/W10、W11/W12 自动、W13 来源安全、W15/W17 辅助 | passed（合成） | [38 项 H05 测试](../../backend/tests/test_emby_watching.py)本轮随全套重跑；明确映射、可靠覆盖／弱摘要、迟到归轮／去重、人工保护、来源认证与体积限制、JSON／SQLite 恢复、拒绝／丢响应／五态副作用均保留。auxiliary 浏览器重新验证旧摘要→疑难确认→来源关联、关闭采集仍读历史、多章映射及保存失败保留 |
-| W16、实际 Webhook／播放器 | not_run | 没有真实发送端／客户端样本，不声明 SenPlayer、Hills lite、VidHub 兼容；沿 [H05 接入边界](../22-emby-watching.md)继续按实际问题核对，不要求用户组织设备矩阵 |
+| W16、实际 Webhook／播放器 | not_run | 没有真实发送端／客户端样本，不声明 SenPlayer、Hills lite、VidHub 兼容；沿 [H05 接入边界](../reference/emby-watching.md)继续按实际问题核对，不要求用户组织设备矩阵 |
 
 ## 受影响 A 与旧 P5 回归
 

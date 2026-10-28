@@ -8,7 +8,7 @@
 - `frontend/src/pages/HistoryPage.tsx` 只有占位；现有 `db/models.py` 无基线／轮次／历史表。`Operation` 的数据库 CHECK 仅允许原三种 kind，并限定 collection_write 输入，H02 不能只加 Python 枚举而忘记迁移约束。
 - `services/bangumi.py` 已有串行同步／写入、幂等、30 秒预检读回与 uncertain 只读确认；可以复用协议策略，不能把整个 collection write 当作可嵌套持锁调用的通用函数。历史与 provider 协调分别放 services/history 与现有 Bangumi 服务边界，HTTP 不进入数据库写事务。
 - `services/portability.py` 当前只接受 export v1、20 MiB 上限；基线导入、JSON 格式转换、恢复后的远端状态基线是三件事，不能把读取旧 v1 当成自动创建历史／同步远端的理由。
-- 已固定 [03 章节协议与预算](../03-integrations.md)、[04 核心 DTO／错误／预览](../04-api.md#8-h00-核心请求与响应准备契约)、[02 首批模型约束](../02-architecture-data.md#h01-首批持久化约束) 和[合成原始协议 fixture](../contracts/bangumi-episodes.fixture.json)。表结构和 v2 机器 Schema 在 H01 与实际实现同期交付，本轮不发布空的运行接口或新配置项。
+- 已固定 [03 章节协议与预算](../reference/integrations.md)、[04 核心 DTO／错误／预览](../reference/api.md#8-h00-核心请求与响应准备契约)、[02 首批模型约束](../reference/architecture.md#h01-首批持久化约束) 和[合成原始协议 fixture](../contracts/bangumi-episodes.fixture.json)。表结构和 v2 机器 Schema 在 H01 与实际实现同期交付，本轮不发布空的运行接口或新配置项。
 
 ## 官方核实与尚未核实
 

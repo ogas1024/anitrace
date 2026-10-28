@@ -1,7 +1,6 @@
 name: 随手记下
 description: 问题、体验、灵感都可以；信息不全也先保存，不会自动开始开发。
 title: 随手反馈
-labels: ["stage:inbox"]
 body:
   - type: markdown
     attributes:
