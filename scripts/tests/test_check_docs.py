@@ -9,7 +9,7 @@ from scripts import check_docs
 class PortableDocumentationTests(unittest.TestCase):
     def test_existing_file_outside_checkout_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            folder = Path(directory)
+            folder = Path(directory).resolve()
             root = folder / "repo"
             root.mkdir()
             (root / "docs").mkdir()
@@ -21,7 +21,7 @@ class PortableDocumentationTests(unittest.TestCase):
 
     def test_checkout_relative_links_and_anchors_remain_valid(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             (root / "docs").mkdir()
             (root / "README.md").write_text("[Guide](docs/guide.md#usage)\n")
             (root / "AGENTS.md").write_text("# Rules\n")
