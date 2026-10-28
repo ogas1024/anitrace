@@ -1,16 +1,18 @@
 {
   "date": "2026-10-28",
-  "status": "local release candidate; not deployed or uploaded",
+  "status": "deployed and accepted",
   "runtime_source_revision": "c17bba41bc7660b804247b660c28f3a738b430ca",
   "application_version": "0.1.0",
   "database_revision": "0008_emby_watching",
   "image": "anitrace:0.1.0-c17bba4-amd64",
   "image_id": "sha256:06af5adf92dbbda1879ec617e2be72098f10dd7cf2a44c1eddbcfe7423ebbf77",
   "platform": "linux/amd64",
-  "execution_validation": "local emulation; NAS native not_run",
+  "execution_validation": "NAS native amd64 passed; local arm64 native and amd64 emulation passed",
   "archive_path": "/tmp/anitrace-0.1.0-c17bba4-amd64.tar",
   "archive_bytes": 181166080,
   "archive_sha256": "790d1359d7840a7af8a78781c40fd05310630e8a4d9afe21d1e2eb2d4726ef34",
   "contains_secrets_or_database": false,
-  "deployed": false
+  "deployed": true,
+  "origin": "https://anitrace.ogas.work",
+  "homelab_revision": "45edb66"
 }

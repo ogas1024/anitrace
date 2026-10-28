@@ -39,7 +39,7 @@
     "migration": "0008_emby_watching",
     "old_p4_upgrade_with_backup": true,
     "history_records_preserved": 10,
-    "nas_native": "not_run"
+    "nas_native": "passed"
   },
   "production_frontend_audit": {
     "status": "passed",
@@ -85,13 +85,11 @@
     "real Bangumi collection/episode writes",
     "Emby object browser route",
     "real Webhook/player observations",
-    "NAS native deployment",
-    "Caddy/DNS/public HTTPS",
-    "production backup management",
     "CI",
     "Python and base image vulnerability scan",
     "Safari/iOS/screen reader",
-    "push/PR/remote release"
+    "push/PR/remote release",
+    "next scheduled offhost restic snapshot for new service"
   ],
   "acceptance_source_sha256": {
     "scripts/verify_container.py": "028842b49355deaf176c245afe89dd5a25982f57ca95171eefb1417e2e739343",
@@ -100,7 +98,28 @@
     "scripts/verify_h06_recovery.py": "29a6511918b1020b66c040beaa989c39e23b796b81fe09c6d4c56ecf9f554e4e",
     "backend/tests/ui_history_fixture.py": "8d97057227f28df5bcb2890d2145149f825d4c8ec3227b257cbe3186945f0857",
     "backend/tests/ui_p5_fixture.py": "9716144750705dbcf9bed632e13cc00048c2b13cfe992c9190aea36fe7cbadc2",
-    "deploy/p5/compose.yaml": "13fa9f1fac8f4b9fce5ea77c424ef5622092b6b49d4f41c461437fcf51d9db81",
+    "deploy/p5/compose.yaml": "288da76f4b937000ef3b917cad5ce3c975d68723cb4215dd954cd6c96f6532b1",
     "deploy/p5/Caddyfile.snippet": "dd7f093bc0128ce3635bf3e1ac974f67d822fc504f574ff49d1817e9c2f2cfdb"
+  },
+  "production": {
+    "origin": "https://anitrace.ogas.work",
+    "https": "passed",
+    "real_readonly_sync": "passed",
+    "exported_works": 583,
+    "watching_count": 1,
+    "real_collection_or_episode_write_operations": 0,
+    "native_restart": "passed",
+    "backup_restore": "passed",
+    "browser": "passed",
+    "auto_sync": true,
+    "sync_interval_seconds": 900,
+    "credentials": "user-authorized files; no values displayed or committed",
+    "dns": "existing resolution reused; no DNS changes",
+    "log_scan": "passed; raw logs not exported",
+    "evidence": [
+      "production-https.json",
+      "production-browser.json",
+      "production-recovery.json"
+    ]
   }
 }

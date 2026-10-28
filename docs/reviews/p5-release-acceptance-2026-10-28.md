@@ -1,8 +1,8 @@
 # P5 发布与整体验收
 
-日期：2026-10-28。起点 `c17bba4`，分支 `codex/p5-release-acceptance`。本轮授权开始 P5；顺序执行，同一 Agent 自审，无独立审查。**T18 本地正式功能矩阵通过；T19 的真实写入和公网发布尚未执行。** NAS 原机运行不以本机 amd64 仿真替代。
+日期：2026-10-28。起点 `c17bba4`，分支 `codex/p5-release-acceptance`。本轮授权开始 P5；顺序执行，同一 Agent 自审，无独立审查。**T18 本地正式功能矩阵通过；T19 首次公网发布、真实只读与 NAS 原机验收通过。** 真实 BGM 收藏／章节写入仍为 not_run。后文保留本地阶段与发布阶段的不同证据。
 
-生产应用、API、依赖和迁移未改；新增验收 fixture／浏览器场景，扩展容器验收，整理可审阅的[部署候选](../../deploy/p5/README.md)。没有读取真实配置、凭据、现用正式／demo 数据库。真实服务方面本轮仅 SSH 只读核对 NAS 架构、UID/GID、目录／端口与磁盘余量；没有新的 Bangumi／Emby 账户请求。
+生产应用、API、依赖和迁移未改；新增验收 fixture／浏览器场景，扩展容器验收，整理可审阅的[部署候选](../../deploy/p5/README.md)。本地阶段没有读取真实配置、凭据、现用正式／demo 数据库。随后用户确定正式域名、指定 token 文件、授权生成初始密码并部署，以及单独授权 Bangumi 经现有 LAN 代理；程序受控使用秘密，内容未显示或入仓库。NAS 使用新正式库，旧本机 production／demo 未读取或升级。真实只读与发布证据见末节。
 
 ## A01–A27 当前本地矩阵
 
@@ -48,7 +48,7 @@ core 页面的 v2 下载真实导入新 SQLite，再做活跃 WAL 备份／隔�
 
 ## 构建、产物与复现
 
-运行代码 `c17bba4`，镜像中包括 `0008_emby_watching`。当前源码的本地 `pnpm build` 和镜像内冻结安装构建均成功；`.dockerignore` 采用源码 allowlist，验收脚本／数据／秘密／旧历史不进入镜像。arm64 与 amd64 镜像 ID、离线 tar 的 SHA-256、执行环境见[发布 manifest](../../deploy/p5/manifest.json)。离线包仅在 `/tmp`，未上传、未发布镜像仓库或 Git 远端。
+运行代码 `c17bba4`，镜像中包括 `0008_emby_watching`。当前源码的本地 `pnpm build` 和镜像内冻结安装构建均成功；`.dockerignore` 采用源码 allowlist，验收脚本／数据／秘密／旧历史不进入镜像。arm64 与 amd64 镜像 ID、离线 tar 的 SHA-256、执行环境见[发布 manifest](../../deploy/p5/manifest.json)。离线包在本地阶段仅保留于 `/tmp`，后续获准后经 SSH 传输到 NAS并核对；没有发布镜像仓库或 Git 远端。
 
 ```bash
 (cd backend && UV_CACHE_DIR=/tmp/anitrace-h06-uv-cache uv run --offline --frozen pytest -q)
@@ -80,11 +80,27 @@ runner 默认把截图保留在证据目录，避免重新执行时覆盖历史�
 
 | 范围 | 状态与下一步 |
 |---|---|
-| 既有真实只读 | 保留 2026-10-26 Bangumi 收藏／Emby 多季及 2026-10-28 Emby 指定用户的原记录；本轮没有重做账户请求。见[Emby 只读验收](emby-acceptance-2026-10-28.md) |
+| 真实只读 | 新正式 NAS 实例完整 Bangumi 身份／收藏同步成功：583 作品、在看 1 部，真实写操作 0；既有 Emby 证据见[只读验收](emby-acceptance-2026-10-28.md)，本轮未新增 Emby 请求 |
 | 真实 BGM 收藏／章节写入 | not_run；须指定条目／章节、状态及恢复授权，不能从“P5”猜测试对象 |
 | Emby 浏览器对象、Webhook、W16 | not_run；不修改真实媒体与通知配置，不要求用户组织固定播放器矩阵 |
-| NAS 原机、Ali0 Caddy、DNS、公网 | not_run；已核对 NAS x86_64、UID/GID `1000:1001`、服务目录不存在、18080 无监听、约 121 GiB 可用；域名和秘密供应仍待明确，准备了具体 Compose／Caddy 候选 |
-| 正式备份纳管 | not_run；首次发布须纳入 Homelab 生命周期文档、既有备份范围，并实际恢复验收，不能以本机临时 backup 代替 |
+| NAS 原机、Ali0 Caddy、公网 | passed；`anitrace.ogas.work` 正式 HTTPS、原生 amd64、权限／重启／实际页面通过，既有 DNS 沿用，没有 DNS 改动或新开公网端口 |
+| 正式备份纳管 | 正式库一致性备份／隔离恢复 passed，纳入 Homelab 服务／schedule／migration／备份范围；下一次异机 restic 快照未等待，不能声称远端备份仓已收到新服务快照 |
 | Git／推送 | 按委托签名提交并本地整合，最终哈希见交付；未 push、PR、远端 tag 或 release |
 
-T18 的本地门槛与 T19 的发布门槛分别报告，P5 不整体写成“公网发布完成”。实际部署前按[候选方案](../../deploy/p5/README.md)确认具体外部改动，提供受控秘密渠道；所有现用库和服务保持原状。
+T18 本地功能与 T19 已授权的首发门槛均通过，实际范围见[发布快照](../../deploy/p5/README.md)。真实写入和可选联动仍分别为 not_run，不将其伪装成真实写验收。旧本机库与其他未提交工作保留。
+
+## T19 首次正式发布的追加证据
+
+用户确认 `anitrace.ogas.work`，指定本机 `secrets/bangumi-access-token`，明确允许随机初始密码并部署。程序将初始密码写入 Git 忽略的 0600 文件，NAS 只收到 hash 与指定 token，secrets 目录 0700／文件 0600；没有打印值。文件路径缺少 `/` 的输入经仅存在性核对解析，未扫描其他凭据。
+
+Homelab 原目录有用户未提交工作，因此从 `5c9008e` 创建独立 `/tmp/anitrace-homelab-p5`／`codex/anitrace-release`，签名保存配置后经 `scripts/deploy.sh` 脱敏 diff／备份／apply。NAS `/vol1/1000/Dockers/anitrace` 为新目录、独立正式空库，离线 tar SHA-256 与加载后 image ID 逐值匹配。Caddy 与 Glance 原配置无漂移，新增站点校验并热重载、更新书签；现有 DNS 已解析，无 DNS 写入。真实监听只有两个私有 overlay 地址 18080；运行 `1000:1001`、只读根、healthy。
+
+首次真实同步返回 `UPSTREAM_UNAVAILABLE`，保留失败，未切示范或匿名。无 token 的公开接口测试表明 NAS 容器直连为 ConnectError，Mac mini `http://10.1.1.20:7890` 代理为 200。自动审批要求对携带 token 的路由变化单独授权；用户明确允许后，为 Bangumi provider 显式 opt-in，HTTPS 校验保持开启，经同一配置流程应用，完整同步成功。初始检查模式关闭自动同步，身份／完整基线通过后恢复产品默认：启动及每 900 秒只读同步，启动轮实测成功，真实写操作数 0。
+
+公网 API 验收：[脱敏结果](p5-evidence/production-https.json)。未登录集合／时间线／导出／OpenAPI 均 401，错误 Bearer 401；真实登录 cookie 三项标志正确，无 CSRF 和跨 Origin 403；完整只读同步、v2 导出通过，NAS 实际 restart 后原会话、偏好与作品／历史数据相等，再退出后导出 401。此次 restart 约 33 秒，包含容器停止／启动与请求等待，不当性能基准。
+
+实际 Chrome：[脱敏结果](p5-evidence/production-browser.json)。登录→设置已连接→真实在看媒体墙→详情→历史→退出，1440／390／320px 无横向溢出、页面错误 0、业务修改 0；稳定截图已查看，仅留本机私有临时目录，未把私人截图或原始响应放入仓库。首张设置截图过早命中加载帧，补等连接与辅助状态完成后重拍，没有用它证明稳定渲染。
+
+真实数据库：[恢复结果](p5-evidence/production-recovery.json)。通过镜像内离线 CLI 服务对正式库做一致性备份和新文件恢复，583 作品及所有可导出业务语义相等、integrity／外键通过、恢复会话表为空、上游请求 0。第一次检查工具错误查询不存在的 `revoked_at`，按当前恢复契约改为检查 sessions 全空；备份与恢复未覆盖原库。Home 原有 backup.sh 覆盖 `.sqlite3`，excludes 不排除此服务；下一次异机定时快照仍待实际运行，未声称已验证异机保留。
+
+原机日志在 NAS 内部扫描未见错误／常见凭据输出模式，实际优雅退出已观察；不导出原始日志。Caddy 存在既有格式提示（line 2），validate 通过，未顺手格式化全文件。最终三个服务受管理配置 diff 一致，Homelab 文档校验通过。Homelab 已签名至 `45edb66`，因原 main 有其他未提交工作保留独立分支待整合；没有夹带或丢弃用户改动。AniTrace 自身按流程本地整合，最终哈希见交付。两仓均未 push／PR／远端 release。

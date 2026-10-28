@@ -2,7 +2,7 @@
 
 P4 提供的正式镜像已经过本机合成数据验收；NAS、Caddy、DNS 与公网发布仍需单独授权。一个容器、一个 Uvicorn worker，同时提供 API 和前端静态文件；不是示范入口。
 
-2026-10-28 已完成 P5 当前 `0008` 镜像的 arm64 原生／amd64 本机仿真验收，含页面 v2 历史保真、重启／恢复、旧 P4 备份升级和失败停止；见[P5 证据](reviews/p5-release-acceptance-2026-10-28.md)。NAS 原机和公网仍未执行。用户确认域名 `anitrace.ogas.work`，具体镜像、Compose、私有 overlay 端口与回滚候选见[发布方案](../deploy/p5/README.md)。
+2026-10-28 已完成 P5 当前 `0008` 镜像的 arm64 原生／amd64 本机仿真验收，含页面 v2 历史保真、重启／恢复、旧 P4 备份升级和失败停止；见[P5 证据](reviews/p5-release-acceptance-2026-10-28.md)。NAS 原机和公网首发也已通过，入口 `anitrace.ogas.work`；具体镜像、Compose、私有 overlay 端口与恢复证据见[发布记录](../deploy/p5/README.md)。
 
 ## 构建与启动
 

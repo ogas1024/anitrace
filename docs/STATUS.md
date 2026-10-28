@@ -1,6 +1,6 @@
 # 执行进度
 
-新增范围：[观看记录与时间线](19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 历史后端、迁移与 v2 导出恢复已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 章节快照／写回、观看动作与只读恢复已完成后端本地验收，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线已完成本地验收，见[自审](reviews/h03-history-ui-2026-10-27.md)；H04 本地基线预览／应用与导出恢复也已完成，见[自审](reviews/h04-bangumi-baseline-2026-10-27.md)；H05 已完成本地实现与合成验收，见[接入边界](22-emby-watching.md)；H06 核心 W 矩阵与可选辅助合成回归已于 2026-10-28 通过，见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)；真实章节写入与 Webhook 仍未验。H06 不依赖 Emby 辅助。正式 `/history` 已接通本地记录，demo 不生成个人经历。P5/T18 当前本地整体验收已完成，见[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)；T19 正式发布准备中。
+新增范围：[观看记录与时间线](19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 历史后端、迁移与 v2 导出恢复已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 章节快照／写回、观看动作与只读恢复已完成后端本地验收，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线已完成本地验收，见[自审](reviews/h03-history-ui-2026-10-27.md)；H04 本地基线预览／应用与导出恢复也已完成，见[自审](reviews/h04-bangumi-baseline-2026-10-27.md)；H05 已完成本地实现与合成验收，见[接入边界](22-emby-watching.md)；H06 核心 W 矩阵与可选辅助合成回归已于 2026-10-28 通过，见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)；真实章节写入与 Webhook 仍未验。H06 不依赖 Emby 辅助。正式 `/history` 已接通本地记录，demo 不生成个人经历。P5/T18 当前本地整体验收已完成，见[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)；T19 已授权的首次正式发布与真实只读验收通过；真实写入仍未执行。
 
 更新：2026-10-28。本文只记录当前工作目录；旧实现状态不再适用。
 
@@ -16,20 +16,29 @@
 | P2 | T10/T11 必需项本地验收完成；正式资源流程、草稿/人工标签保真、桌面/手机/键盘矩阵见[自审](reviews/p2-resources-ui-2026-10-26.md)。T11a 蜜柑/Nyaa 自动读取仍为可选待办 |
 | P3 | T12–T14 本地实现与 fake HTTP 验收完成；人工绑定、范围/聚合、失败/过期、重建和筛选/外链，见[自审](reviews/p3-emby-2026-10-26.md)。追加在看单条目与 11 个多季/分部/特别篇真实只读链路已验，浏览器对象路由未验 |
 | P4 | T15–T17 本地实现与验收完成：JSON 导出导入、WAL 一致性备份/隔离恢复和正式 Docker；见 [P4 自审](reviews/p4-portability-docker-2026-10-26.md) |
-| P5 | T18 A01–A27 本地逐项矩阵、当前 arm64 原生／amd64 仿真容器、v2／WAL 恢复与自审通过；[发布证据](reviews/p5-release-acceptance-2026-10-28.md)与[具体候选](../deploy/p5/README.md)已准备。T19 真实写入／NAS／公网尚未执行 |
+| P5 | T18 A01–A27 本地逐项矩阵、当前 arm64 原生／amd64 仿真容器、v2／WAL 恢复与自审通过；[发布证据](reviews/p5-release-acceptance-2026-10-28.md)与[具体候选](../deploy/p5/README.md)已准备。T19 NAS 原机／HTTPS／真实只读／隔离恢复通过，真实收藏／章节写入仍未执行 |
 | 观看记录 H | H00–H06 核心本地完成：历史 API／粗时间、明确观看动作、章节快照／专用写回、持久意图／只读恢复、0008 迁移与 v2／v1 读取器；H03 两层时间线与观看页面、H04 本地基线预览／应用完成；H05 可选 Emby 映射／采集／导入已本地完成；H06 核心与辅助合成回归通过；真实章节读写和 Webhook 未验；Emby 指定用户摘要／映射预览已真实只读通过 |
 | 真实 Bangumi/Emby/115 | Bangumi 历史全量只读扫描通过（12 页、570 条）；当前在看核实为 1 条，见[单条目联调](reviews/p3-real-readonly-2026-10-26.md)。另完成《进击的巨人》11 条目的正式 API 分段绑定/观察与公开 TMDB 季号核对，见[多季联调](reviews/p3-multiseason-readonly-2026-10-26.md)。仅写临时验收库，未写远端；外部 Codex 已配置 115-lite-Web MCP，握手/52 工具发现/配额只读查询通过，AniTrace 未接入 115 provider，真实写入未执行 |
-| Docker/NAS/Caddy、公网 | P5 当前 0008 镜像已重建并在 arm64 原生／amd64 仿真通过，含旧 P4 备份升级与隔离恢复；NAS x86_64／UID／候选目录端口已只读核对，用户确定 anitrace.ogas.work，秘密文件路径待提供；NAS/Caddy/DNS/公网尚未部署 |
+| Docker/NAS/Caddy、公网 | P5 当前 0008 镜像已重建并在 arm64 原生／amd64 仿真通过，含旧 P4 备份升级与隔离恢复；NAS amd64 原机、Ali0 Caddy 和公网 HTTPS 已通过，入口 anitrace.ogas.work，沿用现有 DNS；仅私有 overlay 监听，已受控供应秘密且没有输出值 |
 | Git | 原 P0–P4 与 H01–H04 已本地整合；H05 本轮重新验收后签名保存为 9fc1068，H06 在 codex/h06-core-acceptance 按工作流签名提交并本地整合，最终哈希见交付消息；未推送 |
 
 ## 下一步
 
-1. P5/T18 本地整体验收已完成，T19 从[发布候选](../deploy/p5/README.md)继续。用户确认正式域名 `anitrace.ogas.work`，选择使用现有秘密文件；仍需明确管理员密码哈希和 Bangumi token 的实际主机／绝对路径，不自动寻找或读取。
-2. NAS 计划独立新建 `/vol1/1000/Dockers/anitrace`，固定已验 amd64 离线镜像，先在 Homelab 纳入 Compose／Caddy／服务／schedule／migration／备份文档，核对差异后按具体授权发布。公网 HTTPS、代理、认证、原机重启／恢复及备份纳管分别验收。现用服务未改。
-3. 真实 Bangumi 收藏／章节写入须指定条目／章节、目标状态与恢复范围；没有具体对象保持 not_run。真实 Emby 对象路由、Webhook 与 W16 仍未验；不以可选辅助阻塞核心。
-4. 当前迁移 head `0008_emby_watching`，现用正式／demo 库未读取或升级。部署首次使用新正式空库；旧库启动前必须停服务并显式带备份升级，不把合成验收资料搬入生产。T11a 仍为非阻塞增强。
+1. P5/T18 本地矩阵与已授权 T19 首发范围通过，正式入口 `https://anitrace.ogas.work`；[发布快照](../deploy/p5/README.md)与[实际证据](reviews/p5-release-acceptance-2026-10-28.md)已落盘。可直接使用，后续按实际反馈修订；没有新增后台监控或定时跟进。
+2. 基础实例只启用 Bangumi 与本地历史，完整只读基线成功后已启用启动／每 900 秒同步。NAS 直连失败，经用户单独批准使用 Mac mini LAN 代理；Mac 离线会影响新同步，缓存与历史保留。Emby／Webhook／Agent 尚未启用。
+3. 真实 Bangumi 收藏／章节写入仍须指定对象、状态及恢复范围；本轮远端写操作 0。真实 Emby 对象路由／Webhook／W16 仍未验。下一次异机 restic 定时快照未等待；已有正式库 backup／manifest 及实际隔离恢复，服务已纳入既有扫描范围。
+4. 当前迁移 head `0008_emby_watching`，NAS 为本轮新正式库，旧本机 production／demo 未读取或升级。AniTrace 本地签名整合；Homelab 已签名至 `45edb66`，原 main 有用户未提交工作，保留 `/tmp/anitrace-homelab-p5`／`codex/anitrace-release` 待安全整合，两仓未 push。T11a 仍是可选增强。
 
 完整任务与接手提示词见 [任务清单](14-development-tasks.md)，阶段门槛见 [实施与交接](05-implementation.md)。
+
+## 2026-10-28 P5：T19 首次正式发布
+
+- 用户确认 `anitrace.ogas.work`，指定本机 token 文件，授权生成随机初始密码并部署；NAS 直连 Bangumi 失败后，又单独批准使用 Mac mini LAN 代理。秘密只由程序使用，值未输出／入仓库；NAS secrets 0700／文件 0600，初始密码仅在本机 Git 忽略文件中供用户读取。
+- Home 原生 amd64 成功加载已验离线镜像并核对 SHA-256／image ID，独立新正式库 `0008`。Caddy 站点校验／热重载和 Glance 书签应用完成，现有 DNS 沿用，没有新开公网端口；仅 NAS 两个私有 overlay 地址的 18080 监听。Homelab 三个服务的脱敏配置 diff 一致。
+- [公网机器证据](reviews/p5-evidence/production-https.json)：HTTPS health，匿名业务／导出／OpenAPI 与错误 Bearer 401，真实登录的安全 Cookie、无 CSRF／跨 Origin 403、v2 导出、NAS 原机重启后原会话／偏好／作品／历史保真及退出撤销均通过。真实只读同步成功：**583 作品快照，在看 1**；身份与完整基线后启用启动／每 900 秒只读同步，启动轮验证成功，真实写操作数 **0**。
+- [实际页面](reviews/p5-evidence/production-browser.json)：1440／390／320px 登录／设置已连接／真实收藏／详情／历史／退出可用，业务修改 0、页面错误 0；稳定截图已查看，仅存私有临时目录，不提交私人图片或原始响应。
+- [真实恢复证据](reviews/p5-evidence/production-recovery.json)：正式库 backup／manifest 到 `data/backups/p5-after-sync-20261028.sqlite3`，恢复到另一个文件；583 作品及所有可导出业务资料语义一致，integrity／外键通过、恢复会话表空、上游请求 0。原机日志内部扫描无错误／常见凭据输出，观察到优雅退出。既有定时 backup 扫描涵盖新服务；未等待异机 restic 下一次快照，不冒称该项已实测。
+- Homelab 在独立 worktree 签名保存配置／生命周期文档／网络维护／实测记录至 `45edb66`，未夹带原 main 的既有未提交工作，待安全整合；AniTrace 文档与配置快照按流程本地整合，最终哈希见交付。未 push／PR／镜像仓库发布。Emby／Webhook／Agent 基础部署未启用，真实 BGM 写入、CI、Python／基础镜像扫描仍未做。详见[完整发布记录](reviews/p5-release-acceptance-2026-10-28.md)。
 
 ## 2026-10-28 P5：T18 整体验收与发布候选
 

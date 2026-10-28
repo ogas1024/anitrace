@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "environment": "NAS production database, isolated restored file",
+  "business_semantics_preserved": true,
+  "works": 583,
+  "integrity": true,
+  "foreign_keys": true,
+  "restored_sessions_revoked": true,
+  "external_requests": 0,
+  "backup": "data/backups/p5-after-sync-20261028.sqlite3",
+  "isolated_restore": "data/p5-after-sync-isolated-20261028.sqlite3",
+  "scheduled_offhost_snapshot": "not_run; existing timer coverage verified"
+}

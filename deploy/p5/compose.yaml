@@ -1,4 +1,4 @@
-# Prepared candidate only. Copy into Homelab hosts/home/anitrace before deployment.
+# Deployed configuration snapshot; authoritative source: Homelab codex/anitrace-release.
 name: anitrace
 services:
   anitrace:
@@ -14,13 +14,17 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m,mode=1777
     environment:
       ANITRACE_ENV: production
-      ANITRACE_PUBLIC_ORIGIN: ${ANITRACE_PUBLIC_ORIGIN:?Set the confirmed HTTPS origin}
+      ANITRACE_PUBLIC_ORIGIN: https://anitrace.ogas.work
       ANITRACE_DATA_DIR: /data
       ANITRACE_ADMIN_USERNAME: admin
       ANITRACE_ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
       ANITRACE_BANGUMI_TOKEN_FILE: /run/secrets/bangumi_access_token
       ANITRACE_BANGUMI_USER_AGENT: ogas/AniTrace/0.1.0
-      ANITRACE_AUTO_SYNC: "false"
+      ANITRACE_BANGUMI_USE_ENV_PROXY: "true"
+      HTTPS_PROXY: http://10.1.1.20:7890
+      HTTP_PROXY: http://10.1.1.20:7890
+      NO_PROXY: localhost,127.0.0.1,::1,10.1.1.10
+      ANITRACE_AUTO_SYNC: "true"
       ANITRACE_TRUSTED_PROXY_CIDRS: 10.10.10.1/32,100.79.101.96/32
     secrets:
       - admin_password_hash

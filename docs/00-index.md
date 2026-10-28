@@ -2,7 +2,7 @@
 
 更新：2026-10-28。面向独立开发者及接手实现的 Agent。
 
-AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体墙专注作品和观看状态，详情承载当前资源、媒体关联与外链。当前 P0–P4 必需项已完成本地验收，正式收藏/来源/媒体流程使用 fake provider 验证；另保留独立本机示范。追加真实 Bangumi 收藏只读、在看单条目及多季 Emby 关联只读检查已通过，范围见 STATUS；本地恢复和容器验收已完成；真实收藏写入与部署尚未完成。文档完整不代表完整产品已经实现。
+AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体墙专注作品和观看状态，详情承载当前资源、媒体关联与外链。当前 P0–P4 必需项已完成本地验收，正式收藏/来源/媒体流程使用 fake provider 验证；另保留独立本机示范。追加真实 Bangumi 收藏只读、在看单条目及多季 Emby 关联只读检查已通过，范围见 STATUS；本地恢复和容器验收已完成；真实收藏写入尚未执行；2026-10-28 P5 已完成当前本地矩阵及 NAS／公网首发，见[发布验收](reviews/p5-release-acceptance-2026-10-28.md)。文档完整不代表完整产品已经实现。
 
 新增范围：2026-10-26 已确认 [观看记录与时间线](19-watching-history.md)；2026-10-27 已完成 H00 的[开发准备](reviews/h00-history-preparation-2026-10-27.md)，H01 历史后端与 v2 可迁移闭环已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 的章节快照／写回、明确观看动作与只读恢复也已完成后端本地验收，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线也已完成本地验收，见[自审](reviews/h03-history-ui-2026-10-27.md)；H04 基线预览／应用及保数据恢复已本地完成，见[自审](reviews/h04-bangumi-baseline-2026-10-27.md)；H05 可选辅助已本地实现，H06 核心与辅助合成回归已完成，见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)；真实章节读写、Webhook 和本轮容器重建未执行。旧 P0–P4 证据与 P5 待办保持独立。追加 [Emby 已配置环境与真实只读验收](reviews/emby-acceptance-2026-10-28.md)已通过；真实 Webhook 仍未配置。新功能以无 Emby 的页面闭环为核心，H05 是可选辅助，不阻塞 H06 核心验收。
 
@@ -10,7 +10,7 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 
 1. 阅读根目录 [AGENTS](../AGENTS.md)、[开发规范](16-engineering-standard.md)、[Git 工作流](17-git-workflow.md) 与 [当前进度](STATUS.md)，确认操作边界与现有实现。
 2. 阅读 [产品](01-product.md)、[范例](10-reference.md)，运行 [README](../README.md#启动本地示范) 的启动和检查命令。
-3. 打开 [开发任务清单](14-development-tasks.md)，从第一个未完成且依赖满足的任务继续。当前 T00–T18 必需项已完成本地验收，P5 的[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)与[发布候选](../deploy/p5/README.md)已准备，下一步 T19 真实联调／部署；T11a 来源读取器仍为可选增强。
+3. 打开 [开发任务清单](14-development-tasks.md)，从第一个未完成且依赖满足的任务继续。当前 T00–T18 必需项已完成本地验收，P5 的[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)与[发布候选](../deploy/p5/README.md)已准备，T19 已授权的真实只读／首次部署也已通过，真实写入和可选联动另列；T11a 来源读取器仍为可选增强。
 4. 按任务链接阅读具体契约；改完执行相应验收并更新 STATUS。不要从历史聊天或旧备份推导现行需求。
 
 新增体验修订：[20 观看体验重设计](20-history-experience.md)；本地实现与验证见[重设计自审](reviews/history-experience-redesign-2026-10-27.md)。
