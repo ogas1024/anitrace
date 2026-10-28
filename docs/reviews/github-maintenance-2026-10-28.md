@@ -23,3 +23,7 @@
 - 本地后端 CI 命令首次在根目录运行造成 app 导入失败，已改为 backend 工作目录并完整重跑 471 项。
 - 首次上传前检查 1295 个 Git 历史路径，未发现 secrets／运行数据／数据库／备份／.recovery／依赖目录的受保护路径。检查不读取用户秘密文件。
 - GitHub Projects 查询被现有凭据的 scopes 拒绝：缺 `read:project`／`project`。未扩大权限，标签列表可用；未宣称已创建看板。
+- 已创建私有远端 `ogas1024/AniTrace` 并上传主线；11 个维护标签、只读默认 workflow token、禁止 workflow 批准 PR、Dependabot alerts／security updates 已通过 API 应用。
+- 反馈 [Issue #1](https://github.com/ogas1024/AniTrace/issues/1) 保存手机聊天入口原始需求，未分配 Agent。独立 [Inbox run](https://github.com/ogas1024/AniTrace/actions/runs/40660453216) 成功，自动加入 `stage:inbox`；未触发源码 CI 或开发。
+- GitHub 连接插件对新私有仓库创建 Issue 返回 404，已用 gh CLI 保存；连接插件／手机侧的仓库授权仍待核对，不能把 CLI 成功称为插件已接通。
+- 为避免文档维护重复运行整套应用测试，新增整个 push／PR diff 的检查范围选择；运行时／共享契约／工作流变化与未知基线仍全量。相关边界共 6 项 unittest 和 actionlint 通过，下一轮 PR 验证云端。

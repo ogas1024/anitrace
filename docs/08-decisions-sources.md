@@ -77,10 +77,12 @@
 
 以下文件在前期设计时只读核对，未连接 NAS/Ali0；部署前重新检查，不能把仓库记载当运行验证。
 
-- [Homelab AGENTS](/Users/ogas/Projects/Homelab/AGENTS.md)：配置即文档、Compose、生命周期和秘密边界。
-- [Caddy README](/Users/ogas/Projects/Homelab/hosts/ali0/caddy/README.md)：HTTPS 公网入口，`import home <port>`，easytier 优先、tailscale 兜底。
-- [Emby README](/Users/ogas/Projects/Homelab/hosts/home/emby/README.md)：内网 API、115lite 播放反代、媒体路径与 TMDB 网络依赖。
-- [115lite README](/Users/ogas/Projects/Homelab/hosts/home/115lite/README.md)：整理、生成 STRM、302 播放；与 AniTrace 的职责分开。
+- Homelab 的 `AGENTS.md`：配置即文档、Compose、生命周期和秘密边界。
+- `hosts/ali0/caddy/README.md`：HTTPS 公网入口，`import home <port>`，easytier 优先、tailscale 兜底。
+- `hosts/home/emby/README.md`：内网 API、115lite 播放反代、媒体路径与 TMDB 网络依赖。
+- `hosts/home/115lite/README.md`：整理、生成 STRM、302 播放；与 AniTrace 的职责分开。
+
+这些路径相对于独立的 Homelab 仓库（本机 `/Users/ogas/Projects/Homelab`），不是 AniTrace 检出内容或 CI 依赖。部署时在具备访问权限的环境核对，不在项目文档中建立仅开发机可解析的文件链接。
 
 当前配置调查没有发现可继承的统一认证层，因此不把 Caddy 反代等同于登录保护。实际媒体的 ProviderIds 覆盖率、TMDB 分季准确度、API 权限和资源替换后的刷新延迟仍需真实只读验证。
 

@@ -51,6 +51,8 @@ GitHub 保存代码与发布产物；AniTrace 仍在现有 NAS／VPS 运行。Pa
 
 **CI** 在 main push、PR 和手动运行时检查锁定依赖、后端测试、前端测试／构建、文档／Schema、发布输入、ShellCheck 和 actionlint。只读 token，不接收生产 secrets，不用 `pull_request_target` 执行提交的代码。
 
+源码检查按整个 push／PR 的 diff 选择：仅文档变化保留文档、脚本边界、发布元数据和工作流校验；后端／前端变化分别运行对应套件。共享契约／工作流／运行时变化、初次 push、无法确认差异及手动运行一律全量，不能只看最后一个提交而漏掉前面的改动。
+
 GitHub Actions 全部使用核实的完整 commit SHA，Dependabot 每周提出分组更新；不自动合并、不自动发布。uv／pnpm／Docker 和 Actions 配置一并维护，运行时版本升级需要同步 mise、工作流、Docker 与锁文件。相关 UI 改动仍按本轮范围做真实浏览器验证，CI 不能凭编译证明视觉／动效。
 
 私有仓库的 rulesets／分支保护／Environment 功能依套餐可用。能启用时保护 main、禁止 force push／删除并要求 CI；单人不要求其他人批准。不能启用时如实记录，不声称存在强制门禁，也不为此默认购买套餐或公开仓库。生产授权通过没有服务器权限的发布流程来隔离，不依赖套餐可能缺失的 required reviewers。

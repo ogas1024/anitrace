@@ -4,7 +4,7 @@
 
 - 用户要求建立适合个人长期维护、频繁更新、手机反馈的 GitHub 示范仓库，并选择私有仓库与私有镜像。本轮不更改现用服务、真实 Bangumi／Emby 数据或 Homelab。
 - 已实现一段原话即可提交的 Issue 表单、Inbox 标签工作流、分组 Dependabot、共享源码 CI、双架构候选镜像的实际验收与 draft release 工作流；版本／迁移／导出／恢复计划绑定 commit 和 digest，发布不自动部署。详细流程见 [24](24-github-workflow.md)，证据见[本轮验收](reviews/github-maintenance-2026-10-28.md)。
-- 本地后端 471、前端 53、build、发布边界 3 项、actionlint、ShellCheck、文档／Schema 471 链接及 arm64 合成容器／恢复通过；远端仓库／Actions／GHCR 的实际结果在本轮后续补充，不能以本地通过替代。
+- 本地后端 471、前端 53、build、CI／发布边界 6 项、actionlint、ShellCheck、文档／Schema 与 arm64 合成容器／恢复通过；私有远端已创建并上传、标签与 Dependabot 设置已应用，手机入口反馈 [#1](https://github.com/ogas1024/AniTrace/issues/1) 的纯 Inbox 工作流实际通过。源码 CI／GHCR 的结果在本轮后续补充，不能以本地通过替代。
 - 当前 GitHub 登录缺少 Projects 权限，未自动扩大凭据范围；看板待具备权限后配置。使用 Issues 阶段标签不受影响。
 
 新增范围：[观看记录与时间线](19-watching-history.md) 的 H00 开发准备已于 2026-10-27 完成，见[准备记录](reviews/h00-history-preparation-2026-10-27.md)；H01 历史后端、迁移与 v2 导出恢复已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 章节快照／写回、观看动作与只读恢复已完成后端本地验收，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线已完成本地验收，见[自审](reviews/h03-history-ui-2026-10-27.md)；H04 本地基线预览／应用与导出恢复也已完成，见[自审](reviews/h04-bangumi-baseline-2026-10-27.md)；H05 已完成本地实现与合成验收，见[接入边界](22-emby-watching.md)；H06 核心 W 矩阵与可选辅助合成回归已于 2026-10-28 通过，见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)；真实章节写入与 Webhook 仍未验。H06 不依赖 Emby 辅助。正式 `/history` 已接通本地记录，demo 不生成个人经历。P5/T18 当前本地整体验收已完成，见[逐项证据](reviews/p5-release-acceptance-2026-10-28.md)；T19 已授权的首次正式发布与真实只读验收通过；真实写入仍未执行。
