@@ -20,6 +20,7 @@ const suites = [
   ['motion', 'ui_history_fixture', 18004, ['verify_ui_motion_browser.js']],
   ['baseline', 'ui_h04_fixture', 18005, ['verify_h04_browser.js']],
   ['auxiliary', 'ui_h05_fixture', 18006, ['verify_h05_browser.js']],
+  ['emby-enabled', 'ui_emby_acceptance_fixture', 18007, ['verify_emby_enabled_browser.js']],
   ['edges', 'ui_history_fixture', 18004, ['verify_h06_edges_browser.js']],
   ['core', 'ui_history_fixture', 18004, ['verify_h06_core_browser.js']],
 ].filter(([name]) => !process.env.ANITRACE_H06_SUITES || process.env.ANITRACE_H06_SUITES.split(',').includes(name))
@@ -34,7 +35,9 @@ try {
       server.once('error', reject)
       server.listen(port, '127.0.0.1', () => server.close(resolve))
     })
-    const factory = module === 'ui_history_fixture' ? `create_fixture(port=${port})` : `create_${module === 'ui_h04_fixture' ? 'h04' : 'h05'}_fixture()`
+    const factories = {ui_history_fixture: `create_fixture(port=${port})`, ui_h04_fixture: 'create_h04_fixture()',
+      ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()'}
+    const factory = factories[module]
     // The old UI fixture's relative artwork is useful for local display but is
     // deliberately outside the production export contract. Serve an HTTPS fake
     // URL from a local file through Playwright, without weakening that contract.
