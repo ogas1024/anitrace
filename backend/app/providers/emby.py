@@ -47,6 +47,8 @@ class Item(DTO):
     LocationType: str | None = None
     IsVirtualItem: bool | None = None
     MediaSources: list[MediaSource] | None = None
+    UserData: 'UserItemData | None' = None
+
 
     @property
     def tmdb(self):
@@ -72,6 +74,16 @@ class Item(DTO):
 class Page(DTO):
     Items: list[Item]
     TotalRecordCount: int = Field(ge=0, le=100000)
+
+
+class UserItemData(DTO):
+    Played: bool = False
+    PlayCount: int = Field(default=0, ge=0)
+    LastPlayedDate: str | None = None
+    PlaybackPositionTicks: int = Field(default=0, ge=0)
+
+
+Item.model_rebuild()
 
 
 class FolderReference(DTO):
@@ -252,3 +264,12 @@ class Emby:
         if any(x.Type != 'Episode' or x.SeasonId != season_id for x in rows):
             raise EmbyError('INCONSISTENT_SCAN')
         return rows
+
+    def user_item(self, user_id, item_id):
+        try:
+            result = Item.model_validate(self.read('Users/' + quote(user_id, safe='') + '/Items/' + quote(item_id, safe='')))
+            if result.Id != item_id or result.ServerId not in {None, self.server_id}:
+                raise EmbyError('IDENTITY_CHANGED', 'Emby 用户媒体身份不一致。', 503)
+            return result
+        except ValidationError:
+            raise EmbyError() from None

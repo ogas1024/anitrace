@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.errors import ApiError
 from app.api import history_schemas as dto
-from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportRequest, HistoryMutation, ResumePoint, WatchBaseline,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportRequest, EmbyWatchRequest, HistoryMutation, ResumePoint, WatchBaseline,
                            WatchEpisode, WatchRecord, WatchRun, Work)
 from app.services.resources import utc_now
 
@@ -78,7 +78,8 @@ def new_record(session, work_id, kind, watch_time, run_id=None, episode_id=None)
 
 def terminal_records(session, run_id):
     return list(session.scalars(select(WatchRecord).where(WatchRecord.run_id == run_id,
-        WatchRecord.retracted.is_(False), WatchRecord.kind.in_(['work_completed', 'abandoned']))))
+        WatchRecord.retracted.is_(False), WatchRecord.kind.in_(['work_completed', 'abandoned']),
+        func.coalesce(WatchRecord.source['work_completion_confirmed'].as_boolean(), True).is_(True))))
 
 
 def recalculate_run(session, run_id):
@@ -170,7 +171,7 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
         if existing:
             return existing
         from app.db.models import Operation, WatchIntent
-        if session.get(HistoryImportRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+        if session.get(HistoryImportRequest, key) or session.get(EmbyWatchRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
                 select(WatchIntent.id).where(WatchIntent.request_key == key)):
             raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         if action in {'patch_record', 'retract'}:
@@ -190,7 +191,7 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
         existing = previous(session, key, digest)
         if existing:
             return existing
-        if session.get(HistoryImportRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
+        if session.get(HistoryImportRequest, key) or session.get(EmbyWatchRequest, key) or session.scalar(select(Operation.id).where(Operation.request_key == key)) or session.scalar(
                 select(WatchIntent.id).where(WatchIntent.request_key == key)):
             raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         result = dto.MutationResult(local_result='saved').model_dump(mode='json')
@@ -319,6 +320,7 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
             else:
                 row.revision += 1
             row.episode_id, row.position_seconds, row.updated_at = value.episode_id, value.position_seconds, utc_now()
+            row.source = 'manual'
             result['resume_point'] = output(row)
         elif action == 'patch_run':
             row = require(session, WatchRun, target)

@@ -260,7 +260,7 @@ Agent 可通过已有同步接口刷新并查询 Operation；202 只代表受理
 | `GET /history/imports/{preview_id}` | 本地预览分页与过期／身份检查；不重新拉取上游、不应用候选 |
 | `POST /integrations/emby/events` | 独立来源鉴权；校验、去重、持久化规范化事件；受理不等于生成观看记录，禁止使用普通业务 API 的全权限凭据 |
 
-H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已新增 watch-actions、episodes／episode-collection 与 sync_episode=true 的独立远端结果；H04 已发布 bangumi_baseline 的 imports 预览／应用与分页；events／Emby 导入仍为后续目标，现用实例未升级。Emby 映射人工确认、疑难证据处理、自动记录／自动写回开关在可选 H05 开始时再固定。
+H00 核心细节已于 2026-10-27 固定在第 8 节和 [03](03-integrations.md)。H01 已发布 timeline／watching 查询、watch-records 创建修正撤销、watch-baseline、watch-runs 修正和 resume-point；H02 已新增 watch-actions、episodes／episode-collection 与 sync_episode=true 的独立远端结果；H04 已发布 bangumi_baseline 的 imports 预览／应用与分页；events／Emby 导入已在 H05 本地实现，真实 Webhook 未联调，现用实例未升级。H05 的映射、证据处理、独立接收与开关已固定并本地实现，准确路由与边界见 [22](22-emby-watching.md#业务-api-和预算)。
 
 ### 分页、认证与异常
 
@@ -333,7 +333,7 @@ H01 补录关联轮次的 work_completed 会在同一事务结束该本地轮次
 
 ### Bangumi 基线预览与应用
 
-POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 preview 或 apply；H04 已本地实现，Emby 分支留 H05。preview 是只读业务预览，不要求 Idempotency-Key；apply 必须提供。两者均受业务认证和浏览器 CSRF 保护。
+POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 preview 或 apply；H04 已本地实现；H05 的 source=emby 预览生成疑难证据，详见 [22](22-emby-watching.md)，不沿用 BGM 的基线回执 DTO。preview 是只读业务预览，不要求 Idempotency-Key；apply 必须提供。两者均受业务认证和浏览器 CSRF 保护。
 
 ```json
 {"source":"bangumi_baseline","mode":"preview"}

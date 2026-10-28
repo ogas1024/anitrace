@@ -227,7 +227,8 @@ def test_auth_csrf_strict_input_and_openapi(imports):
     assert client.post(ROOT, json={'source': 'bangumi_baseline', 'mode': 'preview'},
         headers={'Authorization': '', 'Origin': 'https://test.example', 'X-CSRF-Token': csrf}).status_code == 200
     client.cookies.clear()
-    for payload in ({'source': 'emby', 'mode': 'preview'}, {'source': 'bangumi_baseline', 'mode': 'preview', 'items': []},
+    assert client.post(ROOT, json={'source': 'emby', 'mode': 'preview'}).status_code == 503
+    for payload in ( {'source': 'bangumi_baseline', 'mode': 'preview', 'items': []},
                     {'source': 'bangumi_baseline', 'mode': 'apply', 'preview_id': True}):
         assert client.post(ROOT, json=payload).status_code == 422
     page = start(client)

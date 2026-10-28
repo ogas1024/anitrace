@@ -231,7 +231,8 @@ class WatchRecord(Base):
                         "(kind != 'episode_completed' AND episode_id IS NULL)"),
         CheckConstraint('revision >= 1'),
         Index('uq_watch_records_completion', 'run_id', unique=True,
-              sqlite_where=text("kind = 'work_completed' AND retracted = 0 AND run_id IS NOT NULL")),
+              sqlite_where=text("kind = 'work_completed' AND retracted = 0 AND run_id IS NOT NULL AND "
+                                "COALESCE(json_extract(source, '$.work_completion_confirmed'), 1) = 1")),
         Index('ix_watch_records_timeline', 'retracted', 'time_upper', 'time_lower', 'id'),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -267,6 +268,7 @@ class ResumePoint(Base):
     position_seconds: Mapped[float | None] = mapped_column(Float)
     revision: Mapped[int]
     updated_at: Mapped[str] = mapped_column(String(40))
+    source: Mapped[str] = mapped_column(String(16), default='manual', server_default='manual')
 
 
 class HistoryMutation(Base):
@@ -348,3 +350,78 @@ class WatchIntent(Base):
     result_http_status: Mapped[int | None]
     result_body: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     episode_side_effect: Mapped[bool] = mapped_column(Boolean, server_default='0', default=False)
+
+
+class EmbyWatchMapping(Base):
+    __tablename__ = 'emby_watch_mappings'
+    __table_args__ = (UniqueConstraint('server_id', 'user_id', 'item_id', 'work_id'), CheckConstraint('revision >= 1'),
+        Index('uq_emby_watch_mapping_active', 'server_id', 'user_id', 'item_id', unique=True, sqlite_where=text('active = 1')))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    server_id: Mapped[str] = mapped_column(String(200))
+    user_id: Mapped[str] = mapped_column(String(200))
+    item_id: Mapped[str] = mapped_column(String(200))
+    binding_signature: Mapped[str] = mapped_column(String(64))
+    episode_ids: Mapped[list] = mapped_column(JSON)
+    item_name: Mapped[str] = mapped_column(Text)
+    revision: Mapped[int]
+    active: Mapped[bool]
+    confirmed_at: Mapped[str] = mapped_column(String(40))
+
+
+class EmbyWatchEvidence(Base):
+    __tablename__ = 'emby_watch_evidence'
+    __table_args__ = (CheckConstraint('revision >= 1'),
+        CheckConstraint("state IN ('queued','pending','recorded','ignored')"),
+        Index('ix_emby_watch_evidence_session', 'server_id', 'user_id', 'item_id', 'session_id'))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    dedupe_key: Mapped[str] = mapped_column(String(64), unique=True)
+    server_id: Mapped[str] = mapped_column(String(200))
+    user_id: Mapped[str] = mapped_column(String(200))
+    item_id: Mapped[str] = mapped_column(String(200))
+    session_id: Mapped[str | None] = mapped_column(String(200))
+    work_id: Mapped[str | None] = mapped_column(ForeignKey('works.id'), index=True)
+    mapping_id: Mapped[str | None] = mapped_column(ForeignKey('emby_watch_mappings.id'))
+    mapping_revision: Mapped[int | None]
+    episode_ids: Mapped[list] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(16))
+    event: Mapped[str] = mapped_column(String(24))
+    occurred_at: Mapped[str | None] = mapped_column(String(40))
+    received_at: Mapped[str] = mapped_column(String(40))
+    position_ticks: Mapped[int | None]
+    runtime_ticks: Mapped[int | None]
+    paused: Mapped[bool]
+    state: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(64))
+    record_ids: Mapped[list] = mapped_column(JSON)
+    revision: Mapped[int]
+    remote_operation_id: Mapped[str | None] = mapped_column(String(36))
+    remote_error: Mapped[str | None] = mapped_column(String(64))
+
+
+class EmbyWatchPreference(Base):
+    __tablename__ = 'emby_watch_preferences'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    enabled: Mapped[bool]
+    auto_record: Mapped[bool]
+    sync_episodes: Mapped[bool]
+    revision: Mapped[int]
+    context_hash: Mapped[str] = mapped_column(String(64))
+
+
+class EmbyWatchPreview(Base):
+    __tablename__ = 'emby_watch_previews'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    context_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[str] = mapped_column(String(40))
+    items: Mapped[list] = mapped_column(JSON)
+    applied_at: Mapped[str | None] = mapped_column(String(40))
+    result_body: Mapped[dict | None] = mapped_column(JSON)
+
+
+class EmbyWatchRequest(Base):
+    __tablename__ = 'emby_watch_requests'
+    request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    preview_id: Mapped[str] = mapped_column(String(36))
+    result_body: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(40))

@@ -73,6 +73,9 @@ class Settings:
     emby_web_url: str | None = None
     emby_token: str | None = field(default=None, repr=False)
     emby_library_ids: tuple[str, ...] = ()
+    emby_watch_server_id: str | None = None
+    emby_watch_user_id: str | None = None
+    emby_webhook_secret: str | None = field(default=None, repr=False)
     auto_sync: bool = True
     sync_interval_seconds: int = 900
     trusted_proxy_cidrs: tuple[str, ...] = ()
@@ -127,6 +130,17 @@ class Settings:
         emby_token = read_secret(env.get("ANITRACE_EMBY_TOKEN_FILE"), "ANITRACE_EMBY_TOKEN_FILE")
         if bool(emby_base) != bool(emby_token):
             raise ConfigurationError("Emby API 地址与凭据须同时配置或同时留空。")
+        watch_server = env.get('ANITRACE_EMBY_WATCH_SERVER_ID') or None
+        watch_user = env.get('ANITRACE_EMBY_WATCH_USER_ID') or None
+        webhook_secret = read_secret(env.get('ANITRACE_EMBY_WEBHOOK_SECRET_FILE'), 'ANITRACE_EMBY_WEBHOOK_SECRET_FILE')
+        import re
+        if bool(watch_server) != bool(watch_user) or any(
+                value and not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', value) for value in (watch_server, watch_user)):
+            raise ConfigurationError('Emby 观看采集须同时指定有效的服务器与用户 ID。')
+        if (watch_server and not emby_token) or (webhook_secret and (not watch_server or len(webhook_secret) < 43 or not webhook_secret.isascii())):
+            raise ConfigurationError('Webhook 须配置 Emby 观看身份与至少 43 字符的独立高熵 ASCII 秘密。')
+        if webhook_secret and webhook_secret in {agent, bangumi, emby_token}:
+            raise ConfigurationError('Webhook 秘密不得复用 Agent 或外部服务令牌。')
         sync_value = env.get("ANITRACE_AUTO_SYNC", "true").lower()
         if sync_value not in {"true", "false"}:
             raise ConfigurationError("ANITRACE_AUTO_SYNC 须为 true 或 false。")
@@ -144,4 +158,5 @@ class Settings:
                    agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent, bangumi_use_env_proxy=proxy_value == "true",
                    emby_base_url=emby_base, emby_web_url=emby_web, emby_token=emby_token,
                    emby_library_ids=tuple(x.strip() for x in env.get("ANITRACE_EMBY_LIBRARY_IDS", "").split(",") if x.strip()),
+                   emby_watch_server_id=watch_server, emby_watch_user_id=watch_user, emby_webhook_secret=webhook_secret,
                    auto_sync=sync_value == "true", sync_interval_seconds=interval, trusted_proxy_cidrs=cidrs)

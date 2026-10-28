@@ -230,3 +230,9 @@ SQLite 恢复清除章节快照，保留最小章节身份、历史、创建去�
 当前 head `0007_history_imports`。运行中的旧库须停服务，按既有 `migrate` 先备份再升级；本轮仅验合成临时库，现用正式／demo 未升级。新增表见[数据约定](02-architecture-data.md#h04-基线导入持久化)。
 
 v2 新增可选 `history.imports`、`history.import_identities`、`history.import_requests`，旧 v1／H01–H03 v2 缺失时为空，不创建基线。保留已应用导入的结果、账户／作品抑制与原请求回执；重复导入不能覆盖人工日期或复活撤销记录。未应用预览不导出，SQLite 恢复清除所有预览并要求重新完成身份一致的收藏同步。已成功的原键／原 preview_id 回执仍优先读取，恢复零外部写。含已应用导入的库拒绝降回 0006，使用匹配应用与升级前备份恢复。
+
+## H05 可选观看联动配置（2026-10-28）
+
+在已有 Emby API 配置上，显式提供 `ANITRACE_EMBY_WATCH_SERVER_ID` 与 `ANITRACE_EMBY_WATCH_USER_ID`。接收通知还需独立 `ANITRACE_EMBY_WEBHOOK_SECRET_FILE`；示例见 [development.env.example](../config/development.env.example)。不在浏览器输入或回显机密，不自动寻找现有凭据。准确接收适配契约、鉴权、开关和真实未联调限制见 [22](22-emby-watching.md)。
+
+迁移 head 为 `0008_emby_watching`；升级前停应用并运行已有带备份 migrate 流程。只升级临时测试库，现用实例本轮未升级。恢复 JSON／SQLite 后采集开关关闭，未应用预览清除，来源证据、回执与抑制保留；重新核对配置、映射和用户后明确开启。真实服务器是否支持自定义安全 header、实际发送字段、代理注入及网络开放均须另行验证和授权，本文不是修改 Emby／NAS／Homelab 或部署的授权。

@@ -80,8 +80,16 @@ def apply(session, intent):
         for terminal in terminals:
             terminal.retracted, terminal.revision = True, terminal.revision + 1
         session.flush()
-        record = history.new_record(session, intent.work_id, 'work_completed',
-            intent.payload['watch_time'], run.id if run else None)
+        observations = list(session.scalars(select(WatchRecord).where(WatchRecord.work_id == intent.work_id,
+            WatchRecord.run_id == run.id, WatchRecord.kind == 'work_completed', WatchRecord.retracted.is_(False),
+            WatchRecord.source['work_completion_confirmed'].as_boolean().is_(False)))) if run else []
+        if len(observations) == 1:
+            record = observations[0]
+            record.source = {key: value for key, value in record.source.items() if key != 'work_completion_confirmed'}
+            record.revision += 1
+        else:
+            record = history.new_record(session, intent.work_id, 'work_completed',
+                intent.payload['watch_time'], run.id if run else None)
         session.flush()
         intent.record_id = record.id
         if run:

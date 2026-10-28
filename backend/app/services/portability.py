@@ -272,6 +272,11 @@ def restore_database(source: Path, output: Path) -> None:
         database = Database(staged)
         try:
             with database.sessions.begin() as session:
+                from app.db.models import EmbyWatchPreference, EmbyWatchPreview
+                session.execute(delete(EmbyWatchPreview))
+                for preference in session.scalars(select(EmbyWatchPreference)):
+                    preference.enabled = preference.auto_record = preference.sync_episodes = False
+                    preference.revision += 1
                 session.execute(delete(LoginSession))
                 session.execute(delete(MediaObservation))
                 session.execute(delete(EpisodeSnapshot))

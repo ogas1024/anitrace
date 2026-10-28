@@ -12,6 +12,8 @@ from app.api import history_schemas as dto
 from app.auth.dependencies import require_auth
 from app.services import history
 from app.services import history_imports
+from app.api import emby_watch_schemas as emby_dto
+from app.db.models import EmbyWatchPreview
 
 router = APIRouter(prefix='/api/v1', dependencies=[Depends(require_auth)],
     responses={code: {'model': ErrorResponse} for code in (401, 403, 404, 409, 422, 429, 502, 503)})
@@ -20,9 +22,16 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 
 
-@router.post('/history/imports', response_model=dto.ImportPreview | dto.ImportResult, operation_id='importHistory')
+@router.post('/history/imports', response_model=dto.ImportPreview | dto.ImportResult | emby_dto.ImportPreview | emby_dto.ImportResult, operation_id='importHistory')
 def import_history(request: Request, value: dto.ImportInput,
                    request_key: Annotated[UUID | None, Header(alias='Idempotency-Key')] = None):
+    if value.source == 'emby':
+        service = request.app.state.emby_watching
+        if value.mode == 'preview':
+            return service.preview()
+        if request_key is None:
+            raise ApiError(422, 'VALIDATION_ERROR', '应用导入需要 Idempotency-Key。')
+        return service.apply_preview(value.preview_id, str(request_key))
     if value.mode == 'preview':
         return history_imports.preview(request.app.state.database, request.app.state.collections)
     if request_key is None:
@@ -30,8 +39,11 @@ def import_history(request: Request, value: dto.ImportInput,
     return history_imports.apply(request.app.state.database, request.app.state.collections, value.preview_id, str(request_key))
 
 
-@router.get('/history/imports/{preview_id}', response_model=dto.ImportPreview, operation_id='getHistoryImportPreview')
+@router.get('/history/imports/{preview_id}', response_model=dto.ImportPreview | emby_dto.ImportPreview, operation_id='getHistoryImportPreview')
 def import_preview(request: Request, preview_id: UUID, limit: Limit = 24, offset: Offset = 0):
+    with request.app.state.database.sessions() as session:
+        if session.get(EmbyWatchPreview, str(preview_id)):
+            return request.app.state.emby_watching.read_preview(str(preview_id), limit, offset)
     return history_imports.read(request.app.state.database, request.app.state.collections, str(preview_id), limit, offset)
 
 

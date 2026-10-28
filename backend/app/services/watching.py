@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.errors import ApiError
 from app.api import history_schemas as dto
-from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportRequest, HistoryMutation, Operation,
+from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportRequest, EmbyWatchRequest, HistoryMutation, Operation,
     ProviderState, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun, Work)
 from app.providers.bangumi import Bangumi, ProviderError, RequestBudget
 from app.services import history
@@ -72,7 +72,7 @@ class WatchingActions:
             if intent.payload_hash != digest:
                 raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他动作。')
             return self.response(session, intent)
-        if other or mutation or session.get(HistoryImportRequest, key):
+        if other or mutation or session.get(HistoryImportRequest, key) or session.get(EmbyWatchRequest, key):
             raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于其他修改。')
         return None
 

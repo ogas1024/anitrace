@@ -135,8 +135,9 @@ def bounds(value: dict) -> tuple[float | None, float | None, str | None, str | N
 
 
 class Source(StrictModel):
-    kind: Literal['manual', 'bangumi_baseline']
+    kind: Literal['manual', 'bangumi_baseline', 'emby']
     import_id: Id | None = None
+    work_completion_confirmed: bool = Field(default=True, exclude_if=lambda value: value is True)
 
 
 class BaselineInput(StrictModel):
@@ -286,8 +287,10 @@ class Record(StrictModel):
 
     @model_validator(mode='after')
     def identity(self):
-        if (self.kind == 'episode_completed') != (self.episode_id is not None) or self.source.kind != 'manual':
+        if (self.kind == 'episode_completed') != (self.episode_id is not None) or self.source.kind not in {'manual', 'emby'}:
             raise ValueError('Invalid record identity/source')
+        if not self.source.work_completion_confirmed and (self.source.kind != 'emby' or self.kind != 'work_completed' or self.run_id is None):
+            raise ValueError('Only an Emby movie observation may leave a run unfinished')
         return self
 
 
@@ -299,7 +302,7 @@ class ResumePoint(StrictModel):
     position_seconds: Annotated[float, Field(ge=0, le=86400)] | None
     revision: Annotated[int, Field(ge=1)]
     updated_at: Timestamp
-    source: Literal['manual'] = 'manual'
+    source: Literal['manual', 'emby'] = 'manual'
 
 
 class MutationResult(StrictModel):
@@ -367,12 +370,12 @@ class PortableImportRequest(StrictModel):
 
 
 class ImportPreviewInput(StrictModel):
-    source: Literal['bangumi_baseline']
+    source: Literal['bangumi_baseline', 'emby']
     mode: Literal['preview']
 
 
 class ImportApplyInput(StrictModel):
-    source: Literal['bangumi_baseline']
+    source: Literal['bangumi_baseline', 'emby']
     mode: Literal['apply']
     preview_id: Id
 
@@ -391,6 +394,9 @@ class PortableHistory(StrictModel):
     imports: list[PortableImport] = Field(default_factory=list)
     import_identities: list[PortableImportIdentity] = Field(default_factory=list)
     import_requests: list[PortableImportRequest] = Field(default_factory=list)
+    emby_mappings: list['PortableMapping'] = Field(default_factory=list)
+    emby_evidence: list['PortableEvidence'] = Field(default_factory=list)
+    emby_requests: list['PortableEmbyRequest'] = Field(default_factory=list)
 
 
 class WorkSummary(StrictModel):
@@ -589,7 +595,6 @@ class PortableIntent(StrictModel):
     episode_side_effect: bool = False
 
 
-PortableHistory.model_rebuild()
 
 
 class RunProgress(StrictModel):
@@ -610,3 +615,62 @@ class HistoryCalendar(StrictModel):
     days: list[CalendarDay]
 
 Watching.model_rebuild()
+
+
+class PortableMapping(StrictModel):
+    id: Id
+    work_id: Id
+    server_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    user_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    item_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    binding_signature: Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
+    episode_ids: Annotated[list[EpisodeId], Field(max_length=100)]
+    item_name: str
+    revision: Annotated[int, Field(ge=1)]
+    active: bool
+    confirmed_at: Timestamp
+
+
+class PortableEvidence(StrictModel):
+    id: Id
+    dedupe_key: Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
+    server_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    user_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    item_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')]
+    session_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')] | None
+    work_id: Id | None
+    mapping_id: Id | None
+    mapping_revision: Annotated[int, Field(ge=1)] | None
+    episode_ids: Annotated[list[EpisodeId], Field(max_length=100)]
+    source: Literal['webhook', 'import']
+    event: Literal['playback.start', 'playback.progress', 'playback.pause', 'playback.unpause', 'playback.stop', 'played_summary']
+    occurred_at: Timestamp | None
+    received_at: Timestamp
+    position_ticks: Annotated[int, Field(ge=0, le=864000000000)] | None
+    runtime_ticks: Annotated[int, Field(ge=0, le=864000000000)] | None
+    paused: bool
+    state: Literal['queued', 'pending', 'recorded', 'ignored']
+    reason: Annotated[str, Field(max_length=64)]
+    record_ids: Annotated[list[Id], Field(max_length=100)]
+    revision: Annotated[int, Field(ge=1)]
+    remote_operation_id: Id | None
+    remote_error: Annotated[str, Field(max_length=64)] | None
+
+
+
+
+
+class PortableEmbyImportResult(StrictModel):
+    source: Literal['emby']
+    local_result: Literal['saved', 'unchanged']
+    created: Annotated[int, Field(ge=0, le=500)]
+    kept: Annotated[int, Field(ge=0, le=500)]
+
+
+class PortableEmbyRequest(StrictModel):
+    request_key: Id
+    preview_id: Id
+    result_body: PortableEmbyImportResult
+    created_at: Timestamp
+
+PortableHistory.model_rebuild()

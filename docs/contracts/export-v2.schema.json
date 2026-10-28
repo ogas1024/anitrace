@@ -1248,8 +1248,11 @@
           "type": "string"
         },
         "source": {
-          "const": "manual",
           "default": "manual",
+          "enum": [
+            "manual",
+            "emby"
+          ],
           "title": "Source",
           "type": "string"
         }
@@ -1383,7 +1386,8 @@
         "kind": {
           "enum": [
             "manual",
-            "bangumi_baseline"
+            "bangumi_baseline",
+            "emby"
           ],
           "title": "Kind",
           "type": "string"
@@ -1399,6 +1403,11 @@
           ],
           "default": null,
           "title": "Import Id"
+        },
+        "work_completion_confirmed": {
+          "default": true,
+          "title": "Work Completion Confirmed",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1493,6 +1502,27 @@
             "$ref": "#/$defs/PortableImportRequest"
           },
           "title": "Import Requests",
+          "type": "array"
+        },
+        "emby_mappings": {
+          "items": {
+            "$ref": "#/$defs/PortableMapping"
+          },
+          "title": "Emby Mappings",
+          "type": "array"
+        },
+        "emby_evidence": {
+          "items": {
+            "$ref": "#/$defs/PortableEvidence"
+          },
+          "title": "Emby Evidence",
+          "type": "array"
+        },
+        "emby_requests": {
+          "items": {
+            "$ref": "#/$defs/PortableEmbyRequest"
+          },
+          "title": "Emby Requests",
           "type": "array"
         }
       },
@@ -2280,6 +2310,377 @@
         "result_body"
       ],
       "title": "PortableImportRequest",
+      "type": "object"
+    },
+    "PortableEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "dedupe_key": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Dedupe Key",
+          "type": "string"
+        },
+        "server_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "Server Id",
+          "type": "string"
+        },
+        "user_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "User Id",
+          "type": "string"
+        },
+        "item_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "Item Id",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,200}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "work_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Work Id"
+        },
+        "mapping_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mapping Id"
+        },
+        "mapping_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mapping Revision"
+        },
+        "episode_ids": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 100,
+          "title": "Episode Ids",
+          "type": "array"
+        },
+        "source": {
+          "enum": [
+            "webhook",
+            "import"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "event": {
+          "enum": [
+            "playback.start",
+            "playback.progress",
+            "playback.pause",
+            "playback.unpause",
+            "playback.stop",
+            "played_summary"
+          ],
+          "title": "Event",
+          "type": "string"
+        },
+        "occurred_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Occurred At"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "position_ticks": {
+          "anyOf": [
+            {
+              "maximum": 864000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Position Ticks"
+        },
+        "runtime_ticks": {
+          "anyOf": [
+            {
+              "maximum": 864000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runtime Ticks"
+        },
+        "paused": {
+          "title": "Paused",
+          "type": "boolean"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "pending",
+            "recorded",
+            "ignored"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 64,
+          "title": "Reason",
+          "type": "string"
+        },
+        "record_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Record Ids",
+          "type": "array"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "remote_operation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remote Operation Id"
+        },
+        "remote_error": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remote Error"
+        }
+      },
+      "required": [
+        "id",
+        "dedupe_key",
+        "server_id",
+        "user_id",
+        "item_id",
+        "session_id",
+        "work_id",
+        "mapping_id",
+        "mapping_revision",
+        "episode_ids",
+        "source",
+        "event",
+        "occurred_at",
+        "received_at",
+        "position_ticks",
+        "runtime_ticks",
+        "paused",
+        "state",
+        "reason",
+        "record_ids",
+        "revision",
+        "remote_operation_id",
+        "remote_error"
+      ],
+      "title": "PortableEvidence",
+      "type": "object"
+    },
+    "PortableMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "work_id": {
+          "title": "Work Id",
+          "type": "string"
+        },
+        "server_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "Server Id",
+          "type": "string"
+        },
+        "user_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "User Id",
+          "type": "string"
+        },
+        "item_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,200}$",
+          "title": "Item Id",
+          "type": "string"
+        },
+        "binding_signature": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Binding Signature",
+          "type": "string"
+        },
+        "episode_ids": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 100,
+          "title": "Episode Ids",
+          "type": "array"
+        },
+        "item_name": {
+          "title": "Item Name",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "active": {
+          "title": "Active",
+          "type": "boolean"
+        },
+        "confirmed_at": {
+          "format": "date-time",
+          "title": "Confirmed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "server_id",
+        "user_id",
+        "item_id",
+        "binding_signature",
+        "episode_ids",
+        "item_name",
+        "revision",
+        "active",
+        "confirmed_at"
+      ],
+      "title": "PortableMapping",
+      "type": "object"
+    },
+    "PortableEmbyImportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "emby",
+          "title": "Source",
+          "type": "string"
+        },
+        "local_result": {
+          "enum": [
+            "saved",
+            "unchanged"
+          ],
+          "title": "Local Result",
+          "type": "string"
+        },
+        "created": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Created",
+          "type": "integer"
+        },
+        "kept": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Kept",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "local_result",
+        "created",
+        "kept"
+      ],
+      "title": "PortableEmbyImportResult",
+      "type": "object"
+    },
+    "PortableEmbyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "request_key": {
+          "title": "Request Key",
+          "type": "string"
+        },
+        "preview_id": {
+          "title": "Preview Id",
+          "type": "string"
+        },
+        "result_body": {
+          "$ref": "#/$defs/PortableEmbyImportResult"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_key",
+        "preview_id",
+        "result_body",
+        "created_at"
+      ],
+      "title": "PortableEmbyRequest",
       "type": "object"
     }
   }

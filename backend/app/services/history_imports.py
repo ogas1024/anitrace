@@ -9,7 +9,7 @@ from sqlalchemy import select, text, update
 from app.api.errors import ApiError
 from app.api.history_schemas import UNKNOWN, WorkSummary
 from app.db.models import (CollectionSnapshot, HistoryImport, HistoryImportIdentity,
-    HistoryImportPreview, HistoryImportRequest, HistoryMutation, Operation, ProviderState,
+    HistoryImportPreview, HistoryImportRequest, EmbyWatchRequest, HistoryMutation, Operation, ProviderState,
     ResumePoint, WatchBaseline, WatchIntent, WatchRecord, WatchRun, Work)
 from app.services.history import set_time
 from app.services.resources import utc_now
@@ -108,6 +108,8 @@ def read(database, collections, preview_id, limit, offset):
 def apply(database, collections, preview_id, key):
     with database.sessions() as session:
         session.execute(text('BEGIN IMMEDIATE'))
+        if session.get(EmbyWatchRequest, key):
+            raise ApiError(409, 'IDEMPOTENCY_CONFLICT', '请求编号已用于 Emby 导入。')
         receipt = session.get(HistoryImportRequest, key)
         if receipt:
             if receipt.import_id != preview_id:

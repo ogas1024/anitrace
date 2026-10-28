@@ -24,6 +24,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     collections = Collections(database, settings, bangumi)
     from app.services.emby import MediaLibrary
     media = MediaLibrary(database, settings, emby)
+    from app.services.emby_watching import EmbyWatching
+    emby_watching = EmbyWatching(database, settings, media, collections)
     database.sessions.configure(info={'emby_settings': settings})
 
     @asynccontextmanager
@@ -32,6 +34,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             if settings.auth_enabled:
                 from app.services.lifecycle import recover_startup
                 recover_startup(database, settings)
+                emby_watching.recover()
                 collections.start()
                 media.start()
             yield
@@ -43,6 +46,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app = FastAPI(title="AniTrace", version="0.1.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.media = media
+    app.state.emby_watching = emby_watching
     app.state.collections = collections
     app.state.database = database
     app.state.settings = settings
@@ -108,4 +112,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app.include_router(media_router)
     from app.api.history import router as history_router
     app.include_router(history_router)
+    from app.api.emby_watching import router as emby_watch_router, events
+    app.include_router(emby_watch_router)
+    app.include_router(events)
     return app

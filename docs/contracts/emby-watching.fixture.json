@@ -1,0 +1,9 @@
+{
+  "provenance": "Synthetic AniTrace adapter contract, not an observed Emby webhook capture. Verified against local tests on 2026-10-28.",
+  "events": [
+    {"Event":"playback.start","Server":{"Id":"server-A"},"User":{"Id":"user-A"},"Item":{"Id":"ep1","RunTimeTicks":6000000000},"Date":"2026-10-01T00:00:00Z","PlaybackInfo":{"PlaySessionId":"play-1","PositionTicks":0,"IsPaused":false}},
+    {"Event":"playback.progress","Server":{"Id":"server-A"},"User":{"Id":"user-A"},"Item":{"Id":"ep1","RunTimeTicks":6000000000},"Date":"2026-10-01T00:01:00Z","PlaybackInfo":{"PlaySessionId":"play-1","PositionTicks":600000000,"IsPaused":false}},
+    {"Event":"playback.stop","Server":{"Id":"server-A"},"User":{"Id":"user-A"},"Item":{"Id":"ep1","RunTimeTicks":6000000000},"Date":"2026-10-01T00:10:00Z","PlaybackInfo":{"PlaySessionId":"play-1","PositionTicks":6000000000,"IsPaused":false}}
+  ],
+  "expectation": "These three points alone are insufficient coverage; the stop remains pending. Full progress sequences are tested independently."
+}

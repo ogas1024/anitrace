@@ -52,7 +52,7 @@ export function HistoryTimeline({filters, compact = false, empty = true}: {filte
               <ol className="history-record-list">{group.items.map(item => <li key={item.id}>
                 <strong>{item.item_type === 'baseline' ? '过去看过' : item.kind === 'episode_completed' ? `看完 ${item.episode ? episodeLabel(item.episode) : '一集'}` : recordLabels[item.kind]}</strong>
                 <p>{timeLabel(item.watch_time)}</p>
-                <details className="record-source"><summary>来源与录入时间</summary><p>{item.source.kind === 'manual' ? '手动记录' : 'Bangumi 历史基线'}{item.item_type === 'record' && ` · ${new Date(item.recorded_at).toLocaleString()}`}</p></details>
+                <details className="record-source"><summary>来源与录入时间</summary><p>{item.source.kind === 'manual' ? '手动记录' : item.source.kind === 'emby' ? 'Emby 观看记录' : 'Bangumi 历史基线'}{item.item_type === 'record' && ` · ${new Date(item.recorded_at).toLocaleString()}`}</p></details>
                 <RecordActions item={item} launch={edit => editor.launch({id: work.id, title}, edit)} />
               </li>)}</ol>
             </details>

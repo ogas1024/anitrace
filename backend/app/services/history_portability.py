@@ -3,15 +3,17 @@ import json
 
 from app.api.history_schemas import PortableHistory, bounds
 from app.db.models import (HistoryImport, HistoryImportIdentity, HistoryImportRequest,
-    HistoryMutation, Operation, ResumePoint, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun)
+    HistoryMutation, Operation, ResumePoint, WatchBaseline, WatchEpisode, WatchIntent, WatchRecord, WatchRun,
+    EmbyWatchMapping, EmbyWatchEvidence, EmbyWatchRequest)
 
 TABLES = {'episodes': WatchEpisode, 'baselines': WatchBaseline, 'runs': WatchRun,
           'records': WatchRecord, 'resume_points': ResumePoint, 'mutations': HistoryMutation, 'intents': WatchIntent}
 IMPORT_TABLES = {'imports': HistoryImport, 'import_identities': HistoryImportIdentity, 'import_requests': HistoryImportRequest}
+EMBY_TABLES = {'emby_mappings': EmbyWatchMapping, 'emby_evidence': EmbyWatchEvidence, 'emby_requests': EmbyWatchRequest}
 
 
 def empty_history():
-    return {key: [] for key in TABLES | IMPORT_TABLES}
+    return {key: [] for key in TABLES | IMPORT_TABLES | EMBY_TABLES}
 
 
 def validate_history(value, work_ids):
@@ -52,7 +54,7 @@ def validate_history(value, work_ids):
 
     for row in value['records']:
         references(row)
-        if row['retracted'] or row['run_id'] is None:
+        if row['retracted'] or row['run_id'] is None or row['source'].get('work_completion_confirmed') is False:
             continue
         if row['kind'] == 'started':
             if row['run_id'] in starts or maps['runs'][row['run_id']]['start_time'] != row['watch_time']:
@@ -203,16 +205,17 @@ def validate_history(value, work_ids):
         import_id = row['source']['import_id']
         if import_id in imports and (import_id, row['work_id']) not in associations:
             raise ValueError('Missing baseline import suppression')
+    validate_emby_history(value, maps, work_ids, all_ids)
     return value
 
 
 def export_history(connection):
     result = empty_history()
-    json_fields = {'watch_time', 'start_time', 'end_time', 'source', 'result_body', 'payload', 'episode_results'}
-    for key, model in (TABLES | IMPORT_TABLES).items():
+    json_fields = {'watch_time', 'start_time', 'end_time', 'source', 'result_body', 'payload', 'episode_results', 'episode_ids', 'record_ids'}
+    for key, model in (TABLES | IMPORT_TABLES | EMBY_TABLES).items():
         for raw in connection.execute(f'SELECT * FROM {model.__tablename__} ORDER BY 1'):
             row = dict(raw)
-            for field in json_fields & row.keys():
+            for field in json_fields & row.keys() - ({'source'} if key in {'emby_evidence', 'resume_points'} else set()):
                 row[field] = json.loads(row[field]) if row[field] is not None else None
             for field in ('time_lower', 'time_upper', 'date_lower', 'date_upper'):
                 row.pop(field, None)
@@ -220,18 +223,19 @@ def export_history(connection):
                 row['retracted'] = bool(row['retracted'])
             if 'episode_side_effect' in row:
                 row['episode_side_effect'] = bool(row['episode_side_effect'])
+            for field in ('active', 'paused'):
+                if field in row:
+                    row[field] = bool(row[field])
             result[key].append(row)
     return PortableHistory.model_validate(result).model_dump(mode='json')
 
 
 def import_history(session, value):
-    for key, model in (TABLES | IMPORT_TABLES).items():
+    for key, model in (TABLES | IMPORT_TABLES | EMBY_TABLES).items():
         for raw in value[key]:
             row = dict(raw)
             if key == 'baselines':
                 row.pop('previously_watched')
-            elif key == 'resume_points':
-                row.pop('source')
             if key in {'baselines', 'records'}:
                 values = bounds(row['watch_time'])
                 row.update(zip(('time_lower', 'time_upper', 'date_lower', 'date_upper'), values))
@@ -258,3 +262,47 @@ def import_history(session, value):
         if intent['episode_side_effect'] or error and error['code'] == 'EPISODE_SIDE_EFFECT':
             from app.db.models import ProviderState
             session.get(ProviderState, 'bangumi').episode_writes_blocked = True
+
+
+def validate_emby_history(value, maps, work_ids, all_ids):
+    mappings, identities, dedupe, active = {}, set(), set(), set()
+    for row in value['emby_mappings']:
+        identity = row['server_id'], row['user_id'], row['item_id']
+        if row['id'] in all_ids or row['id'] in mappings or (identity, row['work_id']) in identities or row['work_id'] not in work_ids or (row['active'] and identity in active):
+            raise ValueError('Invalid Emby mapping identity')
+        mappings[row['id']] = row
+        identities.add((identity, row['work_id']))
+        if row['active']:
+            active.add(identity)
+        for episode_id in row['episode_ids']:
+            if episode_id not in maps['episodes'] or maps['episodes'][episode_id]['work_id'] != row['work_id']:
+                raise ValueError('Invalid Emby mapping chapter')
+        if len(set(row['episode_ids'])) != len(row['episode_ids']):
+            raise ValueError('Duplicate Emby chapters')
+    ids = set(mappings) | all_ids
+    for row in value['emby_evidence']:
+        if row['id'] in ids or row['dedupe_key'] in dedupe or (row['work_id'] is not None and row['work_id'] not in work_ids):
+            raise ValueError('Invalid Emby evidence identity')
+        ids.add(row['id']); dedupe.add(row['dedupe_key'])
+        mapping = mappings.get(row['mapping_id'])
+        if row['mapping_id'] is not None and (mapping is None or mapping['work_id'] != row['work_id']
+                or row['mapping_revision'] is None or row['mapping_revision'] > mapping['revision']
+                or (mapping['server_id'], mapping['user_id'], mapping['item_id']) != (row['server_id'], row['user_id'], row['item_id'])):
+            raise ValueError('Invalid evidence mapping')
+        for episode_id in row['episode_ids']:
+            if episode_id not in maps['episodes'] or maps['episodes'][episode_id]['work_id'] != row['work_id']:
+                raise ValueError('Invalid evidence chapter')
+        if row['state'] == 'recorded' and not row['record_ids']:
+            raise ValueError('Missing evidence records')
+        if len(set(row['record_ids'])) != len(row['record_ids']):
+            raise ValueError('Duplicate evidence records')
+        for record_id in row['record_ids']:
+            record = maps['records'].get(record_id)
+            # Human corrections are preserved; current chapter may differ from the original evidence.
+            if record is None or record['work_id'] != row['work_id']:
+                raise ValueError('Invalid evidence record')
+    request_keys = set(maps['mutations']) | {r['request_key'] for r in value['intents']} | {r['request_key'] for r in value['import_requests']}
+    for row in value['emby_requests']:
+        if row['request_key'] in request_keys or row['result_body']['created'] + row['result_body']['kept'] > 500:
+            raise ValueError('Invalid Emby import receipt')
+        request_keys.add(row['request_key'])
