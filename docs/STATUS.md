@@ -25,11 +25,19 @@
 ## 下一步
 
 1. P5/T18 本地矩阵与已授权 T19 首发范围通过，正式入口 `https://anitrace.ogas.work`；[发布快照](../deploy/p5/README.md)与[实际证据](reviews/p5-release-acceptance-2026-10-28.md)已落盘。可直接使用，后续按实际反馈修订；没有新增后台监控或定时跟进。
-2. 基础实例只启用 Bangumi 与本地历史，完整只读基线成功后已启用启动／每 900 秒同步。NAS 直连失败，经用户单独批准使用 Mac mini LAN 代理；Mac 离线会影响新同步，缓存与历史保留。Emby／Webhook／Agent 尚未启用。
+2. 基础实例已启用 Bangumi、本地历史和 Emby 只读连接，完整只读基线成功后已启用启动／每 900 秒同步。NAS 直连失败，经用户单独批准使用 Mac mini LAN 代理；Mac 离线会影响新同步，缓存与历史保留。Emby 服务器／`ogas`／3 个库已核对并接入；Webhook／自动采集／Agent 尚未启用，手动步骤见 [23](23-emby-setup.md)。
 3. 真实 Bangumi 收藏／章节写入仍须指定对象、状态及恢复范围；本轮远端写操作 0。真实 Emby 对象路由／Webhook／W16 仍未验。下一次异机 restic 定时快照未等待；已有正式库 backup／manifest 及实际隔离恢复，服务已纳入既有扫描范围。
-4. 当前迁移 head `0008_emby_watching`，NAS 为本轮新正式库，旧本机 production／demo 未读取或升级。AniTrace 本地签名整合；Homelab 已签名至 `45edb66`，原 main 有用户未提交工作，保留 `/tmp/anitrace-homelab-p5`／`codex/anitrace-release` 待安全整合，两仓未 push。T11a 仍是可选增强。
+4. 当前迁移 head `0008_emby_watching`，NAS 为本轮新正式库，旧本机 production／demo 未读取或升级。AniTrace 本地签名整合；Homelab 已签名至 `7bdfe19`，当前配置在 `codex/anitrace-emby`；原 main 有用户未提交工作，保留 `/tmp/anitrace-homelab-p5` 待安全整合，两仓未 push。T11a 仍是可选增强。
 
 完整任务与接手提示词见 [任务清单](14-development-tasks.md)，阶段门槛见 [实施与交接](05-implementation.md)。
+
+## 2026-10-28 Emby：正式只读接入与手动指南
+
+- 用户授权代为配置 Emby，并要求手动部分提供文档。已部署既有 key、NAS API、只读核对的服务器／唯一启用 `ogas` 账号／3 个库；secret 与私有身份 env 均 0600，不回显、不入 Git。部署前备份 `data/backups/before-emby-20261028.sqlite3` 与 manifest，正式库 head／运行镜像不变。
+- [正式配置与验收](reviews/emby-production-config-2026-10-28.md)、[脱敏证据](reviews/emby-production-config-evidence-2026-10-28.json)、[用户操作指南](23-emby-setup.md)。发布机和 NAS 各 3 个受控 GET 核对身份／范围，远端写入 0；Emby provider 直连，不使用 Bangumi 代理。
+- 正式 HTTPS 页面显示 Emby 已连接、观看身份已配置；只读搜索《进击的巨人》系列并列出 5 个季，1440／390／320px 通过，稳定截图已查看，仅留私有临时目录。历史／来源／绑定前后相同，页面业务修改 0。没有保存验收映射、导入旧历史、播放或修改 Emby 已看。
+- 接收／自动记账／BGM 章节写回三个开关关闭，通知秘密未生成、Emby 通知未修改，浏览器对象模板留空。后续用户只需按指南核对通知插件版本、事件和自定义请求头能力；没有把连接成功宣称为自动记录成功。
+- 同一 Agent 自审，未用多 Agent。生产源码／依赖／迁移未改，本轮不重复 P5 的全套／构建；文档／Schema、Homelab doc-check／diff 通过。配置签名提交 `f649584`，验收收尾按工作流保存；AniTrace 本地整合，Homelab 保留独立 `codex/anitrace-emby`，原 main 未提交工作不动。未 push／PR，未改 Caddy／DNS／Emby 容器。
 
 ## 2026-10-28 P5：T19 首次正式发布
 

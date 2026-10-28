@@ -6,6 +6,8 @@ AniTrace 是单用户、无社区功能的 Bangumi 动画收藏前端。媒体�
 
 新增范围：2026-10-26 已确认 [观看记录与时间线](19-watching-history.md)；2026-10-27 已完成 H00 的[开发准备](reviews/h00-history-preparation-2026-10-27.md)，H01 历史后端与 v2 可迁移闭环已完成本地验收，见[自审](reviews/h01-history-foundation-2026-10-27.md)；H02 的章节快照／写回、明确观看动作与只读恢复也已完成后端本地验收，见[自审](reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线也已完成本地验收，见[自审](reviews/h03-history-ui-2026-10-27.md)；H04 基线预览／应用及保数据恢复已本地完成，见[自审](reviews/h04-bangumi-baseline-2026-10-27.md)；H05 可选辅助已本地实现，H06 核心与辅助合成回归已完成，见[H06 核心验收](reviews/h06-core-acceptance-2026-10-28.md)；真实章节读写、Webhook 和本轮容器重建未执行。旧 P0–P4 证据与 P5 待办保持独立。追加 [Emby 已配置环境与真实只读验收](reviews/emby-acceptance-2026-10-28.md)已通过；真实 Webhook 仍未配置。新功能以无 Emby 的页面闭环为核心，H05 是可选辅助，不阻塞 H06 核心验收。
 
+正式 Emby 基础接入已完成：用户请看[23 Emby 接入与手动操作](23-emby-setup.md)，当前实测范围见[正式配置验收](reviews/emby-production-config-2026-10-28.md)。通知／自动采集仍未启用。
+
 ## 从哪里开始
 
 1. 阅读根目录 [AGENTS](../AGENTS.md)、[开发规范](16-engineering-standard.md)、[Git 工作流](17-git-workflow.md) 与 [当前进度](STATUS.md)，确认操作边界与现有实现。
