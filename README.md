@@ -42,6 +42,7 @@ pnpm dev:demo
 |---|---|
 | 查看当前能力与限制 | [STATUS](docs/STATUS.md) |
 | 记录问题或灵感 | [GitHub Issues](https://github.com/ogas1024/AniTrace/issues/new/choose)，一句原话即可 |
+| 记录之后怎么整理和安排实施 | [操作示例](CONTRIBUTING.md#已经记录了-issue接下来怎么操作) |
 | 挑选候选、看当前工作 | [项目看板](https://github.com/users/ogas1024/projects/1) |
 | 开发、修复或整体重构 | [维护流程](CONTRIBUTING.md) · [开发指南](docs/guides/development.md) |
 | 使用 Agent 协作 | [AGENTS](AGENTS.md) |
