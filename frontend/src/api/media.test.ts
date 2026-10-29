@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCandidates, getSeasons, replaceBindings, syncEmby } from './media'
+import { applyLinks, getCandidates, getSeasons, mediaSummary, previewLinks, replaceBindings, syncEmby } from './media'
 import { setCsrfToken } from './client'
 
 afterEach(() => {vi.unstubAllGlobals(); setCsrfToken(null)})
@@ -37,5 +37,28 @@ describe('media REST boundary', () => {
     expect((await syncEmby()).state).toBe('queued')
     expect(fetch.mock.calls[0][0]).toBe('/api/v1/sync/emby')
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({})
+  })
+  it('runs an explicit bounded automatic batch through the backend and never retries it', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({preview_id: 'preview', items: [], next_after: null, remaining: 0, linked: 0}))
+      .mockRejectedValueOnce(new TypeError('lost response'))
+    vi.stubGlobal('fetch', fetch)
+    setCsrfToken('synthetic-csrf')
+    expect((await previewLinks(null)).linked).toBe(0)
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/media/auto-link')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({after: null})
+    expect(fetch.mock.calls[0][1].headers.get('X-CSRF-Token')).toBe('synthetic-csrf')
+    await expect(applyLinks('preview', [{work_id: 'work', item_id: 'season'}])).rejects.toMatchObject({code: 'NETWORK_ERROR'})
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({choices: [{work_id: 'work', item_id: 'season'}]})
+  })
+  it('rejects malformed automatic results instead of announcing a false link count', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(Response.json({preview_id: 'p', items: [], next_after: null, remaining: 0, linked: '1'}))))
+    await expect(previewLinks(null)).rejects.toMatchObject({code: 'INVALID_RESPONSE'})
+    await expect(applyLinks('p', [])).rejects.toMatchObject({code: 'INVALID_RESPONSE'})
+  })
+  it('distinguishes checked targets, unknown and skipped unlinked works in the refresh feedback', () => {
+    expect(mediaSummary({id: 'op', kind: 'emby_sync', state: 'failed', work: null, error: {code: 'FAILED', message: '读取失败'},
+      media_summary: {checked_targets: 3, present_targets: 1, absent_targets: 0, unknown_targets: 2, unlinked_works: 8}}))
+      .toBe('检查 3 个关联目标：有媒体 1、无媒体 0、未知 2。另有 8 部未关联，未检查入库情况。 读取失败')
   })
 })

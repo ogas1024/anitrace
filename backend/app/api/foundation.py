@@ -55,6 +55,14 @@ class OperationError(BaseModel):
     message: str
 
 
+class MediaSyncSummary(BaseModel):
+    checked_targets: int
+    present_targets: int
+    absent_targets: int
+    unknown_targets: int
+    unlinked_works: int
+
+
 class OperationResult(BaseModel):
     id: UUID
     kind: Literal["collection_write", "watch_action", "episode_write", "bangumi_sync", "emby_sync"]
@@ -68,6 +76,7 @@ class OperationResult(BaseModel):
     run_id: UUID | None = None
     record_id: UUID | None = None
     episode_results: list['EpisodeResult'] = Field(default_factory=list)
+    media_summary: MediaSyncSummary | None = None
 
 
 from app.api.history_schemas import EpisodeResult
@@ -91,7 +100,8 @@ def operation_result(operation: Operation | None, session: Session) -> Operation
         created_at=operation.created_at, finished_at=operation.finished_at, work=work, error=error,
         intent_id=intent.id if intent else None, local_result=intent.local_result if intent else None,
         run_id=intent.run_id if intent else None, record_id=intent.record_id if intent else None,
-        episode_results=intent.episode_results if intent else [])
+        episode_results=intent.episode_results if intent else [],
+        media_summary=(operation.result_body or {}).get('media_summary') if operation.kind == 'emby_sync' else None)
 
 
 @router.get("/preferences", response_model=Preferences, operation_id="getPreferences")

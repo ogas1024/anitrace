@@ -10,5 +10,6 @@
 - [H06 观看记录核心](h06-core-acceptance-2026-10-28.md)
 - [Emby 正式只读接入](emby-production-config-2026-10-28.md)
 - [Emby 只读与辅助合成验收](emby-acceptance-2026-10-28.md)
+- [Emby 自动关联与观看辅助审核](emby-linking-2026-10-29.md)
 
 其他阶段文件按现有日期／名称保留。仅目录迁移修正链接；不改写过去的 passed／failed／not_run 事实。现状集中在 [STATUS](../STATUS.md)。
