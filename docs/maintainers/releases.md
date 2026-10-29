@@ -38,6 +38,14 @@
 
 两个架构都未通过前，GHCR 可能已有无版本标签的候选 digest；它们不是可部署正式版本。失败后先查看具体 job，修复后重新检查；不覆盖已发布 tag，不自动删除候选或历史镜像。版本镜像已生成而 draft 创建失败时，保留摘要并补建绑定同一 commit 的 draft，不把新构建覆盖同版本。
 
+## 私有镜像转运到 NAS
+
+发布机或 NAS 的现有 GitHub 登录可能没有 `read:packages`，不能把 Docker 登录成功当成可以读取私有镜像。此时由 Agent 运行 **Export tested release image**：`gh workflow run transfer.yml --ref main -f tag=vX.Y.Z -f arch=amd64`。
+
+该流程只下载既有 Release manifest，严格核对仓库、版本、两架构通过回执与源码一致，按平台摘要拉取；检查镜像源码／版本／架构标签后导出，不重建。权限仅为仓库 contents/read 与 packages/read，不持有生产秘密。生成私有 artifact `release-image-amd64`，含压缩镜像和 image ID／源码／原摘要／tar SHA-256 回执，三天后过期；长期依据仍是 Release manifest。
+
+下载后先验证压缩包 SHA-256，再传 NAS 加载，核对加载后的 image ID 与源码／版本；固定该 image ID 运行并在 Homelab 记录其对应的原平台摘要。此路径不要求给 NAS 新增 registry 凭据，也不允许拿本机另一次重建冒充 CI 验过的镜像。相同已验版本可重复导出，不能覆盖 Release 版本或绕过备份、隔离演练与线上回验。
+
 ## 更新现用服务
 
 镜像发布不持有 NAS／VPS 的 SSH、应用 token、数据库、备份或 Docker socket。没有自动生产部署、Watchtower 或自托管生产 runner。当前 NAS 配置由 Homelab 管理，更新时先读其 AGENTS；每次生产更新均单独核对该仓库和实际运行状态。

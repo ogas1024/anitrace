@@ -1,0 +1,66 @@
+name: Export tested release image
+run-name: Export ${{ inputs.tag }} for ${{ inputs.arch }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+        type: string
+      arch:
+        description: NAS architecture
+        required: true
+        type: choice
+        default: amd64
+        options: [amd64, arm64]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  export:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Select a tested, immutable image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ARCH: ${{ inputs.arch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release" "$RUNNER_TEMP/transfer"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --dir "$RUNNER_TEMP/release"
+          python3 scripts/release_transfer.py --manifest "$RUNNER_TEMP/release/release-manifest.json" --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --platform "linux/$ARCH" --github-output "$GITHUB_OUTPUT"
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Export the exact tested image without rebuilding
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          LOCAL_TAG: ${{ steps.image.outputs.local_tag }}
+          REVISION: ${{ steps.image.outputs.revision }}
+          VERSION: ${{ steps.image.outputs.version }}
+          ARCH: ${{ inputs.arch }}
+        run: |
+          docker pull --platform "linux/$ARCH" "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$REVISION"
+          test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+          test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "$ARCH"
+          docker tag "$IMAGE" "$LOCAL_TAG"
+          docker save "$LOCAL_TAG" | gzip -1 > "$RUNNER_TEMP/transfer/image.tar.gz"
+          image_id=$(docker image inspect "$IMAGE" --format '{{.Id}}')
+          checksum=$(sha256sum "$RUNNER_TEMP/transfer/image.tar.gz" | cut -d ' ' -f 1)
+          jq -n --arg image "$IMAGE" --arg image_id "$image_id" --arg revision "$REVISION" --arg tag "$LOCAL_TAG" --arg sha256 "$checksum" '{image:$image,image_id:$image_id,source_revision:$revision,local_tag:$tag,archive_sha256:$sha256}' > "$RUNNER_TEMP/transfer/transfer-receipt.json"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: release-image-${{ inputs.arch }}
+          path: ${{ runner.temp }}/transfer/*
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
