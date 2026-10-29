@@ -107,6 +107,8 @@ interface Operation {
 | `GET /media/candidates` | `work_id` 必填、`q` 可选，分页 | `{items:MediaCandidate[],total,limit,offset}`；只读查询，不保存绑定 |
 | `GET /media/series/{item_id}/seasons` | Emby series ID，分页 | 同上，类型仅 season；未配置返回 503 |
 | `PUT /works/{id}/bindings` | `{targets:BindingInput[]}` | 200 `{bindings:MediaBinding[]}`，事务性替换当前绑定，空数组表示解除；不操作 Emby |
+| `POST /media/auto-link` | `{after?:UUID|null}` | 未关联收藏的稳定 ID 游标，每批最多 12 部；明确匹配直接保存本地绑定，响应含 `linked/items/next_after/remaining/preview_id`，歧义不自动落定 |
+| `POST /media/link-previews/{preview_id}/apply` | `{choices:[{work_id,item_id}]}`，最多 12 项 | 重新核验后事务保存本批用户所选电影／季，200 `{linked}`；已有绑定／收藏变化或过期返回 409，保留资料 |
 | `GET /preferences` | 无 | `{show_ratings:boolean}` |
 | `PATCH /preferences` | `{show_ratings:boolean}` | 保存并返回偏好；拒绝未知字段 |
 | `GET /integrations` | 无 | `IntegrationStatus[]`，见下；无 token/URL/密码 |
@@ -148,6 +150,8 @@ interface IntegrationStatus {
 ```
 
 服务端从 Emby 查实 BindingInput 指向的类型、服务器、TMDB 与季号后再保存；不信任客户端提供的外部身份。movie 必须无范围；season 范围成对为空或成对非负整数且 start<=end。不能确认目标时返回错误并保留旧绑定。来源 URL 最长 4096，note 最长 2000，targets 最多 20；不接受任意 URL 作为媒体候选接口参数。
+
+自动关联的名称／日期核对、范围碰撞、预算与短期建议失效规则见 [Emby 候选与自动关联](integrations.md#22-候选与人工确认)。只写本地媒体关系，不创建观看事实。`POST /sync/emby` 的 operation 在结束时另带 `media_summary`（`checked_targets/present_targets/absent_targets/unknown_targets/unlinked_works`），失败与未知不当成未入库。
 
 资源与绑定 PUT 是全量替换当前值，不是追加历史。第一版本地编辑采用最后写入生效，不新增 revision 字段；它们是独立事务，不宣称两个请求一起原子提交。Agent 更新前读取当前内容，遇部分失败应报告并读取现状后处理。收藏写入则继续使用已有 expected_revision 和幂等规则。
 

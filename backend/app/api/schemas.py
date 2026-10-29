@@ -182,3 +182,47 @@ class CandidatePage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class LinkPreviewInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    after: UUID | None = None
+
+
+class LinkSuggestion(BaseModel):
+    work_id: UUID
+    title: str
+    air_date: str | None
+    candidates: list[MediaCandidate]
+    error_code: str | None = None
+    linked: bool
+    linked_label: str | None
+
+
+class LinkPreview(BaseModel):
+    preview_id: UUID
+    items: list[LinkSuggestion]
+    next_after: UUID | None
+    remaining: int
+    linked: int
+
+
+class LinkChoice(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    work_id: str = Field(pattern=r'^[0-9a-f-]{36}$')
+    item_id: str = Field(min_length=1, max_length=200)
+
+
+class LinkApplyInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    choices: list[LinkChoice] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode='after')
+    def unique_works(self):
+        if len({x.work_id for x in self.choices}) != len(self.choices):
+            raise ValueError('Duplicate work')
+        return self
+
+
+class LinkApplyResult(BaseModel):
+    linked: int

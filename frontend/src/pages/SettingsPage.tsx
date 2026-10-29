@@ -1,17 +1,18 @@
 import { Button } from '../components/ui/Button'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '../api/client'
 import { useAuth } from '../auth'
 import { syncBangumi, getOperation } from '../api/collections'
 import { isDemoMode } from '../api/mode'
-import { syncEmby } from '../api/media'
+import { mediaSummary, syncEmby } from '../api/media'
 import { integrationsQuery } from '../api/integrations'
 import { readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
 
 import { Switch } from '../components/ui/Switch'
 import { HistoryImport } from '../components/HistoryImport'
 import { EmbyWatchingSettings } from '../components/EmbyWatching'
+import { MediaLinker } from '../components/MediaLinker'
 
 interface Preferences {show_ratings: boolean}
 
@@ -51,9 +52,10 @@ function ProductionSettingsPage() {
   const connections = useQuery(integrationsQuery)
   const [error, setError] = useState('')
   const [operationId, setOperationId] = useState<string | null>(null)
-  const embySync = useMutation({mutationFn: syncEmby, onSuccess: operation => {setOperationId(operation.id); void client.invalidateQueries({queryKey: ['integrations']})}, retry: false})
-  const sync = useMutation({mutationFn: syncBangumi, onSuccess: operation => { setOperationId(operation.id); void client.invalidateQueries({queryKey: ['integrations']}) }, retry: false})
-  const operation = useQuery({queryKey: ['sync-operation', operationId], enabled: Boolean(operationId), queryFn: ({signal}) => getOperation(operationId!, signal), retry: false, refetchInterval: query => query.state.data?.state === 'succeeded' || query.state.data?.state === 'failed' || query.state.dataUpdateCount >= 60 ? false : 1000})
+  const polls = useRef(0)
+  const embySync = useMutation({mutationFn: syncEmby, onSuccess: operation => {polls.current = 0; setOperationId(operation.id); void client.invalidateQueries({queryKey: ['integrations']})}, retry: false})
+  const sync = useMutation({mutationFn: syncBangumi, onSuccess: operation => { polls.current = 0; setOperationId(operation.id); void client.invalidateQueries({queryKey: ['integrations']}) }, retry: false})
+  const operation = useQuery({queryKey: ['sync-operation', operationId], enabled: Boolean(operationId), queryFn: async ({signal}) => {polls.current++; return getOperation(operationId!, signal)}, retry: false, refetchInterval: query => query.state.data?.state === 'succeeded' || query.state.data?.state === 'failed' || polls.current >= 60 ? false : 1000})
   useEffect(() => {
     if (operation.data?.state === 'succeeded' || operation.data?.state === 'failed') {
       for (const key of ['integrations', 'catalog', 'work', 'recommendations', 'watching', 'viewings', 'timeline', 'episodes']) void client.invalidateQueries({queryKey: [key]})
@@ -74,8 +76,9 @@ function ProductionSettingsPage() {
       <Button variant="secondary" className="button secondary" disabled={sync.isPending || connections.data?.find(item => item.provider === 'bangumi')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'bangumi')?.configured} onClick={() => sync.mutate()}>刷新 Bangumi 收藏</Button>
       <Button variant="secondary" className="button secondary" disabled={embySync.isPending || connections.data?.find(item => item.provider === 'emby')?.state === 'syncing' || !connections.data?.find(item => item.provider === 'emby')?.configured} onClick={() => embySync.mutate()}>刷新 Emby 入库状态</Button>
       {embySync.error && <p className="notice error" role="alert">{embySync.error.message}</p>}
-      {operation.data && <p role="status">{operation.data.state === 'succeeded' ? '刷新已完成，请查看对应收藏或入库结果。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : '正在刷新…'}</p>}
+      {operation.data && <p role="status">{['succeeded', 'failed'].includes(operation.data.state) && operation.data.kind === 'emby_sync' ? mediaSummary(operation.data) : operation.data.state === 'succeeded' ? '收藏刷新已完成。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : polls.current >= 60 ? '刷新仍在进行，请稍后重新打开设置查看。' : '正在刷新…'}</p>}
       {(sync.error || operation.error) && <p className="notice error" role="alert">{(sync.error ?? operation.error)?.message}</p>}
+      <MediaLinker configured={connections.data?.find(item => item.provider === 'emby')?.configured ?? false} />
     </section>
     <HistoryImport />
     <EmbyWatchingSettings />

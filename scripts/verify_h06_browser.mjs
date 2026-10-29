@@ -28,6 +28,7 @@ const suites = [
   ['baseline', 'ui_h04_fixture', 18005, ['verify_h04_browser.js']],
   ['auxiliary', 'ui_h05_fixture', 18006, ['verify_h05_browser.js']],
   ['emby-enabled', 'ui_emby_acceptance_fixture', 18007, ['verify_emby_enabled_browser.js']],
+  ['media-link', 'ui_media_link_fixture', 18009, ['verify_media_link_browser.js']],
   ['edges', 'ui_history_fixture', 18004, ['verify_h06_edges_browser.js']],
   ['core', 'ui_history_fixture', 18004, ['verify_h06_core_browser.js']],
   ['p5', 'ui_p5_fixture', 18008, ['verify_p5_browser.js']],
@@ -46,7 +47,7 @@ try {
     })
     const factories = {ui_history_fixture: `create_fixture(port=${port})`, ui_h04_fixture: 'create_h04_fixture()',
       ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()',
-      ui_p5_fixture: 'create_p5_fixture()'}
+      ui_p5_fixture: 'create_p5_fixture()', ui_media_link_fixture: 'create_media_link_fixture()'}
     const factory = factories[module]
     // The old UI fixture's relative artwork is useful for local display but is
     // deliberately outside the production export contract. Serve an HTTPS fake

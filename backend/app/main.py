@@ -23,7 +23,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     from app.services.bangumi import Collections
     collections = Collections(database, settings, bangumi)
     from app.services.emby import MediaLibrary
-    media = MediaLibrary(database, settings, emby)
+    media = MediaLibrary(database, settings, emby, collections=collections)
     from app.services.emby_watching import EmbyWatching
     emby_watching = EmbyWatching(database, settings, media, collections)
     database.sessions.configure(info={'emby_settings': settings})

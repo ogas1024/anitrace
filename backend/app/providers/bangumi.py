@@ -55,6 +55,7 @@ class Subject(DTO):
     summary: str | None = None
     short_summary: str = ''
     date: str | None = None
+    platform: str | None = None
     images: Images | None = None
     rating: Rating | None = None
     score: float | None = None
@@ -119,6 +120,7 @@ class Episode(DTO):
     sort: float
     name: str
     name_cn: str = ''
+    airdate: str | None = None
 
 
 class EpisodeCollection(DTO):
@@ -295,7 +297,7 @@ class Bangumi:
             raise ProviderError()
         return value
 
-    def episodes(self, subject_id: int, *, collected: bool, deadline=None):
+    def episodes(self, subject_id: int, *, collected: bool, deadline=None, include_dates=False):
         """One complete bounded scan; no partial result and no process cache."""
         deadline = min(deadline or self.clock() + 15, self.clock() + 15)
         path = f'/v0/users/-/collections/{subject_id}/episodes' if collected else '/v0/episodes'
@@ -325,6 +327,8 @@ class Bangumi:
                 rows.append(dict(episode_id=episode.id, episode_type=episode.type, sort=episode.sort,
                     name=episode.name, name_cn=episode.name_cn,
                     episode_status=EPISODE_STATES[item.type] if collected else None, provider_updated_at=updated))
+                if include_dates:
+                    rows[-1]['air_date'] = episode.airdate
             offset += len(page.data)
             if offset == total:
                 return rows

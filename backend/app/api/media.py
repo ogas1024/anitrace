@@ -6,12 +6,25 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from app.api.collections import EmptyInput
 from app.api.errors import ErrorResponse
 from app.api.foundation import OperationResult, operation_result
-from app.api.schemas import BindingsInput, BindingsResult, CandidatePage
+from app.api.schemas import (BindingsInput, BindingsResult, CandidatePage,
+    LinkPreviewInput, LinkPreview, LinkApplyInput, LinkApplyResult)
 from app.auth.dependencies import require_auth
 from app.db.models import Operation
 
 router = APIRouter(prefix='/api/v1', dependencies=[Depends(require_auth)],
-    responses={code: {'model': ErrorResponse} for code in (400, 401, 403, 404, 422, 429, 500, 502, 503)})
+    responses={code: {'model': ErrorResponse} for code in (400, 401, 403, 404, 409, 422, 429, 500, 502, 503)})
+
+
+@router.post('/media/auto-link', response_model=LinkPreview, operation_id='autoLinkMedia')
+def preview_links(request: Request, value: LinkPreviewInput):
+    """核对名称、电影日期或完整逐集放送日期，唯一匹配时保存本地绑定；歧义留待确认。"""
+    return request.app.state.media.link_preview(str(value.after) if value.after else None)
+
+
+@router.post('/media/link-previews/{preview_id}/apply', response_model=LinkApplyResult, operation_id='applyMediaLinks')
+def apply_links(request: Request, preview_id: UUID, value: LinkApplyInput):
+    """重新核验后，一次保存用户选择；不覆盖已有绑定，不写 Emby。"""
+    return request.app.state.media.apply_links(str(preview_id), value.choices)
 
 
 @router.get('/media/candidates', response_model=CandidatePage, operation_id='getMediaCandidates')

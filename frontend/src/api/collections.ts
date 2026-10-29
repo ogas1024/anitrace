@@ -8,6 +8,7 @@ export interface Operation {
   state: 'queued' | 'running' | 'succeeded' | 'failed' | 'uncertain'
   work: WorkCard | null
   error: {code: string; message: string} | null
+  media_summary?: {checked_targets: number; present_targets: number; absent_targets: number; unknown_targets: number; unlinked_works: number} | null
 }
 export interface Confirmed {work: WorkCard; operation_id: string}
 export interface Pending {workId: string; requestKey: string; operationId?: string}
