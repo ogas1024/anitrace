@@ -1,6 +1,6 @@
 # 当前状态
 
-核对日期：2026-10-28。项目已完成 MVP 本地验收及首次正式部署，进入持续使用、反馈和改造阶段。此页是当前快照；旧阶段流水账保存在 [历史状态](archive/status-through-2026-10-28.md)。
+维护信息核对日期：2026-10-29；以下应用能力与部署证据截至 2026-10-28。项目已完成 MVP 本地验收及首次正式部署，进入持续使用、反馈和改造阶段。此页是当前快照；旧阶段流水账保存在 [历史状态](archive/status-through-2026-10-28.md)。
 
 ## 能力与证据
 
@@ -18,21 +18,21 @@
 
 | 对象 | 最近核对的事实 |
 |---|---|
-| 共享源码基线 | 私有 [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace)，本轮起点 `b43c064`（PR #5 合并）；不等同当前运行镜像 |
-| GitHub CI 与 main | 历史 PR #4 全量 CI 通过；2026-10-28 只读查询确认 `main-maintenance` 规则集 active。新文档分支尚未推送，云端未验 |
+| 共享源码基线 | 私有 [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace)，维护系统 [PR #7](https://github.com/ogas1024/AniTrace/pull/7) 已合入 main（`a09381a`）；不等同当前运行镜像 |
+| GitHub CI 与 main | PR #7 与对应 main CI 均通过；2026-10-28 核对 `main-maintenance` 规则集 active。当前简化维护规则的修订仍在本地分支，尚未推送／云端验证 |
 | 候选发布 | `v0.1.0` 仍是 draft，源码 `e3974a7`；[发布流程](https://github.com/ogas1024/AniTrace/actions/runs/40662169243)验过两种原生架构的精确摘要；未发布正式 Release |
 | 候选镜像 | 私有 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`，本轮未重建或部署 |
 | 线上 | 最近验收入口 [anitrace.ogas.work](https://anitrace.ogas.work)；[首发快照](../deploy/p5/README.md)及后续 Emby 配置证据；本轮没有实时探测或更新线上 |
-| GitHub Projects | 本轮只读查询仍缺 `read:project`；尚未建立／核对看板；目标为 Inbox／Ready／Doing／Done 四列，权限补齐前从 Issue／PR 查看信息，不用标签模拟看板 |
+| GitHub Projects | 权限已补齐，[看板](https://github.com/users/ogas1024/projects/1)已建立；四种 Status、AniTrace 视图及原生收集／关闭规则已启用。参数与关闭→Done 行为待使用中核对，详见[接入清单](maintainers/github-rollout.md) |
 
 基础部署的 Bangumi 同步经此前批准的 Mac mini LAN 代理，Mac 离线影响新同步，缓存与历史保留。当前线上 digest 必须在下一次授权部署时重新读取，不能从最新 main 或候选镜像推断。
 
 ## 当前维护工作
 
-本轮将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射；共享 main 改为 PR 整合，分支按工作目的命名；进度统一为 Project 四列，分类与阶段分开，移除重复阶段标签工作流；递归校验文档／模板和导航入口。具体改动与本轮检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
+PR #7 已将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射，补上递归文档检查并退出重复阶段标签工作流。原改动与检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
 
-已在本地任务分支准备；GitHub 模板／标签配置要经过推送和远端应用才生效。远端剩余具体范围见 [接入清单](maintainers/github-rollout.md)，不把本地文件存在当成远端配置已启用。
+现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；看板按需使用，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的规则修订先在本地准备；本轮只读查询远端，没有修改用户已配置的看板或部署。
 
 ## 接下来从哪里选
 
-产品工作从用户本轮明确目标或 [GitHub Issues](https://github.com/ogas1024/AniTrace/issues) 选择，不继续扫描旧 P/H/T 阶段。当前远端未关闭的需求是 [手机反馈入口 #1](https://github.com/ogas1024/AniTrace/issues/1) 与 [Projects #6](https://github.com/ogas1024/AniTrace/issues/6)。从旧文档提取但尚未提交的候选见接入清单；没有自动启动这些工作。
+产品工作从用户本轮明确目标或 [GitHub Issues](https://github.com/ogas1024/AniTrace/issues)／[看板](https://github.com/users/ogas1024/projects/1)选择，不继续扫描旧 P/H/T 阶段。已有新使用反馈；手机入口与 Projects 接入任务也仍 open。从旧文档提取但尚未提交的候选见接入清单；没有自动启动这些工作。

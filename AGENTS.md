@@ -23,7 +23,7 @@
 
 ## 操作权限
 
-- 主动按工作目的创建 `feat/`、`fix/`、`refactor/`、`docs/` 或 `chore/` 短期分支、按需 worktree、精确暂存和签名提交。共享 `main` 走 PR，未获远端授权时留在已验证的任务分支，不提前本地合入 main。
+- 主动创建简短、描述工作主题的短期分支（如 `fix/episode-focus` 或 `episode-focus`；类型前缀可选），按需 worktree、精确暂存和签名提交。共享 `main` 走 PR，未获远端授权时留在已验证的任务分支，不提前本地合入 main。
 - push、远端 PR／合并／设置／发布、部署、真实服务写入、丢弃已有工作、删除未保留资料和改写共享历史按具体授权执行；已有授权不重复询问。先准备可审查的结果，再确认剩余对外动作。
 - 不读取或输出 `.env`、token、SSH/age 私钥，不寻找已有服务凭据。本地测试使用合成数据／fake provider，真实 Bangumi／Emby／115／NAS／Caddy／DNS 操作另核对范围。
 - Homelab 配置属于独立仓库；涉及部署先读其 AGENTS，不把此仓库的示例当作修改授权。不修改全局 Dotfiles 或全局 Agent 约定。
