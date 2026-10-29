@@ -25,6 +25,7 @@
 | Agent 如何完成一个目标 | [开发规范](maintainers/development.md) |
 | 分支、签名提交、PR 和撤回 | [Git 工作流](maintainers/git.md) |
 | 反馈、Projects、CI、依赖维护 | [GitHub 工作流](maintainers/github.md) |
+| 把随手反馈整理成可选任务 | [整理与编排](maintainers/github.md#从原话到可实施的-issue) · [Issue 整理模板](maintainers/templates/issue.md) |
 | 本次还需要哪些远端操作 | [GitHub 接入清单](maintainers/github-rollout.md) |
 | 检查范围与证据 | [验证规范](maintainers/verification.md) |
 | 版本、镜像、上线和恢复 | [发布流程](maintainers/releases.md) |
