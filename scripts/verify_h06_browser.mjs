@@ -13,7 +13,11 @@ const require = createRequire(import.meta.url)
 const {chromium} = require(process.env.ANITRACE_PLAYWRIGHT_MODULE || 'playwright')
 const output = process.argv[2] || await mkdtemp(path.join(tmpdir(), 'anitrace-h06-browser-'))
 await mkdir(output, {recursive: true})
+// Keep a person's long-running synthetic preview intact during regressions.
+const uiPort = Number(process.env.ANITRACE_H06_UI_PORT || 18004)
+if (!Number.isInteger(uiPort) || uiPort < 1024 || uiPort > 65535) throw new Error('Invalid synthetic UI port')
 const suites = [
+  ['hover', 'ui_history_fixture', 18004, ['verify_hover_feedback_browser.js']],
   ['episodes', 'ui_history_fixture', 18004, ['verify_episode_feedback_browser.js']],
   ['experience', 'ui_history_fixture', 18004, ['verify_history_experience_browser.js', 'verify_local_viewings_browser.js']],
   ['state', 'ui_history_fixture', 18004, ['verify_state_watching_browser.js']],
@@ -31,7 +35,8 @@ let browser
 try {
   browser = await chromium.launch({headless: true,
     executablePath: process.env.ANITRACE_CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
-  for (const [name, module, port, scripts] of suites) {
+  for (const [name, module, defaultPort, scripts] of suites) {
+    const port = module === 'ui_history_fixture' ? uiPort : defaultPort
     await new Promise((resolve, reject) => {
       const server = net.createServer()
       server.once('error', reject)
@@ -74,7 +79,9 @@ try {
       if (!ready) throw new Error('Synthetic fixture did not become ready: ' + log)
       const result = {name, results: []}
       for (const script of scripts) {
-        const source = (await readFile(path.join(root, 'scripts', script), 'utf8')).replaceAll("'docs/", `'${output}/`)
+        const source = (await readFile(path.join(root, 'scripts', script), 'utf8'))
+          .replaceAll("'docs/", `'${output}/`)
+          .replaceAll('http://127.0.0.1:18004', `http://127.0.0.1:${uiPort}`)
         const run = new Function('return (' + source + ')')()
         result.results.push({script, result: await run(page)})
         console.log('PASS', name, script)

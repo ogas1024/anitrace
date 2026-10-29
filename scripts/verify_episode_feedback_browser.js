@@ -23,6 +23,9 @@ async page => {
   assert(await tile('02').evaluate(el => el === document.activeElement), 'Outside dismissal restores the episode focus')
   await tile('02').click()
   const firstLabel = await panel().getAttribute('aria-labelledby')
+  const compactBounds = await panel().boundingBox()
+  assert(compactBounds.width <= 296 && compactBounds.height <= 230, 'Daily actions stay a compact menu')
+  assert(await panel().locator('input:visible').count() === 0, 'Advanced options stay out of the daily path')
   await tile('02').click()
   await page.waitForFunction(first => {
     const panel = document.querySelector('.quick-watch-popover[data-open]')
@@ -31,6 +34,7 @@ async page => {
   await page.keyboard.press('Escape'); await closed()
   await tile('02').focus(); await page.keyboard.press('Enter')
   assert(await panel().evaluate(el => el.contains(document.activeElement)), 'Keyboard opening focuses the panel')
+  await panel().locator('.quick-options > summary').click()
   await panel().locator('.watch-time-field > summary').click()
   const precision = panel().getByRole('combobox', {name: '时间精度', exact: true})
   await precision.click(); await page.getByRole('listbox').waitFor()
@@ -82,9 +86,13 @@ async page => {
   await closed()
   assert((await get('/__fixture')).upstream_writes === writesBeforeConfirm, 'Late success is recovered without resending the remote write')
 
+  const knownBefore = (await get(`/api/v1/timeline?work_id=${work}`)).total
+  const unknownBefore = (await get(`/api/v1/timeline?work_id=${work}&time=unknown`)).total
   await tile('05').click()
   await panel().getByRole('button', {name: '已经看到这里', exact: true}).click(); await closed()
-  assert((await page.locator('.collection-toast').textContent()).includes('之前的集数'), 'Cumulative progress reports and closes on success')
+  assert((await page.locator('.collection-toast').textContent()).includes('新增记录的日期未知'), 'Cumulative success explains where its history is recorded')
+  assert((await get(`/api/v1/timeline?work_id=${work}&time=unknown`)).total > unknownBefore, 'Cumulative progress creates undated history records')
+  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === knownBefore, 'Cumulative progress does not invent viewing dates')
 
   // The server saved this local-only record, but its reply was lost. Explicit
   // recovery must reuse its exact key/body and close only after confirmation.

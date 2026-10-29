@@ -30,7 +30,7 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     if (mutation.pending || finished.current || result.local_result === 'pending' || result.local_result === null) return
     if ('state' in result ? result.state !== 'succeeded' : result.remote_error || result.operation_id || result.remote_operation_id) return
     finished.current = true
-    announce(action === 'progress' ? '已将这集及之前的集数标为看过' : '已记下这集')
+    announce(action === 'progress' ? '已补齐这集及之前的观看记录，新增记录的日期未知' : '已记下这集')
     setOpen(false)
   }, [undo, mutation.ownedResolution, mutation.resolution, mutation.busy, mutation.pending, action, announce])
   function close() {if (!mutation.busy) setOpen(false)}
@@ -49,13 +49,16 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     finally {submitting.current = false}
   }
   return <AnchoredPanel anchor={target.anchor} busy={mutation.busy} labelledBy={id} open={open} setOpen={setOpen} onClose={onClose}>
-    <header className="quick-watch-heading"><div><p title={work.title}>{work.title}</p><h2 id={id}>{undo ? `撤销 ${episodeLabel(target.episode)}` : episodeLabel(target.episode)}</h2></div><Button variant="ghost" size="icon" className="icon-button" aria-label="关闭观看操作" disabled={mutation.busy} onClick={close}><Icon name="close" size={19} /></Button></header>
+    <header className="quick-watch-heading"><h2 id={id} title={episodeLabel(target.episode)}>{undo ? `撤销 ${episodeLabel(target.episode)}` : episodeLabel(target.episode)}</h2><Button variant="ghost" size="icon" className="icon-button" aria-label="关闭观看操作" disabled={mutation.busy} onClick={close}><Icon name="close" size={19} /></Button></header>
     {undo ? <EpisodeUndoPanel workId={work.id} target={target} sync={sync} mutation={mutation} onClose={finishUndo} /> : <>
       {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)} aria-busy={mutation.busy}>
-        <div className="episode-quick-actions"><Button variant="default" className="button primary" disabled={done} onClick={() => {void submit()}}><Icon name={mutation.busy && action === 'episode' ? 'loading' : 'check'} className={mutation.busy && action === 'episode' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'episode' ? '正在记录…' : done ? '已看过' : '看完这集'}</Button><Button variant="secondary" className="button secondary" onClick={() => {void submit(true)}}><Icon name={mutation.busy && action === 'progress' ? 'loading' : 'bookmark'} className={mutation.busy && action === 'progress' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'progress' ? '正在标记…' : '已经看到这里'}</Button></div>
-        <p className="quick-watch-description">“看到这里”会将{target.episode.episode_type === 0 ? '正篇' : '同类章节'}从第一集到这集标为看过，保留已有记录的日期。</p>
-        {!done && <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />}
-        <details className="quick-options"><summary>记录选项</summary><label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label><p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数；“看到这里”补齐的日期未知。</p></details>
+        <div className="episode-quick-actions"><Button variant="menu" disabled={done} onClick={() => {void submit()}}><Icon name={mutation.busy && action === 'episode' ? 'loading' : 'check'} className={mutation.busy && action === 'episode' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'episode' ? '正在记录…' : done ? '已看过' : '看完这集'}</Button><Button variant="menu" onClick={() => {void submit(true)}}><Icon name={mutation.busy && action === 'progress' ? 'loading' : 'bookmark'} className={mutation.busy && action === 'progress' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'progress' ? '正在标记…' : '已经看到这里'}</Button></div>
+        <details className="quick-options"><summary><span>记录选项</span><Icon name="down" size={14} /></summary>
+          {!done && <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />}
+          <label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label>
+          <p>“看到这里”补齐本集及之前的{target.episode.episode_type === 0 ? '正篇' : '同类章节'}；新增记录日期未知，可在观看历程中查看，已有日期保留。</p>
+          <p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数。</p>
+        </details>
         {(target.episode.run_completed || target.episode.episode_status === 'completed') && <Button variant="link" className="text-button" onClick={() => setUndo(true)}>撤销已看</Button>}
       </fieldset>}
       {mutation.save.isError && <p className="notice error" role="alert">{mutation.save.error.message}</p>}
