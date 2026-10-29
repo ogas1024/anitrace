@@ -314,12 +314,14 @@ GET `/works/{id}/episodes` 返回 `{items,total,limit,offset,episode_revision,ch
 | PATCH watch-runs | expected_revision 必填，start_time/end_time/result 至少一项；不可改 work、创建轮次或直接改 state。仅 ended 可补 result；completed/abandoned 的明确结果与唯一有效完成／放弃记录在同事务内建立或修正，撤销唯一依据则降为 unknown。start_time/end_time 为 WatchTime，互相有确定矛盾时 422 |
 | PATCH watch-records | expected_revision 必填；watch_time/run_id/episode_id 至少一项。可显式 null 解关联；仍遵守 kind 的集 ID 规则及同作品约束。kind/source/work_id 不可改；不触发远端写 |
 | POST retract | 仅 expected_revision；重复撤销同键返回原结果，新键对已撤销行返回 unchanged；不撤销上游状态 |
-| PUT resume-point | 必填 run_id（可 null）、episode_id、position_seconds（null 或 0–86400）、expected_revision。默认仅位置锚点，保持旧语义；complete_through=true 时 position_seconds 必须 null、expected_episode_revision 必填，按完整章节快照累计将本集及之前同类型章节补为本轮／独立已看，去重并保留已有日期，新增记录为 unknown。可同时 sync_episode=true；本地事实／锚点／远端意图同事务落盘，远端失败不回滚。非累计模式禁止 sync_episode=true 或 expected_episode_revision |
+| PUT resume-point | 必填 run_id（可 null）、episode_id、position_seconds（null 或 0–86400）、expected_revision。默认仅位置锚点，保持旧语义；complete_through=true 时 position_seconds 必须 null、expected_episode_revision 必填，可提供 watch_time，按完整章节快照累计将本集及之前同类型章节补为本轮／独立已看。新增及已有未知日期记录统一用 watch_time，已有明确日期保留，不重复新增；不传／null 兼容旧请求，补 unknown 而不改旧日期。页面默认显式传当前时间。可同时 sync_episode=true；本地事实／锚点／远端意图同事务落盘，远端失败不回滚。非累计模式禁止 sync_episode=true、expected_episode_revision 或 watch_time |
 | PUT episode-collection | episode_ids 为 1–100 个唯一正整数，status 为 uncollected/wish/completed/dropped，expected_episode_revision 必填；只改本次差异集合，不产生观看记录；不得传 sort 范围或混入其他作品 |
 
 累计动作的范围由服务端按核验快照的 episode_type 与 sort 选择，不依赖前端加载的页、不虚构缺失编号；包含同类已抛弃章节，不含其它类型／后续章节，不自动完成条目。旧 resume 请求的摘要保持不变，同键仍恢复原结果。无 current run 时，episodes 的 run_completed 表示独立有效集记录，确保关闭同步也能显示本地已看。
 
 累计同步可覆盖完整有界快照（最多 2000 章）；逐请求最多 100 个 ID，中途失败／未决立即停止，剩余不再发送，恢复只读确认。v2 导出的意图 payload 集合上限相应放宽为 2000，外部 episode-collection 输入上限仍为 100；导入保留累计事实、锚点、请求键及全部逐集结果，无存储迁移。
+
+带时间的累计意图在 export v2 payload 中保存可选 `completion_watch_time`，用于恢复原请求摘要；这是本地上下文，不发送给 Bangumi。旧导出缺少此字段仍可读取，旧请求键保持兼容；旧版应用可能拒绝带新字段的导出，恢复应使用支持该字段的版本。已有记录不做批量时间迁移。
 
 集列表每项新增 `completed_records:[{id,revision}]`，仅含当前轮次或无轮次上下文的有效记录，供撤销冻结引用；不计单集重看次数。episode-undo 不修改五态、轮次和其他轮次记录；与已完成锚点相同的集回到 `position_seconds=0`，锚点身份保留。页面可另用一个新请求键调用既有 episode-collection 设为 uncollected；两阶段结果独立，本地撤销成功不能因远端拒绝而回滚。结果未知时本地按原键／原输入确认，远端仅只读确认。
 

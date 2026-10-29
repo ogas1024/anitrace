@@ -11,7 +11,7 @@ async page => {
   const summary = () => get(`/api/v1/works/${work}/watching`)
   const viewings = () => get(`/api/v1/works/${work}/viewings`)
   const episodes = async () => (await get(`/api/v1/works/${work}/episodes`)).items
-  const dialog = () => page.locator('dialog[open]')
+  const dialog = () => page.getByRole('dialog')
   const state = page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true})
   const tile = n => page.locator('.episode-tile').filter({has: page.locator('.episode-tile-number', {hasText: new RegExp(`^${n}$`)})})
   await page.setViewportSize({width: 1440, height: 1000})

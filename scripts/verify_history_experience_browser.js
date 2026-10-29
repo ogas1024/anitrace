@@ -19,7 +19,7 @@ async (page) => {
     await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
     await page.getByRole('button', {name: '登录', exact: true}).click()
   }
-  const dialog = () => page.locator('dialog[open]')
+  const dialog = () => page.getByRole('dialog')
   await page.locator('.episode-tile').first().waitFor()
   if ((await get(`/api/v1/works/${work}/watching`)).current_run) {
     await choose(page.getByRole('combobox', {name: '《葬送的芙莉莲》观看状态', exact: true}), 'completed')
@@ -41,7 +41,7 @@ async (page) => {
   await tile('8.5').click()
   await dialog().getByRole('button', {name: '已经看到这里', exact: true}).click()
   await dialog().waitFor({state: 'hidden'})
-  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore, 'Cumulative progress must not manufacture viewing dates')
+  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore + 8, 'Cumulative progress dates the eight missing chapters without duplicating the existing one')
   const episodes = await get(`/api/v1/works/${work}/episodes`)
   assert(episodes.items.filter(ep => ep.episode_type === 0 && ep.sort <= 8.5).every(ep => ep.run_completed && ep.episode_status === 'completed'), 'Cumulative progress includes all earlier regular chapters')
   assert(!episodes.items.find(ep => ep.sort === 9 && ep.episode_type === 0).run_completed, 'Cumulative progress preserves later chapters')
@@ -58,9 +58,9 @@ async (page) => {
   assert(writes === 1, 'No automatic write retries')
   await page.unroute('**/watch-records')
   await dialog().getByRole('button', {name: '确认本地保存（同一请求）', exact: true}).click()
-  await dialog().getByRole('button', {name: '知道了', exact: true}).waitFor()
-  assert(await dialog().getByRole('button', {name: '看完这集', exact: true}).count() === 0, 'A recovered record must not offer a second creation')
-  await dialog().getByRole('button', {name: '知道了', exact: true}).click()
+  await dialog().waitFor({state: 'hidden'})
+  const recovered = (await get(`/api/v1/works/${work}/episodes`)).items.find(ep => ep.episode_type === 0 && ep.sort === 10)
+  assert(recovered.run_completed && recovered.completed_records.length === 1, 'Recovery closes the panel with exactly one saved record')
   // Backfill starts independent and unknown; it never silently completes this active run.
   await page.getByRole('tab', {name: '观看历程', exact: true}).click()
   await page.locator('.single-viewing-history').waitFor()

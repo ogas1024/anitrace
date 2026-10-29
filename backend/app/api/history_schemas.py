@@ -214,13 +214,14 @@ class ResumeInput(StrictModel):
     complete_through: bool = False
     sync_episode: bool = False
     expected_episode_revision: Revision | None = None
+    watch_time: WatchTime | None = None
 
     @model_validator(mode='after')
     def completion_scope(self):
         if self.complete_through:
             if self.position_seconds is not None or self.expected_episode_revision is None:
                 raise ValueError('Cumulative completion requires a chapter snapshot and no partial position')
-        elif self.sync_episode or 'expected_episode_revision' in self.model_fields_set:
+        elif self.sync_episode or self.model_fields_set & {'expected_episode_revision', 'watch_time'}:
             raise ValueError('Chapter sync only applies to cumulative completion')
         return self
 
@@ -527,6 +528,9 @@ class EpisodeIntentInput(EpisodeInput):
     # Cumulative progress may span the provider's full bounded chapter scan.
     # Transport still dispatches batches of at most 100, without retrying writes.
     episode_ids: Annotated[list[EpisodeId], Field(min_length=1, max_length=2000)]
+    # Local cumulative-batch time, retained for durable request verification.
+    # It is never sent to Bangumi; absent on legacy/ordinary chapter intentions.
+    completion_watch_time: WatchTime | None = None
 
 
 class EpisodeItem(StrictModel):

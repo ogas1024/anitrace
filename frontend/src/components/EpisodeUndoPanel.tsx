@@ -3,9 +3,11 @@ import { useRef, useState } from 'react'
 import { historyResolutionFor } from '../api/history'
 import type { QuickWatch } from './QuickWatchDialog'
 import { HistoryFeedback, type HistoryMutation } from './useHistoryMutation'
+import { useCollectionFeedback } from './CollectionFeedback'
 
 export function EpisodeUndoPanel({workId, target, sync, mutation, onClose}: {workId: string; target: QuickWatch; sync: boolean; mutation: HistoryMutation; onClose: () => void}) {
   const [localSaved, setLocalSaved] = useState(false), [remoteAttempted, setRemoteAttempted] = useState(false)
+  const announce = useCollectionFeedback()
   const phase = useRef<'local' | 'remote'>('local')
   const remote = sync && target.canSync && target.episode.episode_status === 'completed'
   const locked = mutation.busy || Boolean(mutation.pending)
@@ -27,6 +29,7 @@ export function EpisodeUndoPanel({workId, target, sync, mutation, onClose}: {wor
         const result = historyResolutionFor(workId)?.result
         if (!result || !('state' in result) || result.state !== 'succeeded') return
       }
+      announce('已撤销这集的已看记录')
       onClose()
     } catch { /* Each phase retains its own permanent key and result. */ }
   }

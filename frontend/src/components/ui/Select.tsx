@@ -8,8 +8,8 @@ export function Select({id, value, options, onValueChange, disabled = false, req
   id?: string; value: string; options: readonly SelectOption[]; onValueChange: (value: string) => void
   disabled?: boolean; required?: boolean; name?: string; className?: string; 'aria-label'?: string
 }) {
-  const [container, setContainer] = useState<HTMLDialogElement | null>(null)
-  const triggerRef = useCallback((node: HTMLButtonElement | null) => {if (node) setContainer(node.closest('dialog'))}, [])
+  const [container, setContainer] = useState<HTMLElement | null>(null)
+  const triggerRef = useCallback((node: HTMLButtonElement | null) => {if (node) setContainer(node.closest<HTMLElement>('dialog, [data-slot="popover-content"]'))}, [])
   const selected = options.find(option => option.value === value)
   const variant = className.includes('ui-select-quiet') ? 'quiet' : className.includes('ui-select-status') ? 'status' : 'field'
   return <Root value={value} items={options} onValueChange={next => {if (next !== null) onValueChange(next)}} disabled={disabled} required={required} name={name}>

@@ -3,16 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "button group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none transition-[background-color,box-shadow,transform,opacity] duration-250 ease-[cubic-bezier(.2,.8,.2,1)] hover:-translate-y-px active:translate-y-0 active:scale-[.96] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-[18px] motion-reduce:transform-none motion-reduce:transition-none",
+  "button group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none transition-[background-color,box-shadow,transform,opacity] duration-250 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[.96] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-[18px] motion-reduce:transform-none motion-reduce:transition-none",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-[0_1px_0_#fff3_inset,0_5px_16px_#0002] hover:shadow-[0_1px_0_#fff5_inset,0_7px_24px_#0003] hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground shadow-[0_1px_0_#fff3_inset] hover:shadow-[0_1px_0_#fff5_inset,0_0_18px_var(--control-glow)] hover:bg-primary/95",
         outline: "border-border bg-transparent text-foreground hover:bg-accent",
         secondary: "bg-secondary text-secondary-foreground shadow-[0_1px_0_#ffffff0a_inset] hover:bg-accent",
         ghost: "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:bg-accent",
+        menu: "justify-start rounded-xl bg-transparent text-foreground hover:bg-accent hover:shadow-[inset_0_0_0_1px_var(--field-edge)]",
         destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        link: "bg-transparent text-muted-foreground hover:text-foreground hover:translate-y-0 underline-offset-4 hover:underline",
+        link: "bg-transparent text-muted-foreground hover:text-foreground underline-offset-4 hover:underline",
       },
       size: {
         default: "min-h-11 gap-2 px-5 py-2.5",

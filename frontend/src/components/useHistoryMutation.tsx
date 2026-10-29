@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import { historyPendingFor, historyResolutionFor, historyRequest, recoverHistory, subscribeHistoryPending } from '../api/history'
 import { syncBangumi } from '../api/collections'
 import { episodeLabel } from './historyPresentation'
+import { Icon } from './Icon'
 import type { EpisodeIdentity, HistoryOperation, HistoryResult } from '../api/historyTypes'
 
 export function historyMessage(result: HistoryResult | HistoryOperation) {
@@ -79,7 +80,7 @@ export function HistoryFeedback({mutation, episodes = [], quiet = false, onRecov
   const results = (mutation.ownedResolution || mutation.pending || mutation.busy) && mutation.result && 'episode_results' in mutation.result ? mutation.result.episode_results : []
   if (quiet && !mutation.pending && !mutation.busy && !mutation.save.isError && (!mutation.result || !('state' in mutation.result) || mutation.result.state === 'succeeded')) return null
   return <div className="history-feedback" aria-live="polite">
-    {(mutation.feedback || mutation.pending || mutation.busy) && <p role="status">{mutation.busy ? '正在保存，请稍候…' : mutation.feedback || '上次结果尚待确认。'}</p>}
+    {(mutation.feedback || mutation.pending || mutation.busy) && <p role="status">{mutation.busy && <Icon name="loading" className="history-spinner" size={16} />}{mutation.busy ? '正在保存，请稍候…' : mutation.feedback || '上次结果尚待确认。'}</p>}
     {results.length > 0 && <details className="history-episode-results"><summary>查看章节同步明细</summary><ul>{results.map(result => {const episode = episodes.find(ep => ep.episode_id === result.episode_id); return <li key={result.episode_id}>{episode ? episodeLabel(episode) : '已选章节（资料暂缺）'} · {{confirmed: '已确认', unchanged: '无需修改', failed: '同步失败', uncertain: '结果待确认'}[result.state]}</li>})}</ul></details>}
     {mutation.pending && !mutation.busy && <div className="history-actions">
       <Button type="button" variant="link" className="text-button" onClick={async () => {const result = await mutation.confirm(); if (result) onRecovered?.(result)}}>{mutation.pending.remote ? '只读确认结果' : '确认本地保存（同一请求）'}</Button>

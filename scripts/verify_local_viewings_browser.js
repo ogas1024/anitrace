@@ -32,7 +32,7 @@ async page => {
   await page.locator('.single-viewing-history').waitFor()
   assert(await page.locator('.watch-run-heading').count() === 0, 'A single viewing has no outer accordion or numbered heading')
   await page.locator('.single-viewing-history .timeline-date time').filter({hasText: '时间未知'}).waitFor()
-  assert(await page.locator('.single-viewing-history .timeline-event-story').filter({hasText: /第.*集/}).count() >= 2, 'Known and undated episodes must both be visible')
+  assert(await page.locator('.single-viewing-history .history-record-list > li > strong').filter({hasText: /^看完 第/}).count() === 10, 'All ten episode records remain available when same-date batches share one event')
   await page.locator('#watching').evaluate(el => el.scrollIntoView({block: 'start', behavior: 'instant'}))
   await page.screenshot({path: 'docs/ui-history-single-viewing-mobile.png'})
   const widths = []

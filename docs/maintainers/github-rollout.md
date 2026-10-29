@@ -1,25 +1,22 @@
 # 本次维护系统的远端接入清单
 
-日期：2026-10-28。用于把已准备的本地改动落实到 GitHub；完成后将本清单移入 archive 并更新入口。不是第二份长期 backlog，也不是自动执行授权。
+核对日期：2026-10-29。保留接入结果、待验证行为和原阶段候选；完成接入核对并处理候选去向后归档。长期规则见 [GitHub 工作流](github.md)。
 
-## 已核对
+## 已完成与当前事实
 
-- 本地起点 `b43c064`，开始时工作树干净；当前任务分支 `docs/maintenance-workflow`（按用户偏好重命名，未改远端分支）。
-- 连接的 GitHub 插件确认私有仓库、main 默认分支，允许 merge／squash，禁用 rebase／auto-merge。
-- `gh api` 只读确认 `main-maintenance`（26025247）active，必需 `checks / Source checks`、严格主线最新、审批 0、禁止强推／删除；合并后删已合并远端分支已启用。v0.1.0 仍为 draft，target 为 e3974a7。
-- `gh project list` 返回缺少 `read:project`。本轮未刷新认证、扩大权限或创建看板。
-- 两条 open Issue 为 [#1 手机入口](https://github.com/ogas1024/AniTrace/issues/1) 和 [#6 Projects](https://github.com/ogas1024/AniTrace/issues/6)，保留原文与范围。
+- [PR #7](https://github.com/ogas1024/AniTrace/pull/7) 已通过 CI 并合入 main，合并提交 `a09381a`；对应 main CI 也通过。反馈表单不再预设阶段标签，原 `Collect feedback` 工作流已退出。
+- 用户自行通过 `gh auth refresh -s project` 补齐权限，复用 [Project 1](https://github.com/users/ogas1024/projects/1)，当前名称 `ProjectsKanban`，保持私有。AniTrace Board 视图只筛选该仓库 Issue，四种 Status 已建立，仓库已关联。
+- 原有 [#1 手机入口](https://github.com/ogas1024/AniTrace/issues/1) 在 Ready、[#6 Projects](https://github.com/ogas1024/AniTrace/issues/6) 在 Doing，原文保留；这两条 Issue 上的重复 `stage:inbox` 已移除。仓库旧标签定义与 closed Issue 历史未删除。
+- 2026-10-29 只读查询确认 Project 有 12 张卡片；新增 #9–#18 在 Inbox。auto-add、Item added、Item closed 开启；auto-close、关联 PR、合并 PR、自动加入子 Issue 规则关闭。新增反馈已出现在看板，但本次未观察每张卡片的加入事件，不能据此声称逐项自动化验收完成。
+- 用户选择自行操作网页，本轮只读查询远端；不重新登录浏览器、不改看板配置、不自动开始新反馈的开发。
 
-## 本地已准备、远端待执行
+## 剩余核对
 
-1. 推送 `docs/maintenance-workflow`，创建“重建长期维护文档与工作流”PR；只触发现有源码 CI，不构建镜像或部署。CI／自审通过后按合并授权进入 main，本地随后快进同步。
-2. 合并后反馈表单不再预设阶段标签，原 `Collect feedback` 工作流退出；保留一段原话的表单和空白 Issue。核对 GitHub 实际展示和 main 检查；本地文件变化不等于远端已生效。
-3. 用户通过正常账号授权补齐 Projects 所需权限后，读取并复用合适的个人 Project，配置 **Inbox／Ready／Doing／Done**。仅新增必要的 Status 选项与一个按 Status 分组的 Board；不要覆盖其他项目的已有字段或视图。auto-add 选择 AniTrace 和 `is:issue is:open`，默认 Inbox；Issue 关闭自动 Done，关闭反向“Done 关闭 Issue”和不合适的“PR 合并即完成”规则。
-4. 补入现有 open Issue，核对原文和实际进展后设置 Status。迁移旧 `stage:inbox`→Inbox、`stage:ready`→Ready、`stage:doing`／review／await-release→Doing；待上线原因保留在正文。暂缓项按是否已整理放 Inbox 或 Ready，不推断为授权开工。映射只是初值，不能不看当前事实机械套用。
-5. 确认卡片与 Status 正确后，再移除这些 open Issue 上重复的阶段标签；仓库级旧标签和 closed Issue 历史保留，不主动删除。当前配置仅维护分类标签；`configure_github.py` 不创建 Project、不迁移 Issue，也不会删除旧标签。只有授权整套设置应用时才使用 `--apply`。
-6. 用现有 Issue 核对已加入、显示状态和关联链接；关闭→Done 的实际验证等待一项真正完成且获准关闭的任务，不能为测试关闭未完成反馈。保存 Project 链接、检查结果和未验范围，再归档本清单。
+1. 下次使用看板时核对 Board 的 Column field 为 Status，auto-add 选择 AniTrace 与 `is:issue is:open`，Item added 目标 Inbox、Item closed 目标 Done。公开 API 只读结果能确认启用状态，不能证明这些规则的具体参数。
+2. 下一项真正完成且获准关闭的任务，观察 Issue 关闭是否同步到 Done；不为测试关闭未完成反馈。#6 仍 open，本轮不提前结束。
+3. 原阶段候选尚未全部整理为 Issue，保留如下。新反馈以远端 Issue 为准，不从旧文档自动创建任务。
 
-步骤 1–2 可先按明确授权完成；步骤 3–6 还需要可用的 Projects 权限和远端配置授权。权限不足时如实停在该步骤，保留原 Issue 信息，不用新的标签状态机替代，也不自动扩大凭据权限或购买套餐。
+看板列名无需调整，普通开发 Issue 的结束条件按现行工作流处理。`configure_github.py` 不创建 Project、不迁移 Issue、不删除旧标签；维护配置文件与远端实际配置分别核对。
 
 ## 原阶段文档里的候选去向
 

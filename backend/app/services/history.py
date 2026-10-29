@@ -158,6 +158,9 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
     payload = value.model_dump(mode='json', exclude_unset=action in {'patch_record', 'patch_run'})
     if action == 'record' and not value.sync_episode:
         payload.pop('expected_episode_revision', None)
+    if action == 'resume' and payload.get('watch_time') is None:
+        # Legacy cumulative/bookmark requests must retain their original digests.
+        payload.pop('watch_time', None)
     if action == 'resume' and not value.complete_through:
         # Preserve the digest of pre-existing bookmark requests for same-key recovery.
         for field in ('complete_through', 'sync_episode', 'expected_episode_revision'):
@@ -300,15 +303,29 @@ def _mutate(database, collections, action, target, value, key, *, remote_claim=N
                 # Special chapters belong to their own sequence, never the regular one.
                 episode_ids = sorted(ep['episode_id'] for ep in snapshot.items
                     if ep['episode_type'] == target_episode['episode_type'] and ep['sort'] <= target_episode['sort'])
-                existing_ids = set(session.scalars(select(WatchRecord.episode_id).where(
+                existing_records = list(session.scalars(select(WatchRecord).where(
                     WatchRecord.work_id == work_id, WatchRecord.run_id == value.run_id,
-                    WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))))
+                    WatchRecord.kind == 'episode_completed', WatchRecord.retracted.is_(False))
+                    .order_by(WatchRecord.recorded_at, WatchRecord.id)))
+                records_by_episode = {}
+                for record in existing_records:
+                    records_by_episode.setdefault(record.episode_id, []).append(record)
+                completion_time = payload.get('watch_time', dto.UNKNOWN)
                 for episode_id in episode_ids:
-                    if episode_id not in existing_ids:
-                        new_record(session, work_id, 'episode_completed', dto.UNKNOWN, value.run_id, episode_id)
+                    records = records_by_episode.get(episode_id, [])
+                    if not records:
+                        new_record(session, work_id, 'episode_completed', completion_time, value.run_id, episode_id)
+                    elif (completion_time['precision'] != 'unknown'
+                            and all(record.watch_time['precision'] == 'unknown' for record in records)):
+                        # Fill one undated fact in this context without duplicating
+                        # it or overwriting an existing known viewing time.
+                        set_time(records[0], completion_time)
+                        records[0].revision += 1
                 if value.sync_episode:
                     remote_payload = dict(episode_ids=episode_ids, status='completed',
                         expected_episode_revision=value.expected_episode_revision)
+                    if 'watch_time' in payload:
+                        remote_payload['completion_watch_time'] = payload['watch_time']
                     intent = collections.watching.create_intent(session, work_id, 'episode_write',
                         remote_payload, key, digest, run=run, local='saved', intent_id=remote_claim)
                     intent.episode_results = [dict(episode_id=ep, state='uncertain', error_code=None) for ep in episode_ids]

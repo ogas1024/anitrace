@@ -6,7 +6,7 @@
 
 1. 读 [当前状态](docs/STATUS.md)、[维护流程](CONTRIBUTING.md)；检查 Git 状态、差异、当前分支与已有工作。
 2. 从 [文档地图](docs/README.md) 只读本任务相关契约与代码。首次接手加读 [产品](docs/product/overview.md)；修改工作方式时读 [开发规范](docs/maintainers/development.md) 和 [Git 工作流](docs/maintainers/git.md)。
-3. 以用户本轮目标／明确选择的 Issue 确定范围；非平凡任务写简短验收目标，再执行。不要按历史 P/H/T 编号自动启动下一阶段。记录／收集／整理不授权实现，标签和看板不授权执行。
+3. 以用户本轮目标／明确选择的 Issue 确定范围；非平凡任务写简短验收目标，再执行。记录、[整理／编排](docs/maintainers/github.md#从原话到可实施的-issue)、实施分别按用户意图处理；整理保留原话、明确建议验收和依赖，等待用户按意愿／额度选择实施。不按历史编号、推荐顺序、标签或看板自动开工。
 4. 默认顺序工作；多 Agent 须有明确授权。不要搜索、恢复或复用 `.recovery/`。
 
 ## 不可漏掉的产品与工程边界
@@ -23,7 +23,7 @@
 
 ## 操作权限
 
-- 主动按工作目的创建 `feat/`、`fix/`、`refactor/`、`docs/` 或 `chore/` 短期分支、按需 worktree、精确暂存和签名提交。共享 `main` 走 PR，未获远端授权时留在已验证的任务分支，不提前本地合入 main。
+- 主动创建简短、描述工作主题的短期分支（如 `fix/episode-focus` 或 `episode-focus`；类型前缀可选），按需 worktree、精确暂存和签名提交。共享 `main` 走 PR，未获远端授权时留在已验证的任务分支，不提前本地合入 main。
 - push、远端 PR／合并／设置／发布、部署、真实服务写入、丢弃已有工作、删除未保留资料和改写共享历史按具体授权执行；已有授权不重复询问。先准备可审查的结果，再确认剩余对外动作。
 - 不读取或输出 `.env`、token、SSH/age 私钥，不寻找已有服务凭据。本地测试使用合成数据／fake provider，真实 Bangumi／Emby／115／NAS／Caddy／DNS 操作另核对范围。
 - Homelab 配置属于独立仓库；涉及部署先读其 AGENTS，不把此仓库的示例当作修改授权。不修改全局 Dotfiles 或全局 Agent 约定。

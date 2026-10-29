@@ -18,7 +18,7 @@
 | reviews | 有必要长期保留的专项验收证据 | 真实检查后记录，注明范围／版本 |
 | archive | 退役计划、旧状态和历史决策 | 退出日常入口，不继续维护为现状 |
 
-Bug／想法／待办正文放 GitHub Issue；Project 的四列 Status 保存进度，不在仓库另建永久 TASKS、待办或阶段清单，也不维护同义标签。未能写入 GitHub 时可暂存草稿并明确未提交；迁移清单处理完后归档。API 路由与类型看生成 OpenAPI，Markdown 只补业务语义，不复制整套机器接口。
+Bug／想法／待办正文放 GitHub Issue；Project Status 只表达工作安排，完成事实来自 Issue／PR，线上版本来自部署记录。不在仓库另建永久 TASKS、待办或阶段清单，也不维护同义标签。未能写入 GitHub 时可暂存草稿并明确未提交；迁移清单处理完后归档。API 路由与类型看生成 OpenAPI，Markdown 只补业务语义，不复制整套机器接口。
 
 ## 写与改
 
