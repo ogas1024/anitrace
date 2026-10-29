@@ -18,8 +18,8 @@
 
 | 对象 | 最近核对的事实 |
 |---|---|
-| 共享源码基线 | 私有 [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace)，维护系统 [PR #7](https://github.com/ogas1024/AniTrace/pull/7) 已合入 main（`a09381a`）；不等同当前运行镜像 |
-| GitHub CI 与 main | PR #7 与对应 main CI 均通过；2026-10-28 核对 `main-maintenance` 规则集 active。当前简化维护规则的修订仍在本地分支，尚未推送／云端验证 |
+| 共享源码 | 私有 [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace)，main 经 PR 整合；本轮汇总维护规则、集操作／累计时间及资源弹窗修复，具体提交由整合 PR 与 Git 历史追溯；不等同当前运行镜像 |
+| GitHub CI 与 main | PR #7 与对应 main CI 均通过；2026-10-28 核对 `main-maintenance` 规则集 active。本轮本地全量检查与合成浏览器回归通过，云端结果以整合 PR 当前提交的检查为准 |
 | 候选发布 | `v0.1.0` 仍是 draft，源码 `e3974a7`；[发布流程](https://github.com/ogas1024/AniTrace/actions/runs/40662169243)验过两种原生架构的精确摘要；未发布正式 Release |
 | 候选镜像 | 私有 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`，本轮未重建或部署 |
 | 线上 | 最近验收入口 [anitrace.ogas.work](https://anitrace.ogas.work)；[首发快照](../deploy/p5/README.md)及后续 Emby 配置证据；本轮没有实时探测或更新线上 |
@@ -31,7 +31,7 @@
 
 PR #7 已将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射，补上递归文档检查并退出重复阶段标签工作流。原改动与检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
 
-现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；看板按需使用，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的规则修订与集操作、累计时间、资源弹窗修复已在 `chore/integrate-local-branches` 本地整合并通过相关检查，尚未推送／合入 main；没有修改用户已配置的看板或部署。
+现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；看板按需使用，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的规则修订与集操作、累计时间、资源弹窗修复已整合并通过本地检查，通过 PR 交付；应用仍待发布，没有修改用户已配置的看板或部署。
 
 ## 接下来从哪里选
 
