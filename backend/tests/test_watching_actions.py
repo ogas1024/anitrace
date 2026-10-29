@@ -121,13 +121,98 @@ def operation(client, response):
     return client.get(f'/api/v1/operations/{key}').json()
 
 
-def complete_through(client, work_id, episode_id, *, run=None, sync=True, key=None, revision=0, episode_revision=None):
+def complete_through(client, work_id, episode_id, *, run=None, sync=True, key=None, revision=0, episode_revision=None, watch_time=None):
     if episode_revision is None:
         episode_revision = chapters(client, work_id).json()['episode_revision']
     return write(client, 'PUT', f'/works/{work_id}/resume-point', {
         'run_id': run['id'] if run else None, 'episode_id': episode_id, 'position_seconds': None,
         'expected_revision': revision, 'complete_through': True, 'sync_episode': sync,
-        'expected_episode_revision': episode_revision}, key)
+        'expected_episode_revision': episode_revision, **({'watch_time': watch_time} if watch_time is not None else {})}, key)
+
+
+@pytest.mark.parametrize('sync', [False, True])
+def test_cumulative_batch_uses_selected_time_and_preserves_prior_dates(watching, sync):
+    app, client, work_id, up = watching
+    up.episodes = [up.chapter(500 + number, 0, number, 0) for number in range(1, 6)]
+    run = action(client, work_id, 'rewatch').json()['run']
+    chapters(client, work_id)
+    first_time = wt('day', '2026-10-20')
+    assert write(client, 'POST', f'/works/{work_id}/watch-records', {
+        'kind': 'episode_completed', 'run_id': run['id'], 'episode_id': 501, 'watch_time': first_time}).status_code == 201
+    fifth_time = wt('exact', '2026-10-29T20:30:00+08:00')
+    result = complete_through(client, work_id, 505, run=run, sync=sync, watch_time=fifth_time)
+    assert result.status_code == 201, result.text
+    if sync:
+        assert operation(client, result)['state'] == 'succeeded'
+    known = client.get('/api/v1/timeline', params={'work_id': work_id}).json()['items']
+    dated_episodes = {row['episode_id']: row for row in known if row['kind'] == 'episode_completed'}
+    assert set(dated_episodes) == {501, 502, 503, 504, 505}
+    assert dated_episodes[501]['watch_time'] == first_time
+    assert all(dated_episodes[ep]['watch_time'] == wt('exact', '2026-10-29T12:30:00Z') for ep in (502, 503, 504, 505))
+    unknown = client.get('/api/v1/timeline', params={'work_id': work_id, 'time': 'unknown'}).json()['items']
+    assert not [row for row in unknown if row.get('kind') == 'episode_completed']
+    assert client.get(f'/api/v1/works/{work_id}/watching').json()['current_run']['id'] == run['id']
+    assert up.status == 3
+
+
+def test_cumulative_batch_enriches_unknown_once_and_preserves_known_time(watching):
+    app, client, work_id, up = watching
+    assert complete_through(client, work_id, 102, sync=False).status_code == 201
+    with app.state.database.sessions() as session:
+        original = session.scalar(select(WatchRecord).where(WatchRecord.episode_id == 102))
+        identity = original.id
+    key = str(uuid4())
+    value = wt('day', '2026-10-29')
+    result = complete_through(client, work_id, 102, sync=False, revision=1, watch_time=value, key=key)
+    assert result.status_code == 200, result.text
+    assert complete_through(client, work_id, 102, sync=False, revision=1, watch_time=value, key=key).json() == result.json()
+    assert complete_through(client, work_id, 102, sync=False, revision=1, watch_time=wt('day', '2026-10-30'), key=key).status_code == 409
+    assert complete_through(client, work_id, 102, sync=False, revision=2, watch_time=wt('day', '2026-10-30')).status_code == 200
+    with app.state.database.sessions() as session:
+        rows = list(session.scalars(select(WatchRecord).where(WatchRecord.kind == 'episode_completed')))
+        assert len(rows) == 2
+        target = next(row for row in rows if row.episode_id == 102)
+        assert target.id == identity and target.revision == 2 and target.watch_time == value
+        assert next(row for row in rows if row.episode_id == 101).watch_time == value
+        assert all(row.revision == 2 for row in rows)
+
+
+@pytest.mark.parametrize('failure', [None, 'lost'])
+def test_dated_cumulative_export_restore_and_same_key_replay(watching, tmp_path, failure):
+    from app.config import Settings
+    from app.services.portability import PortabilityError, validate_document
+    app, client, work_id, up = watching
+    up.failure = failure
+    key, value = str(uuid4()), wt('day', '2026-10-29')
+    revision = chapters(client, work_id).json()['episode_revision']
+    result = complete_through(client, work_id, 102, watch_time=value, key=key, episode_revision=revision)
+    assert result.status_code == 201, result.text
+    writes = len(up.writes)
+    document = export_database(app.state.database.path)
+    invalid = copy.deepcopy(document)
+    invalid['history']['intents'][0]['payload']['completion_watch_time'] = wt('day', '2026-10-30')
+    with pytest.raises(PortabilityError):
+        validate_document(invalid)
+    target = tmp_path / 'dated-cumulative.sqlite3'
+    import_document(document, target)
+    restored = export_database(target)
+    assert restored['history']['records'] == document['history']['records']
+    restored_app = create_app(settings=Settings(data_dir=tmp_path, public_origin='https://test.example',
+        admin_username='admin', password_hash='fixture', agent_token='a' * 48, auto_sync=False), database_path=target)
+    with TestClient(restored_app, base_url='https://test.example', headers={'Authorization': 'Bearer ' + 'a' * 48}) as restored_client:
+        replay = complete_through(restored_client, work_id, 102, watch_time=value, key=key, episode_revision=revision)
+        assert replay.json() == result.json()
+    assert len(up.writes) == writes
+
+
+def test_bookmark_rejects_completion_time_and_openapi_exposes_it(watching):
+    _, client, work_id, _ = watching
+    chapters(client, work_id)
+    assert write(client, 'PUT', f'/works/{work_id}/resume-point', {
+        'run_id': None, 'episode_id': 102, 'position_seconds': None, 'expected_revision': 0,
+        'watch_time': wt()}).status_code == 422
+    schema = client.get('/api/v1/openapi.json').json()['components']['schemas']['ResumeInput']
+    assert 'watch_time' in schema['properties']
 
 
 def test_cumulative_completion_uses_all_actual_chapters_and_preserves_dates(watching):

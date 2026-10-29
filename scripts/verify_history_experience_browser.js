@@ -41,7 +41,7 @@ async (page) => {
   await tile('8.5').click()
   await dialog().getByRole('button', {name: '已经看到这里', exact: true}).click()
   await dialog().waitFor({state: 'hidden'})
-  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore, 'Cumulative progress must not manufacture viewing dates')
+  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === totalBefore + 8, 'Cumulative progress dates the eight missing chapters without duplicating the existing one')
   const episodes = await get(`/api/v1/works/${work}/episodes`)
   assert(episodes.items.filter(ep => ep.episode_type === 0 && ep.sort <= 8.5).every(ep => ep.run_completed && ep.episode_status === 'completed'), 'Cumulative progress includes all earlier regular chapters')
   assert(!episodes.items.find(ep => ep.sort === 9 && ep.episode_type === 0).run_completed, 'Cumulative progress preserves later chapters')

@@ -1646,6 +1646,42 @@
           "minimum": 0,
           "title": "Expected Episode Revision",
           "type": "integer"
+        },
+        "completion_watch_time": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "day": "#/$defs/CalendarTime",
+                  "exact": "#/$defs/ExactTime",
+                  "month": "#/$defs/CalendarTime",
+                  "range": "#/$defs/RangeTime",
+                  "unknown": "#/$defs/UnknownTime",
+                  "year": "#/$defs/CalendarTime"
+                },
+                "propertyName": "precision"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/UnknownTime"
+                },
+                {
+                  "$ref": "#/$defs/ExactTime"
+                },
+                {
+                  "$ref": "#/$defs/CalendarTime"
+                },
+                {
+                  "$ref": "#/$defs/RangeTime"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completion Watch Time"
         }
       },
       "required": [

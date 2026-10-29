@@ -18,6 +18,10 @@ def empty_history():
 
 def validate_history(value, work_ids):
     value = PortableHistory.model_validate(value).model_dump(mode='json')
+    for intent in value['intents']:
+        if intent['kind'] == 'episode_write' and intent['payload'].get('completion_watch_time') is None:
+            # Do not add default metadata to old immutable request payloads.
+            intent['payload'].pop('completion_watch_time', None)
     maps = {}
     all_ids = set()
     current, baseline_works, anchors, terminals, starts = set(), set(), set(), {}, set()
@@ -119,6 +123,8 @@ def validate_history(value, work_ids):
                 original_payload.update(complete_through=True, sync_episode=True,
                     expected_revision=anchor['revision'] - 1,
                     expected_episode_revision=intent['payload']['expected_episode_revision'])
+                if intent['payload'].get('completion_watch_time') is not None:
+                    original_payload['watch_time'] = intent['payload']['completion_watch_time']
                 digest = digest_input('resume', intent['work_id'], original_payload)
             else:
                 raise ValueError('Missing local basis for chapter intent')

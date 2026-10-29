@@ -86,13 +86,16 @@ async page => {
   await closed()
   assert((await get('/__fixture')).upstream_writes === writesBeforeConfirm, 'Late success is recovered without resending the remote write')
 
-  const knownBefore = (await get(`/api/v1/timeline?work_id=${work}`)).total
+  const knownBefore = (await get(`/api/v1/timeline?work_id=${work}`)).items
   const unknownBefore = (await get(`/api/v1/timeline?work_id=${work}&time=unknown`)).total
   await tile('05').click()
   await panel().getByRole('button', {name: '已经看到这里', exact: true}).click(); await closed()
-  assert((await page.locator('.collection-toast').textContent()).includes('新增记录的日期未知'), 'Cumulative success explains where its history is recorded')
-  assert((await get(`/api/v1/timeline?work_id=${work}&time=unknown`)).total > unknownBefore, 'Cumulative progress creates undated history records')
-  assert((await get(`/api/v1/timeline?work_id=${work}`)).total === knownBefore, 'Cumulative progress does not invent viewing dates')
+  assert((await page.locator('.collection-toast').textContent()).includes('已按所选时间补齐观看记录'), 'Cumulative success reports the batch recording')
+  assert((await get(`/api/v1/timeline?work_id=${work}&time=unknown`)).total === unknownBefore, 'A dated batch does not add undated history')
+  const batchKnown = (await get(`/api/v1/timeline?work_id=${work}`)).items
+  const added = batchKnown.filter(row => !knownBefore.some(prior => prior.id === row.id))
+  assert(added.map(row => row.episode.sort).sort().join('|') === '1|5' && added[0].watch_time.value === added[1].watch_time.value, 'The missing first episode and target share the batch time')
+  assert(knownBefore.every(row => JSON.stringify(batchKnown.find(next => next.id === row.id)?.watch_time) === JSON.stringify(row.watch_time)), 'Earlier known times are preserved')
 
   // The server saved this local-only record, but its reply was lost. Explicit
   // recovery must reuse its exact key/body and close only after confirmation.

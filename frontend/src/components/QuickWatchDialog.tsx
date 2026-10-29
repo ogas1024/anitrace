@@ -30,7 +30,7 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     if (mutation.pending || finished.current || result.local_result === 'pending' || result.local_result === null) return
     if ('state' in result ? result.state !== 'succeeded' : result.remote_error || result.operation_id || result.remote_operation_id) return
     finished.current = true
-    announce(action === 'progress' ? '已补齐这集及之前的观看记录，新增记录的日期未知' : '已记下这集')
+    announce(action === 'progress' ? '已按所选时间补齐观看记录，已有日期保留' : '已记下这集')
     setOpen(false)
   }, [undo, mutation.ownedResolution, mutation.resolution, mutation.busy, mutation.pending, action, announce])
   function close() {if (!mutation.busy) setOpen(false)}
@@ -41,7 +41,7 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     setAction(progress ? 'progress' : 'episode')
     const root = `/works/${work.id}`
     const input = progress
-      ? {path: `${root}/resume-point`, method: 'PUT', remote: sync, body: {run_id: target.run?.id ?? null, episode_id: target.episode.episode_id, position_seconds: null, expected_revision: target.resumeRevision, complete_through: true, sync_episode: sync, expected_episode_revision: target.episodeRevision}}
+      ? {path: `${root}/resume-point`, method: 'PUT', remote: sync, body: {run_id: target.run?.id ?? null, episode_id: target.episode.episode_id, watch_time: time, position_seconds: null, expected_revision: target.resumeRevision, complete_through: true, sync_episode: sync, expected_episode_revision: target.episodeRevision}}
       : {path: `${root}/watch-records`, method: 'POST', remote: sync, body: {kind: 'episode_completed', episode_id: target.episode.episode_id, run_id: target.run?.id ?? null, watch_time: time, sync_episode: sync, ...(sync ? {expected_episode_revision: target.episodeRevision} : {})}}
     try {
       await mutation.save.mutateAsync(input)
@@ -54,9 +54,9 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
       {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)} aria-busy={mutation.busy}>
         <div className="episode-quick-actions"><Button variant="menu" disabled={done} onClick={() => {void submit()}}><Icon name={mutation.busy && action === 'episode' ? 'loading' : 'check'} className={mutation.busy && action === 'episode' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'episode' ? '正在记录…' : done ? '已看过' : '看完这集'}</Button><Button variant="menu" onClick={() => {void submit(true)}}><Icon name={mutation.busy && action === 'progress' ? 'loading' : 'bookmark'} className={mutation.busy && action === 'progress' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'progress' ? '正在标记…' : '已经看到这里'}</Button></div>
         <details className="quick-options"><summary><span>记录选项</span><Icon name="down" size={14} /></summary>
-          {!done && <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />}
+          <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />
           <label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label>
-          <p>“看到这里”补齐本集及之前的{target.episode.episode_type === 0 ? '正篇' : '同类章节'}；新增记录日期未知，可在观看历程中查看，已有日期保留。</p>
+          <p>“看到这里”将本集及之前漏记的{target.episode.episode_type === 0 ? '正篇' : '同类章节'}统一记为所选时间；已有明确日期保留。</p>
           <p>{target.run ? '记在这次观看里。' : '单独记录，不开启整部观看。'}集记录不影响整部刷数。</p>
         </details>
         {(target.episode.run_completed || target.episode.episode_status === 'completed') && <Button variant="link" className="text-button" onClick={() => setUndo(true)}>撤销已看</Button>}
