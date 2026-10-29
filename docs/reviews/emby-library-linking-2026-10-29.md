@@ -17,8 +17,8 @@ POST一次202，服务端同一媒体worker继续整项任务，重复启动复�
 - 实际认证应用与临时DB的合成浏览器media-link回归通过：运行中刷新恢复、禁重复、没有下一批、自动范围、歧义失败保留/恢复、人工确认、重复跳过、原编辑入口；1440/390/320、深浅色与reduced-motion通过并查看截图。外部HTTP阻断，零外部写入。脚本 `scripts/verify_media_link_browser.js`，最后本地输出 `/tmp/anitrace-library-link-release`。
 - [真实完整规模机器报告](emby-library-readonly-2026-10-29.json)：以明确指定的生产收藏库只读导出副本，615作品，3个Emby授权库243电影/系列；整个后台任务自行完成136个候选核验，86自动、34待确认、16 INCONSISTENT_SCAN保留未关联。构建清单4页，落定前复核4页；《龙与虎》25集、S00排除、present与资料保留通过。包括独立样本诊断在内Emby GET450、公开Bangumi GET273、远端写入0；关系只写临时库。完整真实库不再重复整项任务与全量刷新，重复/刷新保护另由离线/浏览器回归覆盖，未把not_run冒充实际执行。
 
-## 发布与剩余
+## 发布与上线
 
-候选v0.3.0，当前NAS仍v0.2.0。当前CI与合并通过后，沿既有双架构验收、受控artifact转运、Homelab备份/副本演练和上线回验路径交付。上线后由Agent发起一次完整扫描，保存真实结果后关闭/Done；不以本地通过提前结束。
+[PR #31](https://github.com/ogas1024/AniTrace/pull/31) 当前提交CI通过并合入 `efa52a3`；[v0.3.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0) 双架构精确摘要验收通过。NAS已于13:15:55 UTC切换，完整实际扫描及资料保留结果见[上线回验](nas-v0.3.0-release-2026-10-29.md)。
 
 本轮为自审，无独立审查；不写Bangumi收藏/章节、Emby已播，不改变采集开关。16项返回资料不一致明确保留，不能宣称所有媒体均已可靠落定。

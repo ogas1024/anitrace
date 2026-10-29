@@ -1,0 +1,61 @@
+{
+  "version": "0.3.0",
+  "source_revision": "efa52a33ee58590b02cc8f474dbdf9cc8b6552ea",
+  "release": "https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0",
+  "build_run": "https://github.com/ogas1024/AniTrace/actions/runs/40878085769",
+  "transfer_run": "https://github.com/ogas1024/AniTrace/actions/runs/40879879019",
+  "manifest_digest": "sha256:d41bf37faeb47f5690125a4cb25b09f73a345db8a5a4c4f8fae291ee6b5a8f62",
+  "image": "ghcr.io/ogas1024/anitrace@sha256:27a56e3305dd6232b4b5d1a5be7bc421803a46c3732015ccc9e9c84b2ff3786f",
+  "image_id": "sha256:68fe1c96b27bb80e26d4b62984da9d80ddd6c553865c34a1cf109512f8df0c5d",
+  "local_tag": "anitrace:0.3.0-efa52a3-amd64",
+  "archive_sha256": "957ef682d287e25ee4b06981d58093c710766f955f67c19700696617e999f6c2",
+  "started_at": "2026-10-29T13:15:55.4938135Z",
+  "healthy": true,
+  "database_revision": "0008_emby_watching",
+  "export_format": 2,
+  "backup_sha256": "3d7febf63c1d2b7c333f294577431f35b73e943c4d8b89b98ef1ab79a87c9ca4",
+  "restore_rehearsal": {
+    "passed": true,
+    "works": 615,
+    "bindings": 4,
+    "all_exported_business_data_equal": true,
+    "remote_requests": 0
+  },
+  "production_scan": {
+    "id": "5ff9a515-2bbe-4292-81e7-42094c41e99d",
+    "state": "succeeded",
+    "created_at": "2026-10-29T13:16:39.255915Z",
+    "finished_at": "2026-10-29T13:18:28.985252Z",
+    "media_total": 243,
+    "media_scanned": 243,
+    "works_checked": 136,
+    "linked": 86,
+    "pending": 34,
+    "errors": {
+      "INCONSISTENT_SCAN": 16
+    },
+    "started_once": true,
+    "continued_after_page_reload": true,
+    "toradora_season": 1,
+    "toradora_episode_range": [
+      1,
+      25
+    ]
+  },
+  "preservation": {
+    "passed": true,
+    "works": 615,
+    "original_bindings": 4,
+    "new_bindings": 86,
+    "total_bindings": 90,
+    "history_resources_collections_preferences_preserved": true,
+    "preexisting_watch_preferences_preserved": true,
+    "integrity_check": "ok",
+    "foreign_key_violations": 0
+  },
+  "https_health": 200,
+  "unauthenticated_collections": 401,
+  "unexpected_error_log_count": 0,
+  "remote_business_writes": 0,
+  "independent_review": false
+}
