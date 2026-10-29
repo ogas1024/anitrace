@@ -7,7 +7,7 @@
 - [PR #7](https://github.com/ogas1024/AniTrace/pull/7) 已通过 CI 并合入 main，合并提交 `a09381a`；对应 main CI 也通过。反馈表单不再预设阶段标签，原 `Collect feedback` 工作流已退出。
 - 用户自行通过 `gh auth refresh -s project` 补齐权限，复用 [Project 1](https://github.com/users/ogas1024/projects/1)，当前名称 `ProjectsKanban`，保持私有。AniTrace Board 视图只筛选该仓库 Issue，四种 Status 已建立，仓库已关联。
 - 当前 [#1 手机入口](https://github.com/ogas1024/AniTrace/issues/1) 在 Inbox，等待选择手机客户端；[#6 Projects](https://github.com/ogas1024/AniTrace/issues/6) 在 Ready，未开始其剩余完整验收。此前两条 Issue 上的重复 `stage:inbox` 已移除，仓库旧标签定义与 closed Issue 历史保留。
-- 2026-10-29 最新回读有 16 张 AniTrace Issue 卡片：Inbox 1、Ready 9、Doing 1、Done 5。此前补齐的 Ready／Doing 共 10 项；其中 #17 审核结论已保存并独立关闭，#19／#22 随 [PR #24](https://github.com/ogas1024/AniTrace/pull/24) 合入 main 关闭。#9 保持 open／Doing，真实样本验收继续追踪；其余可选择任务在 Ready。另有一项保持原状，未纳入本次 Issue 状态调整。
+- 2026-10-29 PR #24／#25 收尾时回读有 16 张 AniTrace Issue 卡片：Inbox 1、Ready 9、Doing 1、Done 5。此前补齐的 Ready／Doing 共 10 项；其中 #17 审核结论已保存并独立关闭，#19／#22 随 [PR #24](https://github.com/ogas1024/AniTrace/pull/24) 合入 main 关闭。当时 #9 保持 open／Doing，待真实样本验收；其余可选择任务在 Ready。#9 后续已完成[真实样本验收与兼容修复](../reviews/emby-linking-2026-10-29.md#9-真实样本验收与兼容修复)，随本批合并关闭，并按流程回读 Done；当前远端状态以看板为准。另有一项保持原状，未纳入本次 Issue 状态调整。
 - 状态补齐时回读整个 Project，确认仅 10 个目标 Status 变化，其他卡片、成员关系和 Issue 开关未变；源码交付后再次回读 #17／#19／#22 为 CLOSED 且 Status 为 Done，未手工补 Done，因此已有本次真实关闭→Done 的原生流转证据。变更前后快照保存在本地临时目录。
 - 此前只读查询确认 auto-add、Item added、Item closed 开启；auto-close、关联 PR、合并 PR、自动加入子 Issue 规则关闭。本次未修改自动化配置；关闭流转已通过实际交付验证，但自动化的具体参数仍须在界面核对，不从结果推断全部配置。
 
