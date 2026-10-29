@@ -4,7 +4,7 @@ import { Input } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getOperation } from '../api/collections'
-import { getCandidates, getSeasons, replaceBindings, syncEmby } from '../api/media'
+import { getCandidates, getSeasons, mediaSummary, replaceBindings, syncEmby } from '../api/media'
 import type { BindingInput, MediaCandidate, WorkDetail } from '../api/types'
 import { workKey } from '../api/works'
 import { Icon } from './Icon'
@@ -82,7 +82,7 @@ export function MediaEditor({work}: {work: WorkDetail}) {
       {binding.kind === 'movie' ? '电影' : `第 ${binding.season_number} 季`}{binding.episode_start !== null ? ` · 第 ${binding.episode_start}–${binding.episode_end} 集` : ''}
     </li>)}</ul>}
     {(refresh.error || operation.error) && <p className="notice error" role="alert">{(refresh.error ?? operation.error)?.message}</p>}
-    {operation.data && <p className={operation.data.state === 'failed' ? 'notice error' : 'subtle'} role="status">{operation.data.state === 'succeeded' ? '检查已完成，入库结果已更新。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '检查未完成，入库状态未知。' : polls.current >= 60 ? '检查仍在进行，可稍后再次刷新。' : '正在检查关联目标…'}</p>}
+    {operation.data && <p className={operation.data.state === 'failed' ? 'notice error' : 'subtle'} role="status">{['succeeded', 'failed'].includes(operation.data.state) ? mediaSummary(operation.data) : polls.current >= 60 ? '检查仍在进行，可稍后再次刷新。' : '正在检查关联目标…'}</p>}
     <dialog ref={dialog} className="resource-dialog media-dialog" aria-labelledby="media-editor-title" onKeyDown={trapDialogFocus}
       onCancel={event => {if (save.isPending) event.preventDefault(); else setOpen(false)}}>
       <div className="dialog-heading"><div><p className="eyebrow">EMBY</p><h2 id="media-editor-title">关联媒体</h2></div>

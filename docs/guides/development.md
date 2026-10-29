@@ -36,6 +36,8 @@ actionlint
 
 观看 UI 的合成浏览器回归入口为 `scripts/verify_h06_browser.mjs`，需已安装的 Playwright（可通过 `ANITRACE_PLAYWRIGHT_MODULE` 指定模块路径）及本机 Chrome。先构建前端，以 `ANITRACE_H06_SUITES=dialogs,hover,episodes,controls,motion` 选择相关套件；`dialogs` 检查共享原生弹窗的桌面居中、手机底部定位、长内容滚动和资源草稿／回焦。用户正在本地体验时用 `ANITRACE_H06_UI_PORT=18014` 为这些 UI 套件另选空闲端口，保留体验服务及其数据库。脚本会拒绝占用中的端口，不停止已有服务。
 
+Emby 自动关联回归用 `ANITRACE_H06_SUITES=media-link,auxiliary,emby-enabled`，分别覆盖自动关联／人工失败恢复、旧记录／章节对应及已启用的播放记录；使用 18009／18006／18007 的独立合成数据库与 fake HTTP，禁止真实外网。`media-link` 保存深浅色及桌面／手机截图，输出目录由脚本参数指定。
+
 ## 3. 模块改动入口
 
 | 要改什么 | 入口 |

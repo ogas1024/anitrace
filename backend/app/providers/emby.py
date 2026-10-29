@@ -1,5 +1,6 @@
 """Read-only Emby protocol. Never fetch paths, streams or playback URLs."""
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from email.utils import parsedate_to_datetime
 import math
 import json
@@ -34,9 +35,11 @@ class MediaSource(DTO):
 class Item(DTO):
     Id: str = Field(min_length=1, max_length=200)
     Name: str = ''
+    OriginalTitle: str | None = None
     Type: str
     ServerId: str | None = None
     ProductionYear: int | None = None
+    PremiereDate: str | None = None
     ProviderIds: dict[str, str] = Field(default_factory=dict)
     IndexNumber: int | None = Field(default=None, ge=0)
     IndexNumberEnd: int | None = Field(default=None, ge=0)
@@ -113,6 +116,22 @@ class Emby:
         self.server_id = None
         self.lock = threading.RLock()
         self.stop = threading.Event()
+        self.budgets = threading.local()
+
+    @contextmanager
+    def budget(self, seconds=45, attempts=160):
+        previous = getattr(self.budgets, 'current', None)
+        current = [time.monotonic() + seconds, attempts]
+        if previous:
+            current = [min(previous[0], current[0]), min(previous[1], attempts)]
+        available = current[1]
+        self.budgets.current = current
+        try:
+            yield
+        finally:
+            if previous:
+                previous[1] -= available - current[1]
+            self.budgets.current = previous
 
     def close(self):
         self.client.close()
@@ -120,15 +139,21 @@ class Emby:
     def read(self, path, params=None):
         # Serialize the pool boundary and share rate limiting across all reads.
         with self.lock:
+            budget = getattr(self.budgets, 'current', None)
+            if budget:
+                if time.monotonic() >= budget[0] or budget[1] <= 0:
+                    raise EmbyError('BUDGET_EXCEEDED', '本批 Emby 核对已达上限，请重试。', 503)
+                budget[1] -= 1
             if self.stop.is_set():
                 raise EmbyError('SYNC_INTERRUPTED', 'Emby 检查已停止。', 503)
             if time.monotonic() < self.cooldown_until:
                 error = EmbyError('RATE_LIMITED', 'Emby 请求过于频繁，请稍后刷新。', 429)
                 error.retry_after = max(1, math.ceil(self.cooldown_until - time.monotonic()))
                 raise error
-            deadline = time.monotonic() + 15
+            deadline = min(time.monotonic() + 15, budget[0]) if budget else time.monotonic() + 15
             try:
-                with self.client.stream('GET', path, params=params) as response:
+                remaining = max(.01, deadline - time.monotonic())
+                with self.client.stream('GET', path, params=params, timeout=httpx.Timeout(remaining, connect=min(5, remaining))) as response:
                     if response.status_code in {401, 403}:
                         self.auth_failed = True
                         raise EmbyError('PROVIDER_AUTH_FAILED', 'Emby 凭据失效或权限不足。', 503)

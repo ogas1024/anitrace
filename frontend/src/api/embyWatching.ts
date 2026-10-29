@@ -1,16 +1,16 @@
 import { ApiError, requestJson } from './client'
 import type { WatchRecord } from './historyTypes'
 
-export interface EmbyWatchStatus {configured: boolean; webhook_configured: boolean; enabled: boolean; auto_record: boolean; sync_episodes: boolean; revision: number; last_received_at: string | null}
+export interface EmbyWatchStatus {configured: boolean; webhook_configured: boolean; enabled: boolean; auto_record: boolean; sync_episodes: boolean; revision: number; last_received_at: string | null; mapped_media: number}
 export interface EmbyMapping {id: string; work_id: string; item_id: string; item_name: string; episode_ids: number[]; revision: number; active: boolean; confirmed_at: string}
 export interface EmbyEvidence {id: string; work_id: string | null; title: string; item_id: string; state: string; source: string; reason: string; revision: number; record_ids: string[]; episode_ids: number[]; occurred_at: string | null; remote_error: string | null}
-export interface EmbyImport {source: 'emby'; preview_id: string; expires_at: string; total: number; limit: number; offset: number; items: {work_id: string; item_id: string; name: string; episode_ids: number[]}[]}
+export interface EmbyImport {source: 'emby'; preview_id: string; expires_at: string; total: number; limit: number; offset: number; checked_media: number; items: {work_id: string; item_id: string; name: string; episode_ids: number[]}[]}
 export interface EmbyItem {item_id: string; name: string; kind: 'movie' | 'episode'; index: number | null; index_end: number | null}
 export interface EvidencePage {items: EmbyEvidence[]; total: number; offset: number; limit: number}
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 const invalid = () => new ApiError(200, 'INVALID_RESPONSE', 'Emby 观看响应无法读取，请刷新确认。')
 function isStatus(v: unknown): v is EmbyWatchStatus {
-  return object(v) && ['configured', 'webhook_configured', 'enabled', 'auto_record', 'sync_episodes'].every(k => typeof v[k] === 'boolean') && Number.isInteger(v.revision) && (v.last_received_at === null || typeof v.last_received_at === 'string')
+  return object(v) && ['configured', 'webhook_configured', 'enabled', 'auto_record', 'sync_episodes'].every(k => typeof v[k] === 'boolean') && Number.isInteger(v.revision) && typeof v.mapped_media === 'number' && Number.isSafeInteger(v.mapped_media) && v.mapped_media >= 0 && (v.last_received_at === null || typeof v.last_received_at === 'string')
 }
 function isEvidencePage(v: unknown): v is EvidencePage {
   return object(v) && Array.isArray(v.items) && v.items.every(r => object(r) && typeof r.id === 'string' && typeof r.reason === 'string' && typeof r.revision === 'number' && Array.isArray(r.episode_ids) && typeof r.title === 'string') && typeof v.total === 'number' && typeof v.offset === 'number' && typeof v.limit === 'number'

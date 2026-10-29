@@ -114,7 +114,9 @@ class EmbyWatching:
                 Evidence.server_id == self.settings.emby_watch_server_id, Evidence.user_id == self.settings.emby_watch_user_id))
             return dict(configured=self.configured, webhook_configured=bool(self.settings.emby_webhook_secret),
                 enabled=row.enabled if same_context else False, auto_record=row.auto_record if same_context else False,
-                sync_episodes=row.sync_episodes if same_context else False, revision=row.revision if row else 0, last_received_at=last)
+                sync_episodes=row.sync_episodes if same_context else False, revision=row.revision if row else 0, last_received_at=last,
+                mapped_media=session.scalar(select(func.count()).select_from(Mapping).where(Mapping.active.is_(True),
+                    Mapping.server_id == self.settings.emby_watch_server_id, Mapping.user_id == self.settings.emby_watch_user_id)))
 
     def collection_context(self):
         return digest([self.settings.emby_watch_server_id, self.settings.emby_watch_user_id, self.media.fingerprint])
@@ -502,13 +504,17 @@ class EmbyWatching:
 
     def preview(self):
         with self.lock, self.media.lock:
-            provider, server, libraries = self.context()
+            if not self.configured:
+                raise ApiError(503, 'NOT_CONFIGURED', '尚未配置 Emby 观看服务器与用户。')
             with self.database.sessions() as session:
                 fingerprint = self.preview_hash(session)
-                mappings = list(session.scalars(select(Mapping).where(Mapping.server_id == server.Id,
+                mappings = list(session.scalars(select(Mapping).where(Mapping.server_id == self.settings.emby_watch_server_id,
                     Mapping.user_id == self.settings.emby_watch_user_id, Mapping.active.is_(True))))
+            if not mappings:
+                raise ApiError(409, 'MAPPING_REQUIRED', '尚无已确认的媒体／章节对应，未读取 Emby 旧记录。请先在作品的「Emby 章节对应」中核对；电影对应整部。')
             if len(mappings) > MAX_MAPPINGS:
                 raise ApiError(422, 'LIMIT_EXCEEDED', '媒体映射超出单次核对上限。')
+            provider, server, libraries = self.context()
             items, parents, deadline = [], {}, time.monotonic() + 45
             for mapping in mappings:
                 item = self.verify_mapping(mapping, context=(provider, server, libraries), parents=parents, deadline=deadline)
@@ -524,18 +530,20 @@ class EmbyWatching:
                     expires_at=(datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat().replace('+00:00', 'Z'), items=items)
                 session.add(row)
                 session.commit()
-                return self.preview_page(row)
+                return self.preview_page(row, checked_media=len(mappings))
 
     @staticmethod
-    def preview_page(row, limit=24, offset=0):
+    def preview_page(row, limit=24, offset=0, checked_media=0):
         return dict(source='emby', preview_id=row.id, expires_at=row.expires_at,
-            items=row.items[offset:offset + limit], total=len(row.items), limit=limit, offset=offset)
+            items=row.items[offset:offset + limit], total=len(row.items), limit=limit, offset=offset, checked_media=checked_media)
 
     def read_preview(self, preview_id, limit=24, offset=0):
         with self.database.sessions() as session:
             row = require(session, Preview, preview_id)
             self.check_preview(session, row)
-            return self.preview_page(row, limit, offset)
+            count = session.scalar(select(func.count()).select_from(Mapping).where(Mapping.active.is_(True),
+                Mapping.server_id == self.settings.emby_watch_server_id, Mapping.user_id == self.settings.emby_watch_user_id))
+            return self.preview_page(row, limit, offset, count)
 
     def check_preview(self, session, row):
         if datetime.fromisoformat(row.expires_at) <= datetime.now(timezone.utc):

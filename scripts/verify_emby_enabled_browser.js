@@ -15,6 +15,7 @@ async page => {
   await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
   await page.getByRole('button', {name: '登录', exact: true}).click()
   const settings = page.locator('.emby-watching-settings')
+  await settings.getByText('自动记录播放', {exact: true}).click()
   for (const name of ['接收我的播放记录', '可靠完成自动记入历史', '自动同步新完成的 Bangumi 集状态']) {
     await page.waitForFunction(name => document.querySelector(`[aria-label="${name}"]`)?.getAttribute('aria-checked') === 'true', name)
   }
@@ -76,6 +77,7 @@ async page => {
   await dialog().waitFor({state: 'hidden'})
   assert((await get(`/works/${work}/viewings`)).total === 3, 'Unavailable Emby must not block manual history')
   await page.goto(origin + '/settings')
+  await settings.getByText('自动记录播放', {exact: true}).click()
   await settings.getByRole('switch', {name: '接收我的播放记录', exact: true}).click()
   await page.waitForFunction(() => document.querySelector('[aria-label="接收我的播放记录"]')?.getAttribute('aria-checked') === 'false')
   assert((await play('weak')).duplicate, 'Existing evidence can still be recognized while disabled')

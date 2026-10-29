@@ -18,6 +18,38 @@ export function syncEmby() {
   return requestJson<Operation>('/sync/emby', {method: 'POST', body: '{}'})
 }
 
+export interface LinkPreview {
+  preview_id: string
+  items: {work_id: string; title: string; air_date: string | null; candidates: CandidatePage['items']; error_code: string | null; linked: boolean; linked_label: string | null}[]
+  next_after: string | null
+  remaining: number
+  linked: number
+}
+export async function previewLinks(after: string | null): Promise<LinkPreview> {
+  const value = await requestJson<unknown>('/media/auto-link', {method: 'POST', body: JSON.stringify({after})})
+  if (!isLinkPreview(value)) throw invalidResponse()
+  return value
+}
+function isLinkPreview(value: unknown): value is LinkPreview {
+  return object(value) && typeof value.preview_id === 'string' && Array.isArray(value.items) &&
+    value.items.every(row => object(row) && typeof row.work_id === 'string' && typeof row.title === 'string' &&
+      nullableString(row.air_date) && nullableString(row.error_code) && Array.isArray(row.candidates) && row.candidates.every(candidate)) &&
+    value.items.every(row => object(row) && typeof row.linked === 'boolean' && nullableString(row.linked_label)) &&
+    nullableString(value.next_after) && typeof value.remaining === 'number' && Number.isSafeInteger(value.remaining) && value.remaining >= 0 &&
+    typeof value.linked === 'number' && Number.isSafeInteger(value.linked) && value.linked >= 0
+}
+export async function applyLinks(preview: string, choices: {work_id: string; item_id: string}[]) {
+  const value = await requestJson<unknown>(`/media/link-previews/${encodeURIComponent(preview)}/apply`, {method: 'POST', body: JSON.stringify({choices})})
+  if (!object(value) || typeof value.linked !== 'number' || !Number.isSafeInteger(value.linked) || value.linked < 0) throw invalidResponse()
+  return {linked: value.linked}
+}
+
+export function mediaSummary(operation: Operation) {
+  const s = operation.media_summary
+  if (!s) return operation.error?.message ?? '检查结束，请查看作品的入库状态。'
+  return `检查 ${s.checked_targets} 个关联目标：有媒体 ${s.present_targets}、无媒体 ${s.absent_targets}、未知 ${s.unknown_targets}。另有 ${s.unlinked_works} 部未关联，未检查入库情况。${operation.error ? ` ${operation.error.message}` : ''}`
+}
+
 function object(value: unknown): value is Record<string, unknown> {return value !== null && typeof value === 'object' && !Array.isArray(value)}
 function nullableString(value: unknown) {return value === null || typeof value === 'string'}
 function nullableInteger(value: unknown) {return value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)}

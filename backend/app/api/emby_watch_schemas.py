@@ -100,6 +100,7 @@ class ResolveInput(StrictModel):
 
 
 class Status(StrictModel):
+    mapped_media: int
     configured: bool
     webhook_configured: bool
     enabled: bool
@@ -133,6 +134,7 @@ class ImportPreview(StrictModel):
     total: int
     limit: int
     offset: int
+    checked_media: int
 
 
 class ImportResult(StrictModel):
