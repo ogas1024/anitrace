@@ -19,7 +19,7 @@
 1. Agent 更新应用版本：backend pyproject 与 uv.lock、frontend package.json、OpenAPI 和备份 manifest 的 application_version。按当前 Issue／工作计划更新受影响验收，不冻结旧模型。
 2. 新建 `.github/releases/vX.Y.Z.json` 与同名 Markdown。填写当前迁移 head、导出版本、`none/additive/breaking` 数据变化、迁移与恢复说明；JSON 无凭据、用户数据或服务器路径。
 3. `scripts/release_metadata.py` 核对版本、Schema、迁移 head 和说明。它拒绝不合法版本和混合来源的镜像回执；不对运行数据库做迁移。
-4. 在用户授权下将经过检查的候选送到 main，然后手动运行 **Prepare release**，选择 main 与版本号：`gh workflow run release.yml --ref main -f tag=vX.Y.Z`。该操作上传镜像并创建草稿；它拒绝非 main 分支、已有 Git tag 和已有镜像版本，不自动推 `latest`。
+4. 将经过检查的候选按默认源码交付流程送到 main；选定发布目标后由 Agent 运行 **Prepare release**，选择 main 与版本号：`gh workflow run release.yml --ref main -f tag=vX.Y.Z`。该操作上传镜像并创建草稿；它拒绝非 main 分支、已有 Git tag 和已有镜像版本，不自动推 `latest`。
 5. 源码检查通过后，在 GitHub 的两种原生 Linux runner 分别构建，只以 digest 上传候选；从 GHCR 拉取**同一个摘要**，运行既有合成容器验收（初始化、认证／HTTPS、重启、v2 资料、WAL 备份／恢复、旧库迁移与失败退出）。
 6. 只有两种架构都通过，才组合版本 manifest，生成 GitHub **draft release** 和 `release-manifest.json`。其中绑定源码 commit、各平台验过的 digest、总 digest、数据契约与 Actions 链接；生产部署固定记为 not_run。
 7. 核对生成的 manifest 与发布说明后，按发布授权发布已经生成的 draft；不要再次运行 Prepare release 来发布已有草稿。
