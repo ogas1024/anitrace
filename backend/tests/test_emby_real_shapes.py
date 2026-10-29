@@ -2,8 +2,77 @@
 import httpx
 import pytest
 
-from app.providers.emby import Emby, Item
+from app.providers.emby import Emby, EmbyError, Item
 from test_emby import ServerFixture, bind, detail, media_app, scan
+
+
+def test_short_search_without_count_reads_to_empty_page():
+    offsets = []
+
+    def handle(request):
+        assert request.method == 'GET'
+        offset = int(request.url.params['StartIndex'])
+        offsets.append(offset)
+        rows = [{'Id': f'item-{index}', 'Type': 'Series'} for index in range(offset, min(offset + 100, 102))]
+        return httpx.Response(200, json={'Items': rows, 'TotalRecordCount': 0})
+
+    with httpx.MockTransport(handle) as transport:
+        provider = Emby('http://fixture.invalid', 'synthetic', transport=transport)
+        try:
+            rows = provider.search(['library'], '龙与虎')
+            assert len(rows) == 102 and len({row.Id for row in rows}) == 102
+            # A short nonempty page is insufficient evidence of exhaustion.
+            assert offsets == [0, 100, 102]
+        finally:
+            provider.close()
+
+
+@pytest.mark.parametrize('fault', ['duplicate', 'changed_count', 'failure', 'identity'])
+def test_uncounted_short_search_rejects_partial_or_inconsistent_results(fault):
+    def handle(request):
+        offset = int(request.url.params['StartIndex'])
+        if offset and fault == 'failure':
+            return httpx.Response(503)
+        if offset and fault == 'changed_count':
+            return httpx.Response(200, json={'Items': [], 'TotalRecordCount': 1})
+        row = {'Id': 'series' if not offset or fault == 'duplicate' else 'other', 'Type': 'Series',
+               'ServerId': 'different' if offset and fault == 'identity' else 'expected'}
+        return httpx.Response(200, json={'Items': [row], 'TotalRecordCount': 0})
+
+    provider = Emby('http://fixture.invalid', 'synthetic', transport=httpx.MockTransport(handle))
+    provider.server_id = 'expected'
+    try:
+        with pytest.raises(EmbyError) as failure:
+            provider.search(['library'], '龙与虎')
+        expected = {'duplicate': 'INCONSISTENT_SCAN', 'changed_count': 'INCONSISTENT_SCAN',
+                    'failure': 'UPSTREAM_UNAVAILABLE', 'identity': 'IDENTITY_CHANGED'}
+        assert failure.value.code == expected[fault]
+    finally:
+        provider.close()
+
+
+@pytest.mark.parametrize('params', [{'SearchTerm': '四字搜索'}, {'Ids': 'item'}, {}])
+def test_zero_count_with_items_is_still_invalid_outside_short_search(params):
+    provider = Emby('http://fixture.invalid', 'synthetic', transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={'Items': [{'Id': 'item', 'Type': 'Series'}], 'TotalRecordCount': 0})))
+    try:
+        with pytest.raises(EmbyError) as failure:
+            provider.all_items(**params)
+        assert failure.value.code == 'INCONSISTENT_SCAN'
+    finally:
+        provider.close()
+
+
+def test_uncounted_short_search_is_bounded_by_request_budget():
+    provider = Emby('http://fixture.invalid', 'synthetic', transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={'Items': [{
+            'Id': 'item-' + request.url.params['StartIndex'], 'Type': 'Series'}], 'TotalRecordCount': 0})))
+    try:
+        with provider.budget(seconds=10, attempts=3), pytest.raises(EmbyError) as failure:
+            provider.search(['library'], '龙与虎')
+        assert failure.value.code == 'BUDGET_EXCEEDED'
+    finally:
+        provider.close()
 
 
 class LogicalLibraries(ServerFixture):

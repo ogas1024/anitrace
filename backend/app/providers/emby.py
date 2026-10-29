@@ -192,18 +192,23 @@ class Emby:
 
     def all_items(self, *, media_details=False, **params):
         rows, total, offset = [], None, 0
+        # Emby disables counts for search terms shorter than four characters,
+        # even with EnableTotalRecordCount=true. Prove exhaustion by reading an
+        # empty page; never interpret its zero count as a missing title.
+        uncounted_search = False
         seen = set()
         for _ in range(1000):
             try:
                 page = Page.model_validate(self.read('Items', params | {
                     'StartIndex': offset, 'Limit': 100, 'EnableTotalRecordCount': 'true',
-                    'Fields': 'ProviderIds,MediaSources' if media_details else 'ProviderIds',
+                    'Fields': 'ProviderIds,OriginalTitle,PremiereDate' + (',MediaSources' if media_details else ''),
                     'SortBy': 'SortName', 'SortOrder': 'Ascending'}))
             except ValidationError:
                 raise EmbyError() from None
             if total is None:
                 total = page.TotalRecordCount
-            if page.TotalRecordCount != total or len(page.Items) > 100 or offset + len(page.Items) > total:
+                uncounted_search = total == 0 and bool(page.Items) and 0 < len(params.get('SearchTerm', '')) < 4
+            if page.TotalRecordCount != total or len(page.Items) > 100 or (not uncounted_search and offset + len(page.Items) > total):
                 raise EmbyError('INCONSISTENT_SCAN', 'Emby 分页发生变化，请重新刷新。')
             for item in page.Items:
                 if item.ServerId is not None and self.server_id is not None and item.ServerId != self.server_id:
@@ -213,7 +218,9 @@ class Emby:
                 seen.add(item.Id)
                 rows.append(item)
             offset += len(page.Items)
-            if offset == total:
+            if uncounted_search and not page.Items:
+                return rows
+            if not uncounted_search and offset == total:
                 return rows
             if not page.Items:
                 break

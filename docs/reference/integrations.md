@@ -110,6 +110,8 @@
 
 日期使用 [Bangumi 官方章节字段](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)和 [Emby 条目信息](https://dev.emby.media/doc/restapi/Item-Information.html)；上述容差、完整性与自动落定规则是 AniTrace 的保守策略。按名称／日期无法覆盖全部媒体组织方式，未匹配不表示自动关联流程故障。
 
+查询显式请求 `OriginalTitle`、`PremiereDate` 与需要的媒体来源字段。Emby 对少于四字的搜索可能禁用总数，即有结果但 `TotalRecordCount=0`；此时读到空页才算完整，仍检查重复、身份、页大小、总数变化与请求预算。其他查询的总数矛盾仍报错，不降级成空结果。[Emby 团队说明](https://emby.media/community/topic/136647-no-result-when-using-search-api/)
+
 最低可交付路径必须不依赖第三方映射库：
 
 1. 为条目用名称和年份搜索 Emby 电影/系列，显示候选和基本辨认信息。

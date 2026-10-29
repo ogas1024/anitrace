@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.db.models import CollectionSnapshot, MediaBinding, Work
 from app.providers.bangumi import Bangumi
-from app.providers.emby import EmbyError
+from app.providers.emby import Emby, EmbyError
 from test_emby import media_app, item, detail, bind, scan
 
 
@@ -101,6 +101,34 @@ def test_original_title_can_match_a_different_display_translation(media_app):
     fixture.rows['series']['OriginalTitle'] = 'Toradora fixture'
     assert auto(media_app)['linked'] == 1
     assert any(r.url.params.get('SearchTerm') == 'Toradora fixture' for r in fixture.requests)
+
+
+def test_real_shape_short_title_zero_count_and_opt_in_metadata(media_app):
+    matching_case(media_app)
+    app, _, fixture, work_id = media_app
+    with app.state.database.sessions.begin() as session:
+        session.get(Work, work_id).name_cn = '龙与虎'
+    fixture.rows['series'].update(Name='龙与虎', OriginalTitle='Toradora fixture')
+
+    def handle(request):
+        response = fixture.handle(request)
+        if request.url.path != '/emby/Items':
+            return response
+        page = response.json()
+        if 0 < len(request.url.params.get('SearchTerm', '')) < 4:
+            page['TotalRecordCount'] = 0
+        fields = request.url.params['Fields'].split(',')
+        page['Items'] = [{k: v for k, v in row.items() if k not in {'OriginalTitle', 'PremiereDate'} or k in fields}
+                         for row in page['Items']]
+        return httpx.Response(200, json=page)
+
+    app.state.media.provider.close()
+    app.state.media.provider = Emby('http://fixture.invalid', 'synthetic-emby', transport=httpx.MockTransport(handle))
+    assert auto(media_app)['linked'] == 1
+    binding, = detail(media_app)['bindings']
+    assert (binding['season_number'], binding['episode_start'], binding['episode_end']) == (1, 1, 3)
+    searches = [r for r in fixture.requests if r.url.params.get('SearchTerm') == '龙与虎']
+    assert {int(r.url.params['StartIndex']) for r in searches} == {0, 2}
 
 
 @pytest.mark.parametrize('fault', ['missing_date', 'wrong_date', 'duplicate'])
