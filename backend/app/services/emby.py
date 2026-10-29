@@ -64,8 +64,10 @@ class MediaLibrary:
         self.worker = None
         # Bounded, short-lived proposals, never restored/replayed on restart.
         self.link_previews = {}
+        from app.services.media_linking import LibraryLinker
+        self.linking = LibraryLinker(self)
 
-    def automatic_target(self, work, candidates, provider, libraries, deadline):
+    def automatic_target(self, work, candidates, provider, libraries, deadline, *, inventory=None):
         if not candidates or not self.collections or not self.settings.bangumi_token:
             return None
         # Shared Bangumi coordinator and request budget; only official public GETs.
@@ -82,24 +84,34 @@ class MediaLibrary:
                         raise EmbyError('BUDGET_EXCEEDED')
                     if not proposed['tmdb_id']:
                         continue
-                    item, tmdb = self.target(provider, libraries, proposed['item_id'], proposed['kind'])
+                    if inventory is None:
+                        item, tmdb = self.target(provider, libraries, proposed['item_id'], proposed['kind'])
+                    else:
+                        item = inventory.rows.get(proposed['item_id'])
+                        identity = inventory.rows.get(item.SeriesId) if item and item.Type == 'Season' else item
+                        tmdb = identity.tmdb if identity else None
                     if item is None or tmdb != proposed['tmdb_id']:
                         continue
                     # Recheck names against current Bangumi metadata, not stale local search labels.
                     accepted_names = {normalized_name(n) for n in search_names(subject)}
-                    identity = item if item.Type == 'Movie' else provider.item(item.SeriesId, libraries)
+                    identity = item if item.Type == 'Movie' else (inventory.rows.get(item.SeriesId) if inventory else provider.item(item.SeriesId, libraries))
                     if not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
                         continue
                     if item.Type == 'Movie':
-                        if subject.platform != '剧场版' or not same_day(subject.date, item.PremiereDate):
+                        if item.actual is not True or subject.platform != '剧场版' or not same_day(subject.date, item.PremiereDate):
                             continue
                         bounds = (None, None)
                     else:
                         if subject.platform not in {'TV', 'WEB'} or not item.IndexNumber or item.IndexNumber != proposed['season_number']:
                             continue
                         if chapters is None:
-                            chapters = bangumi.episodes(subject.id, collected=False, include_dates=True)
-                        bounds = episode_range(chapters, provider.episodes(item.Id), item.IndexNumber)
+                            if inventory is not None and subject.id in inventory.chapter_rows:
+                                chapters = inventory.chapter_rows[subject.id]
+                            else:
+                                chapters = bangumi.episodes(subject.id, collected=False, include_dates=True)
+                                if inventory is not None:
+                                    inventory.chapter_rows[subject.id] = chapters
+                        bounds = episode_range(chapters, (inventory or provider).episodes(item.Id), item.IndexNumber)
                         if bounds is None:
                             continue
                     matches.append(dict(item_id=item.Id, episode_start=bounds[0], episode_end=bounds[1]))
@@ -107,124 +119,60 @@ class MediaLibrary:
         finally:
             self.collections.lock.release()
 
-    def link_preview(self, after=None):
-        key, started = str(uuid4()), time.monotonic()
-        logger.info('emby auto_link_start preview_id=%s', key)
-        try:
-            return self._link_preview(key, after)
-        except ApiError as failure:
-            logger.warning('emby auto_link_failed preview_id=%s code=%s elapsed_ms=%d',
-                key, failure.code, int((time.monotonic() - started) * 1000))
-            raise
-
-    def _link_preview(self, key, after):
-        with self.lock, self.require_provider().budget():
-            provider, server, libraries = self.context()
-            with self.database.sessions() as session:
-                query = select(Work).join(CollectionSnapshot).where(CollectionSnapshot.present.is_(True),
-                    ~select(MediaBinding.id).where(MediaBinding.work_id == Work.id).exists())
-                if after:
-                    query = query.where(Work.id > after)
-                total = session.scalar(select(func.count()).select_from(query.subquery()))
-                works = list(session.scalars(query.order_by(Work.id).limit(12)))
-            deadline, items = time.monotonic() + 45, []
-            for work in works:
-                if time.monotonic() >= deadline - 8 or self.stop.is_set():
-                    items.append(dict(work_id=work.id, title=work.name_cn or work.name,
-                        air_date=work.air_date, candidates=[], error_code='BUDGET_EXCEEDED', linked=False, linked_label=None))
-                    continue
-                names = {normalized_name(n) for n in search_names(work)}
-                candidates = {}
-                automatic = None
-                failure_code = None
-                try:
-                    for name in search_names(work):
-                        if time.monotonic() >= deadline:
-                            raise EmbyError('BUDGET_EXCEEDED', '本批查询时间已用完，请重试。')
-                        matches = provider.search(libraries, name)
-                        if len(matches) > 50:
-                            raise EmbyError('TOO_MANY_CANDIDATES', '候选过多，请进入作品按具体名称关联。')
-                        for match in matches:
-                            if not any(normalized_name(n) in names for n in (match.Name, match.OriginalTitle) if n):
-                                continue
-                            if time.monotonic() >= deadline:
-                                raise EmbyError('BUDGET_EXCEEDED', '本批查询时间已用完，请重试。')
-                            targets = [match] if match.Type == 'Movie' else provider.seasons(match.Id)
-                            if len(targets) > 50:
-                                raise EmbyError('TOO_MANY_CANDIDATES', '具体季过多，请进入作品关联。')
-                            for target in targets:
-                                value = candidate(target, match if target.Type == 'Season' else None)
-                                if target.Type == 'Season':
-                                    if target.IndexNumber is None:
-                                        continue
-                                    value.name = f'{match.Name} · {target.Name}'
-                                value.match_reason = '名称一致的候选；请核对电影／季、年份及 Bangumi 分部范围后选择'
-                                candidates[value.item_id] = value.model_dump()
-                                if len(candidates) > 50:
-                                    raise EmbyError('TOO_MANY_CANDIDATES')
-                    automatic = self.automatic_target(work, candidates, provider, libraries, deadline)
-                except ApiError as failure:
-                    if failure.code in {'PROVIDER_AUTH_FAILED', 'RATE_LIMITED', 'IDENTITY_CHANGED'}:
-                        raise
-                    # Never publish a partial search as a unique, reliable result.
-                    candidates, failure_code = {}, failure.code
-                items.append(dict(work_id=work.id, title=work.name_cn or work.name,
-                    air_date=work.air_date, candidates=list(candidates.values()), error_code=failure_code,
-                    linked=False, linked_label=None, automatic=automatic))
-            self.verify_server(provider, server)
-            # Distinct Bangumi entries must not automatically claim the same movie/range.
-            with self.database.sessions() as session:
-                existing = list(session.scalars(select(MediaBinding).where(MediaBinding.emby_server_id == server.Id)))
-            automatic_rows = [x for x in items if x.get('automatic')]
-            for row in automatic_rows:
+    def finish_preview(self, key, server, items):
+        # Distinct Bangumi entries must not automatically claim the same movie/range.
+        with self.database.sessions() as session:
+            existing = list(session.scalars(select(MediaBinding).where(MediaBinding.emby_server_id == server.Id)))
+        automatic_rows = [x for x in items if x.get('automatic')]
+        for row in automatic_rows:
+            target = row['automatic']
+            conflicts = any(b.emby_item_id == target['item_id'] and ranges_overlap(
+                b.episode_start, b.episode_end, target['episode_start'], target['episode_end']) for b in existing)
+            conflicts |= any(other is not row and other['automatic']['item_id'] == target['item_id'] and ranges_overlap(
+                other['automatic']['episode_start'], other['automatic']['episode_end'], target['episode_start'], target['episode_end']) for other in automatic_rows)
+            row['range_conflict'] = conflicts
+        for row in automatic_rows:
+            if row['range_conflict']:
+                row['automatic'], row['error_code'] = None, 'RANGE_CONFLICT'
+        now = time.monotonic()
+        self.link_previews = {key: value for key, value in self.link_previews.items() if value['expires'] > now}
+        if len(self.link_previews) >= 8:
+            self.link_previews.pop(next(iter(self.link_previews)))
+        automatic_bindings = []
+        for row in items:
+            if row.get('automatic'):
                 target = row['automatic']
-                conflicts = any(b.emby_item_id == target['item_id'] and ranges_overlap(
-                    b.episode_start, b.episode_end, target['episode_start'], target['episode_end']) for b in existing)
-                conflicts |= any(other is not row and other['automatic']['item_id'] == target['item_id'] and ranges_overlap(
-                    other['automatic']['episode_start'], other['automatic']['episode_end'], target['episode_start'], target['episode_end']) for other in automatic_rows)
-                row['range_conflict'] = conflicts
-            for row in automatic_rows:
-                if row['range_conflict']:
-                    row['automatic'], row['error_code'] = None, 'RANGE_CONFLICT'
-            now = time.monotonic()
-            self.link_previews = {key: value for key, value in self.link_previews.items() if value['expires'] > now}
-            if len(self.link_previews) >= 8:
-                self.link_previews.pop(next(iter(self.link_previews)))
-            self.link_previews[key] = dict(server=server.Id, fingerprint=self.fingerprint, expires=now + 900,
-                items=items, applied=None, choices=None)
-            automatic_bindings = []
-            for row in items:
-                if row.get('automatic'):
-                    target = row['automatic']
-                    proposed = next(c for c in row['candidates'] if c['item_id'] == target['item_id'])
-                    automatic_bindings.append(MediaBinding(id=str(uuid4()), work_id=row['work_id'], kind=proposed['kind'],
-                        emby_server_id=server.Id, emby_item_id=target['item_id'], tmdb_id=proposed['tmdb_id'],
-                        season_number=proposed['season_number'], episode_start=target['episode_start'],
-                        episode_end=target['episode_end'], confirmed_at=utc_now()))
-                    row['linked'] = True
-                    row['linked_label'] = proposed['name'] + (f" · 第 {target['episode_start']}–{target['episode_end']} 集" if target['episode_start'] is not None else ' · 电影')
-            self.commit_links(automatic_bindings, automatic=True)
-            logger.info('emby auto_link_finish preview_id=%s works=%d linked=%d candidates=%d errors=%d', key, len(items),
-                len(automatic_bindings), sum(len(x['candidates']) for x in items), sum(bool(x['error_code']) for x in items))
-            return dict(preview_id=key, items=items, next_after=works[-1].id if total > len(works) else None,
-                remaining=max(0, total - len(works)), linked=len(automatic_bindings))
+                proposed = next(c for c in row['candidates'] if c['item_id'] == target['item_id'])
+                automatic_bindings.append(MediaBinding(id=str(uuid4()), work_id=row['work_id'], kind=proposed['kind'],
+                    emby_server_id=server.Id, emby_item_id=target['item_id'], tmdb_id=proposed['tmdb_id'],
+                    season_number=proposed['season_number'], episode_start=target['episode_start'],
+                    episode_end=target['episode_end'], confirmed_at=utc_now()))
+                row['linked'] = True
+                row['linked_label'] = proposed['name'] + (f" · 第 {target['episode_start']}–{target['episode_end']} 集" if target['episode_start'] is not None else ' · 电影')
+        self.commit_links(automatic_bindings, automatic=True)
+        self.link_previews[key] = dict(server=server.Id, fingerprint=self.fingerprint, expires=now + 900,
+            items=items, applied=None, choices=None)
+        logger.info('emby auto_link_finish preview_id=%s works=%d linked=%d candidates=%d errors=%d', key, len(items),
+            len(automatic_bindings), sum(len(x['candidates']) for x in items), sum(bool(x['error_code']) for x in items))
+        return dict(preview_id=key, items=items, next_after=None,
+            remaining=0, linked=len(automatic_bindings))
 
     def apply_links(self, key, choices):
-        with self.lock, self.require_provider().budget():
+        with self.lock, self.require_provider().budget(seconds=300, attempts=4000):
             preview = self.link_previews.get(key)
             if not preview or preview['expires'] <= time.monotonic() or preview['fingerprint'] != self.fingerprint:
                 raise ApiError(409, 'PREVIEW_EXPIRED', '关联建议已过期或服务已重启，请重新查找。')
             chosen = sorted((x.work_id, x.item_id) for x in choices)
             if preview['applied'] is not None:
                 if preview['choices'] != chosen:
-                    raise ApiError(409, 'PREVIEW_USED', '本批建议已保存，请重新查找下一批。')
+                    raise ApiError(409, 'PREVIEW_USED', '关联建议已保存，请重新扫描。')
                 return preview['applied']
             provider, server, libraries = self.context()
             if server.Id != preview['server']:
                 raise ApiError(409, 'IDENTITY_CHANGED', 'Emby 服务器改变，请重新查找关联。')
             proposals = {x['work_id']: {c['item_id']: c for c in x['candidates']} for x in preview['items']}
             rows = []
-            deadline = time.monotonic() + 45
+            deadline = time.monotonic() + 300
             for work_id, item_id in chosen:
                 proposed = proposals.get(work_id, {}).get(item_id)
                 if not proposed:
@@ -259,6 +207,17 @@ class MediaLibrary:
                     if any(ranges_overlap(b.episode_start, b.episode_end, row.episode_start, row.episode_end) for b in others):
                         raise ApiError(409, 'PREVIEW_STALE', '目标范围已有其他作品关联，请人工核对。')
             session.add_all(rows)
+            if automatic:
+                session.flush()
+                # Automatic links have just proved actual media in this exact
+                # range. Publish that observation atomically with the binding.
+                now = utc_now()
+                session.add_all(MediaObservation(binding_id=row.id, state='present', last_known_state='present',
+                    checked_at=now, attempted_at=now, reason=None, config_fingerprint=self.fingerprint) for row in rows)
+                state = session.get(ProviderState, 'emby')
+                if state.identity != rows[0].emby_server_id:
+                    raise ApiError(409, 'PREVIEW_STALE', '媒体服务器已改变，已有资料保留。')
+                state.config_fingerprint, state.error_code = self.fingerprint, None
             session.commit()
 
     def require_provider(self):
@@ -363,7 +322,7 @@ class MediaLibrary:
         self.require_provider()
         with self.queue_lock:
             with self.database.sessions() as session:
-                active = session.scalar(select(Operation).where(Operation.kind == 'emby_sync', Operation.state.in_(['queued', 'running'])))
+                active = next((row for row in session.scalars(select(Operation).where(Operation.kind == 'emby_sync', Operation.state.in_(['queued', 'running']))) if not row.result_body or row.result_body.get('type') != 'media_link'), None)
                 if active:
                     return active.id
                 operation = Operation(id=str(uuid4()), kind='emby_sync', state='queued', created_at=utc_now())

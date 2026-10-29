@@ -285,6 +285,18 @@ class Emby:
                 rows[item.Id] = item
         return list(rows.values())
 
+    def inventory(self, libraries):
+        """Complete authorized movie/series listing, without per-title searches."""
+        rows = {}
+        for library in libraries:
+            for item in self.all_items(ParentId=library, IncludeItemTypes='Movie,Series', Recursive='true', media_details=True):
+                if item.Type not in {'Movie', 'Series'}:
+                    raise EmbyError('INCONSISTENT_SCAN')
+                if item.Id in rows and rows[item.Id] != item:
+                    raise EmbyError('INCONSISTENT_SCAN')
+                rows[item.Id] = item
+        return list(rows.values())
+
     def seasons(self, series_id):
         rows = self.all_items(ParentId=series_id, IncludeItemTypes='Season', Recursive='false')
         if any(x.Type != 'Season' or x.SeriesId != series_id for x in rows):

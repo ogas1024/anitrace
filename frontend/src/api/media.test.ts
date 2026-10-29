@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyLinks, getCandidates, getSeasons, mediaSummary, previewLinks, replaceBindings, syncEmby } from './media'
+import { applyLinks, getCandidates, getSeasons, mediaSummary, previewLinks, latestLinkJob, replaceBindings, syncEmby } from './media'
 import { setCsrfToken } from './client'
 
 afterEach(() => {vi.unstubAllGlobals(); setCsrfToken(null)})
 describe('media REST boundary', () => {
+  it('recovers the last job and rejects a malformed progress result', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({job: null})).mockResolvedValueOnce(Response.json({job: {id: 'job', state: 'running', media_scanned: -1}}))
+    vi.stubGlobal('fetch', fetch)
+    expect(await latestLinkJob()).toBeNull()
+    await expect(latestLinkJob()).rejects.toThrow('媒体响应无法读取')
+    expect(fetch.mock.calls.every(call => call[0] === '/api/v1/media/auto-link')).toBe(true)
+  })
+
   it('reads encoded candidates and seasons through the local backend', async () => {
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({items: [], total: 0, offset: 24, limit: 24}))))
     vi.stubGlobal('fetch', fetch)
@@ -38,14 +46,14 @@ describe('media REST boundary', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/v1/sync/emby')
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({})
   })
-  it('runs an explicit bounded automatic batch through the backend and never retries it', async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(Response.json({preview_id: 'preview', items: [], next_after: null, remaining: 0, linked: 0}))
+  it('starts one complete background inventory job and never retries writes', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({id: 'job', state: 'queued', phase: 'inventory', media_total: null, media_scanned: 0, works_total: 0, works_checked: 0, preview: null, can_apply: false, error: null}))
       .mockRejectedValueOnce(new TypeError('lost response'))
     vi.stubGlobal('fetch', fetch)
     setCsrfToken('synthetic-csrf')
-    expect((await previewLinks(null)).linked).toBe(0)
+    expect((await previewLinks()).state).toBe('queued')
     expect(fetch.mock.calls[0][0]).toBe('/api/v1/media/auto-link')
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({after: null})
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({})
     expect(fetch.mock.calls[0][1].headers.get('X-CSRF-Token')).toBe('synthetic-csrf')
     await expect(applyLinks('preview', [{work_id: 'work', item_id: 'season'}])).rejects.toMatchObject({code: 'NETWORK_ERROR'})
     expect(fetch).toHaveBeenCalledTimes(2)
@@ -53,7 +61,7 @@ describe('media REST boundary', () => {
   })
   it('rejects malformed automatic results instead of announcing a false link count', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(Response.json({preview_id: 'p', items: [], next_after: null, remaining: 0, linked: '1'}))))
-    await expect(previewLinks(null)).rejects.toMatchObject({code: 'INVALID_RESPONSE'})
+    await expect(previewLinks()).rejects.toMatchObject({code: 'INVALID_RESPONSE'})
     await expect(applyLinks('p', [])).rejects.toMatchObject({code: 'INVALID_RESPONSE'})
   })
   it('distinguishes checked targets, unknown and skipped unlinked works in the refresh feedback', () => {

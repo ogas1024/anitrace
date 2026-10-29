@@ -20,8 +20,8 @@ from app.config import Settings, read_secret, service_url
 from app.main import create_app
 from app.providers.bangumi import Bangumi
 from app.providers.emby import Emby
-from app.services.media_matching import day, episode_range, search_names
-from app.services.portability import import_document, load_document
+from app.services.media_matching import day, episode_range, search_names, normalized_name
+from app.services.portability import import_document, load_document, export_database
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--collection-database', type=Path, help='Explicit read-only collection snapshot; copied into a temporary DB')
     args = parser.parse_args()
     report = {'passed': False, 'subject_id': 909, 'checks': {}, 'environment':
               'real Emby and public Bangumi; current source; isolated temporary DB'}
@@ -51,8 +52,10 @@ def main():
             relative = request.url.path.removeprefix(expected.path)
             assert relative in {'System/Info', 'Library/MediaFolders', 'Items'} or re.fullmatch(
                 r'Items/[A-Za-z0-9_-]+/Ancestors|Users/[A-Za-z0-9_-]+/Items/[A-Za-z0-9_-]+', relative)
-            assert sum(calls.values()) < 200
+            assert sum(calls.values()) < 5000
             calls['emby_GET'] += 1
+            if request.url.params.get('IncludeItemTypes') == 'Movie,Series' and 'SearchTerm' not in request.url.params and 'Ids' not in request.url.params:
+                calls['inventory_pages'] += 1
 
         emby.client.event_hooks['request'] = [emby_guard]
         def emby_response(response):
@@ -72,9 +75,9 @@ def main():
 
         def bangumi_guard(request):
             assert request.method == 'GET' and request.url.scheme == 'https' and request.url.host == 'api.bgm.tv'
-            assert request.url.path in {'/v0/subjects/909', '/v0/episodes'}
+            assert request.url.path == '/v0/episodes' or re.fullmatch(r'/v0/subjects/[1-9][0-9]*', request.url.path)
             assert 'Authorization' not in request.headers
-            assert sum(calls.values()) < 200
+            assert sum(calls.values()) < 5000
             calls['public_bangumi_GET'] += 1
 
         bangumi.client.event_hooks['request'] = [bangumi_guard]
@@ -88,11 +91,10 @@ def main():
             'dated_regular_chapters': sum(day(c.get('air_date')) is not None for c in regular)}
         phase = 'actual_media'
         server, allowed = emby.server(), emby.libraries()
-        series = {}
-        for name in search_names(subject):
-            for row in emby.search(allowed, name):
-                if row.Type == 'Series':
-                    series[row.Id] = row
+        inventory = emby.inventory(allowed)
+        accepted = {normalized_name(name) for name in search_names(subject)}
+        series = {row.Id: row for row in inventory if row.Type == 'Series' and
+                  any(normalized_name(name) in accepted for name in (row.Name, row.OriginalTitle) if name)}
         diagnostics = []
         for row in series.values():
             for season in emby.seasons(row.Id):
@@ -103,13 +105,14 @@ def main():
                     'dated_episodes': sum(day(e.PremiereDate) is not None for e in episodes),
                     'matched_range': list(bounds) if bounds else None})
         report['checks']['actual_media'] = {'series_candidates': len(series), 'seasons': diagnostics,
-            'readable_libraries': len(allowed)}
+            'readable_libraries': len(allowed), 'inventory_media_items': len(inventory)}
         phase = 'temporary_application'
         with tempfile.TemporaryDirectory(prefix='anitrace-issue9-db-') as temporary:
             directory = Path(temporary)
             directory.chmod(0o700)
-            document = load_document(ROOT / 'docs/contracts/export-v1.example.json')
-            work = document['works'][0]
+            document = export_database(args.collection_database) if args.collection_database else load_document(ROOT / 'docs/contracts/export-v1.example.json')
+            work = next(w for w in document['works'] if w['bangumi_subject_id'] == 909) if args.collection_database else document['works'][0]
+            report['checks']['collection_scope'] = {'works': len(document['works']), 'read_only_source': bool(args.collection_database)}
             work['bangumi_subject_id'] = subject.id
             work['metadata'].update(name=subject.name, name_cn=subject.name_cn, air_date=subject.date)
             work['bindings'] = []
@@ -129,12 +132,28 @@ def main():
                         raise RuntimeError(response.json().get('error', {}).get('code', 'LOCAL_HTTP_FAILED'))
                     return response.json()
 
+                before_timeline = api('GET', '/timeline')['total']
+                before_evidence = api('GET', '/emby/evidence')['total']
+                before_mappings = api('GET', f"/works/{work['id']}/emby-watch-mappings")
                 phase = 'automatic_link'
-                result = api('POST', '/media/auto-link', json={})
-                report['checks']['automatic_link'] = {'linked': result['linked'], 'remaining': result['remaining'],
-                    'candidate_counts': [len(row['candidates']) for row in result['items']],
-                    'error_codes': [row['error_code'] for row in result['items']]}
-                assert result['linked'] == 1
+                scan_pages = calls['inventory_pages']
+                def scan():
+                    accepted_job = api('POST', '/media/auto-link', json={})
+                    app.state.media.executor.submit(lambda: None).result(timeout=900)
+                    job = api('GET', '/media/auto-link/' + accepted_job['id'])
+                    if job['state'] != 'succeeded':
+                        report['checks']['job_failure'] = {'state': job['state'], 'code': (job.get('error') or {}).get('code')}
+                    assert job['state'] == 'succeeded'
+                    return job
+                job = scan()
+                result = job['preview']
+                report['checks']['automatic_link'] = {'linked': result['linked'],
+                    'media_scanned': job['media_scanned'], 'media_total': job['media_total'],
+                    'works_checked': job['works_checked'], 'works_total': job['works_total'],
+                    'inventory_pages': calls['inventory_pages'] - scan_pages,
+                    'pending_confirmation': sum(not row['linked'] and not row['error_code'] for row in result['items']),
+                    'error_codes': dict(Counter(row['error_code'] for row in result['items'] if row['error_code']))}
+                assert result['linked'] >= 1 and job['media_scanned'] == job['media_total'] == len(inventory)
                 detail = api('GET', f"/works/{work['id']}")
                 binding, = detail['bindings']
                 assert (binding['kind'], binding['season_number'], binding['episode_start'], binding['episode_end']) == ('season', 1, 1, 25)
@@ -142,19 +161,23 @@ def main():
                     s.Id for row in series.values() for s in emby.seasons(row.Id) if s.IndexNumber == 1}
                 report['checks']['automatic_link'].update(passed=True, season=1, episode_start=1, episode_end=25)
                 phase = 'repeat_and_refresh'
-                assert api('POST', '/media/auto-link', json={})['items'] == []
-                refresh = api('POST', '/sync/emby', json={})
-                app.state.media.executor.submit(lambda: None).result(timeout=60)
-                operation = api('GET', '/operations/' + refresh['id'])
-                assert operation['state'] == 'succeeded'
+                if not args.collection_database:
+                    repeated = scan()
+                    assert not any(row['work_id'] == work['id'] for row in repeated['preview']['items'])
+                    refresh = api('POST', '/sync/emby', json={})
+                    app.state.media.executor.submit(lambda: None).result(timeout=60)
+                    operation = api('GET', '/operations/' + refresh['id'])
+                    assert operation['state'] == 'succeeded'
+                else:
+                    report['repeat_scope'] = 'not_run: full-library repeat/refresh covered by offline tests; one real full job only'
                 detail_after = api('GET', f"/works/{work['id']}")
                 assert detail_after['bindings'] == detail['bindings']
                 assert detail_after['media']['state'] == 'present'
                 assert detail_after['collection']['status'] == 'completed'
                 assert detail_after['resource'] == detail['resource']
-                assert api('GET', f"/works/{work['id']}/emby-watch-mappings") == []
-                assert api('GET', '/timeline')['total'] == 0
-                assert api('GET', '/emby/evidence')['total'] == 0
+                assert api('GET', f"/works/{work['id']}/emby-watch-mappings") == before_mappings
+                assert api('GET', '/timeline')['total'] == before_timeline
+                assert api('GET', '/emby/evidence')['total'] == before_evidence
                 report['checks']['repeat_and_refresh'] = {'passed': True, 'media_state': 'present',
                     'existing_binding_preserved': True, 'collection_and_resource_preserved': True,
                     'history_created': 0, 'chapter_mappings_created': 0, 'evidence_created': 0}

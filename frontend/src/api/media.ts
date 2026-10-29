@@ -25,10 +25,39 @@ export interface LinkPreview {
   remaining: number
   linked: number
 }
-export async function previewLinks(after: string | null): Promise<LinkPreview> {
-  const value = await requestJson<unknown>('/media/auto-link', {method: 'POST', body: JSON.stringify({after})})
-  if (!isLinkPreview(value)) throw invalidResponse()
+export interface MediaLinkJob {
+  id: string
+  state: 'queued' | 'running' | 'succeeded' | 'failed'
+  phase: 'inventory' | 'matching' | 'verifying' | 'confirming' | 'done'
+  media_total: number | null
+  media_scanned: number
+  works_total: number
+  works_checked: number
+  preview: LinkPreview | null
+  can_apply: boolean
+  error: {code: string; message: string} | null
+}
+function count(value: unknown) {return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0}
+function isLinkJob(value: unknown): value is MediaLinkJob {
+  return object(value) && typeof value.id === 'string' && typeof value.state === 'string' &&
+    ['queued', 'running', 'succeeded', 'failed'].includes(value.state) && typeof value.phase === 'string' &&
+    ['inventory', 'matching', 'verifying', 'confirming', 'done'].includes(value.phase) &&
+    (value.media_total === null || count(value.media_total)) && count(value.media_scanned) &&
+    count(value.works_total) && count(value.works_checked) && typeof value.can_apply === 'boolean' &&
+    (value.preview === null || isLinkPreview(value.preview)) &&
+    (value.error === null || (object(value.error) && typeof value.error.code === 'string' && typeof value.error.message === 'string'))
+}
+function linkJob(value: unknown): MediaLinkJob {
+  if (!isLinkJob(value)) throw invalidResponse()
   return value
+}
+export async function previewLinks(): Promise<MediaLinkJob> {
+  return linkJob(await requestJson<unknown>('/media/auto-link', {method: 'POST', body: '{}'}))
+}
+export async function latestLinkJob(signal?: AbortSignal): Promise<MediaLinkJob | null> {
+  const value = await requestJson<unknown>('/media/auto-link', {signal})
+  if (!object(value) || !('job' in value)) throw invalidResponse()
+  return value.job === null ? null : linkJob(value.job)
 }
 function isLinkPreview(value: unknown): value is LinkPreview {
   return object(value) && typeof value.preview_id === 'string' && Array.isArray(value.items) &&
