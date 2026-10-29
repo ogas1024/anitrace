@@ -23,7 +23,7 @@
 | 候选发布 | `v0.1.0` 仍是 draft，源码 `e3974a7`；[发布流程](https://github.com/ogas1024/AniTrace/actions/runs/40662169243)验过两种原生架构的精确摘要；未发布正式 Release |
 | 候选镜像 | 私有 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`，本轮未重建或部署 |
 | 线上 | 最近验收入口 [anitrace.ogas.work](https://anitrace.ogas.work)；[首发快照](../deploy/p5/README.md)及后续 Emby 配置证据；本轮没有实时探测或更新线上 |
-| GitHub Projects | 权限已补齐，[看板](https://github.com/users/ogas1024/projects/1)已建立；四种 Status、AniTrace 视图及原生收集／关闭规则已启用。参数与关闭→Done 行为待使用中核对，详见[接入清单](maintainers/github-rollout.md) |
+| GitHub Projects | 权限已补齐，[看板](https://github.com/users/ogas1024/projects/1)已建立；四种 Status、AniTrace 视图及原生收集／关闭规则已启用。已补齐 10 张卡片的 Ready／Doing 并逐项回读；整理交付和开工均要求状态同步。自动化参数与关闭触发过程仍待核对，详见[接入清单](maintainers/github-rollout.md) |
 
 基础部署的 Bangumi 同步经此前批准的 Mac mini LAN 代理，Mac 离线影响新同步，缓存与历史保留。当前线上 digest 必须在下一次授权部署时重新读取，不能从最新 main 或候选镜像推断。
 
@@ -31,7 +31,7 @@
 
 PR #7 已将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射，补上递归文档检查并退出重复阶段标签工作流。原改动与检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
 
-现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；看板按需使用，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的规则修订与集操作、累计时间、资源弹窗修复已整合并通过本地检查，通过 PR 交付；应用仍待发布，没有修改用户已配置的看板或部署。
+现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；整理后的候选同步 Ready，选定开工同步 Doing，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的集操作、累计时间、资源弹窗修复已通过 PR 整合；应用仍待发布。看板漏流转已补齐并回读，执行入口规则已修订；本次未调整看板自动化配置或部署。
 
 ## 接下来从哪里选
 
