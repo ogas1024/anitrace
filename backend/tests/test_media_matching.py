@@ -42,10 +42,14 @@ def matching_case(case, *, start=1, movie=False):
     return calls
 
 
-def auto(case, after=None):
-    response = case[1].post('/api/v1/media/auto-link', json={'after': after})
-    assert response.status_code == 200, response.text
-    return response.json()
+def auto(case):
+    response = case[1].post('/api/v1/media/auto-link', json={})
+    assert response.status_code == 202, response.text
+    key = response.json()['id']
+    case[0].state.media.executor.submit(lambda: None).result(timeout=15)
+    job = case[1].get('/api/v1/media/auto-link/' + key).json()
+    assert job['state'] == 'succeeded', job
+    return job['preview']
 
 
 @pytest.mark.parametrize('start', [1, 13])
@@ -60,6 +64,7 @@ def test_unique_full_episode_dates_link_specific_season_range_and_preserve_histo
     assert (binding['emby_item_id'], binding['season_number'], binding['episode_start'], binding['episode_end']) == ('s1', 1, start, start + 2)
     assert detail(media_app)['resource']['note'] == resource['note']
     assert detail(media_app)['collection']['status'] == 'watching'
+    assert detail(media_app)['media']['state'] == 'present'
     # Only local media bindings, never a guessed chapter/watch-history mapping.
     assert client.get(f'/api/v1/works/{work}/emby-watch-mappings').json() == []
     assert client.get('/api/v1/timeline').json()['total'] == 0
@@ -100,7 +105,7 @@ def test_original_title_can_match_a_different_display_translation(media_app):
     fixture.rows['series']['Name'] = '龍與虎（合成驗收）'
     fixture.rows['series']['OriginalTitle'] = 'Toradora fixture'
     assert auto(media_app)['linked'] == 1
-    assert any(r.url.params.get('SearchTerm') == 'Toradora fixture' for r in fixture.requests)
+    assert all('SearchTerm' not in r.url.params for r in fixture.requests)
 
 
 def test_real_shape_short_title_zero_count_and_opt_in_metadata(media_app):
@@ -128,7 +133,7 @@ def test_real_shape_short_title_zero_count_and_opt_in_metadata(media_app):
     binding, = detail(media_app)['bindings']
     assert (binding['season_number'], binding['episode_start'], binding['episode_end']) == (1, 1, 3)
     searches = [r for r in fixture.requests if r.url.params.get('SearchTerm') == '龙与虎']
-    assert {int(r.url.params['StartIndex']) for r in searches} == {0, 2}
+    assert searches == []
 
 
 @pytest.mark.parametrize('fault', ['missing_date', 'wrong_date', 'duplicate'])
@@ -168,18 +173,124 @@ def test_auto_link_respects_another_works_existing_range(media_app):
     assert detail(media_app)['bindings'] == []
 
 
-def test_batch_cursor_is_stable_when_earlier_works_become_linked(media_app):
+def test_one_job_checks_the_complete_library_without_collection_searches(media_app):
+    app, client, fixture, _ = media_app
+    matching_case(media_app)
+    for index in range(24):
+        add_other_work(app, name=f'库外作品 {index}')
+    result = auto(media_app)
+    assert result['linked'] == 1 and len(result['items']) == 1
+    assert all('SearchTerm' not in r.url.params for r in fixture.requests)
+    latest = client.get('/api/v1/media/auto-link').json()['job']
+    assert latest['state'] == 'succeeded' and latest['media_scanned'] == latest['media_total'] == 2
+    assert latest['works_total'] == latest['works_checked'] == 1
+
+
+def test_more_than_twelve_matches_and_manual_choices_complete_without_user_batches(media_app):
+    app, client, fixture, _ = media_app
+    for index in range(24):
+        add_other_work(app, name=f'现有资源 {index}')
+        fixture.rows[f'movie-{index}'] = item(f'movie-{index}', 'Movie', ProviderIds={'Tmdb': str(1000 + index)})
+        fixture.rows[f'movie-{index}']['Name'] = f'现有资源 {index}'
+    result = auto(media_app)
+    assert len(result['items']) == 24 and result['remaining'] == 0 and result['next_after'] is None
+    assert all('SearchTerm' not in r.url.params for r in fixture.requests)
+    choices = [{'work_id': row['work_id'], 'item_id': row['candidates'][0]['item_id']} for row in result['items']]
+    applied = client.post(f"/api/v1/media/link-previews/{result['preview_id']}/apply", json={'choices': choices})
+    assert applied.status_code == 200 and applied.json() == {'linked': 24}
+    latest = client.get('/api/v1/media/auto-link').json()['job']
+    assert all(row['linked'] for row in latest['preview']['items'])
+    assert client.get('/api/v1/timeline').json()['total'] == 0
+
+
+def test_inventory_uses_two_bulk_passes_and_does_not_read_unmatched_series(media_app):
+    _, _, fixture, _ = media_app
+    matching_case(media_app)
+    for index in range(220):
+        fixture.rows[f'other-{index}'] = item(f'other-{index}', 'Series', ProviderIds={'Tmdb': str(1000 + index)})
+    result = auto(media_app)
+    assert result['linked'] == 1
+    pages = [r for r in fixture.requests if r.url.params.get('ParentId') == 'library'
+        and r.url.params.get('IncludeItemTypes') == 'Movie,Series']
+    assert [int(r.url.params['StartIndex']) for r in pages] == [0, 100, 200, 0, 100, 200]
+    season_reads = [r for r in fixture.requests if r.url.params.get('IncludeItemTypes') == 'Season']
+    assert all(r.url.params.get('ParentId') == 'series' for r in season_reads)
+
+
+def test_repeated_start_reuses_background_job_and_latest_read_survives_page_refresh(media_app):
+    import threading
+    app, client, fixture, _ = media_app
+    matching_case(media_app)
+    fixture.block, fixture.release = threading.Event(), threading.Event()
+    first = client.post('/api/v1/media/auto-link', json={})
+    assert first.status_code == 202
+    try:
+        assert fixture.block.wait(5)
+        second = client.post('/api/v1/media/auto-link', json={})
+        current = client.get('/api/v1/media/auto-link').json()['job']
+        assert first.json()['id'] == second.json()['id'] == current['id']
+        assert current['state'] == 'running' and current['works_total'] == 1
+        assert app.state.media.enqueue_sync() != current['id']
+    finally:
+        fixture.release.set()
+    app.state.media.executor.submit(lambda: None).result(timeout=10)
+    assert client.get('/api/v1/media/auto-link').json()['job']['state'] == 'succeeded'
+
+
+def test_partial_inventory_failure_never_publishes_a_unique_match(media_app):
+    app, client, fixture, _ = media_app
+    matching_case(media_app)
+    fixture.rows.update({f'other-{i}': item(f'other-{i}', 'Series') for i in range(100)})
+    fixture.page_failure = True
+    response = client.post('/api/v1/media/auto-link', json={})
+    app.state.media.executor.submit(lambda: None).result(timeout=10)
+    job = client.get('/api/v1/media/auto-link/' + response.json()['id']).json()
+    assert job['state'] == 'failed' and job['preview'] is None and job['media_total'] is None
+    assert detail(media_app)['bindings'] == []
+
+
+def test_restart_reports_interruption_without_losing_persisted_progress(media_app):
+    from uuid import uuid4
+    from app.db.models import Operation
+    from app.services.lifecycle import recover_startup
     app, client, _, _ = media_app
-    for index in range(13):
-        add_other_work(app, name=f'库外合成作品 {index}', key=f'8a159d80-58cd-4eab-9fbc-8c918c6c{index:04d}')
-    first = auto(media_app)
-    assert len(first['items']) == 12 and first['remaining'] == 2
-    linked = client.put(f"/api/v1/works/{first['items'][0]['work_id']}/bindings",
-        json={'targets': [{'kind': 'movie', 'emby_item_id': 'movie'}]})
-    assert linked.status_code == 200
-    second = auto(media_app, first['next_after'])
-    assert len(second['items']) == 2 and second['next_after'] is None
-    assert not {x['work_id'] for x in first['items']} & {x['work_id'] for x in second['items']}
+    key = str(uuid4())
+    with app.state.database.sessions.begin() as session:
+        session.add(Operation(id=key, kind='emby_sync', state='running', created_at='2026-10-29T00:00:00Z',
+            result_body=dict(type='media_link', phase='verifying', media_total=243, media_scanned=243,
+                works_total=30, works_checked=15, preview=None)))
+    recover_startup(app.state.database, app.state.settings)
+    job = client.get('/api/v1/media/auto-link/' + key).json()
+    assert job['state'] == 'failed' and job['error']['code'] == 'SYNC_INTERRUPTED'
+    assert job['media_scanned'] == 243 and job['works_checked'] == 15
+    assert detail(media_app)['bindings'] == []
+
+
+@pytest.mark.parametrize('change', ['collection', 'manual_binding'])
+def test_background_scan_rechecks_local_changes_before_committing(media_app, change):
+    import threading
+    from uuid import uuid4
+    app, client, fixture, work = media_app
+    matching_case(media_app)
+    fixture.block, fixture.release = threading.Event(), threading.Event()
+    response = client.post('/api/v1/media/auto-link', json={})
+    try:
+        assert fixture.block.wait(5)
+        with app.state.database.sessions.begin() as session:
+            if change == 'collection':
+                row = session.get(CollectionSnapshot, work)
+                row.present, row.status = False, None
+            else:
+                session.add(MediaBinding(id=str(uuid4()), work_id=work, kind='movie', emby_server_id='server-A',
+                    emby_item_id='movie', tmdb_id='321', confirmed_at='2026-10-29T00:00:00Z'))
+    finally:
+        fixture.release.set()
+    app.state.media.executor.submit(lambda: None).result(timeout=10)
+    job = client.get('/api/v1/media/auto-link/' + response.json()['id']).json()
+    assert job['state'] == 'failed' and job['error']['code'] == 'PREVIEW_STALE'
+    with app.state.database.sessions() as session:
+        bindings = list(session.scalars(select(MediaBinding).where(MediaBinding.work_id == work)))
+        assert [row.emby_item_id for row in bindings] == ([] if change == 'collection' else ['movie'])
 
 
 def test_provider_budget_stops_pagination_without_writes(media_app):

@@ -184,11 +184,6 @@ class CandidatePage(BaseModel):
     offset: int
 
 
-class LinkPreviewInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    after: UUID | None = None
-
-
 class LinkSuggestion(BaseModel):
     work_id: UUID
     title: str
@@ -207,6 +202,28 @@ class LinkPreview(BaseModel):
     linked: int
 
 
+class MediaLinkError(BaseModel):
+    code: str
+    message: str
+
+
+class MediaLinkJob(BaseModel):
+    id: UUID
+    state: Literal['queued', 'running', 'succeeded', 'failed']
+    phase: Literal['inventory', 'matching', 'verifying', 'confirming', 'done']
+    media_total: int | None
+    media_scanned: int
+    works_total: int
+    works_checked: int
+    preview: LinkPreview | None
+    can_apply: bool
+    error: MediaLinkError | None
+
+
+class LatestMediaLinkJob(BaseModel):
+    job: MediaLinkJob | None
+
+
 class LinkChoice(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     work_id: str = Field(pattern=r'^[0-9a-f-]{36}$')
@@ -215,7 +232,7 @@ class LinkChoice(BaseModel):
 
 class LinkApplyInput(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    choices: list[LinkChoice] = Field(min_length=1, max_length=12)
+    choices: list[LinkChoice] = Field(min_length=1, max_length=1000)
 
     @model_validator(mode='after')
     def unique_works(self):

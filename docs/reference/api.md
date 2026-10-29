@@ -107,8 +107,10 @@ interface Operation {
 | `GET /media/candidates` | `work_id` 必填、`q` 可选，分页 | `{items:MediaCandidate[],total,limit,offset}`；只读查询，不保存绑定 |
 | `GET /media/series/{item_id}/seasons` | Emby series ID，分页 | 同上，类型仅 season；未配置返回 503 |
 | `PUT /works/{id}/bindings` | `{targets:BindingInput[]}` | 200 `{bindings:MediaBinding[]}`，事务性替换当前绑定，空数组表示解除；不操作 Emby |
-| `POST /media/auto-link` | `{after?:UUID|null}` | 未关联收藏的稳定 ID 游标，每批最多 12 部；明确匹配直接保存本地绑定，响应含 `linked/items/next_after/remaining/preview_id`，歧义不自动落定 |
-| `POST /media/link-previews/{preview_id}/apply` | `{choices:[{work_id,item_id}]}`，最多 12 项 | 重新核验后事务保存本批用户所选电影／季，200 `{linked}`；已有绑定／收藏变化或过期返回 409，保留资料 |
+| `POST /media/auto-link` | `{}` | 202完整后台扫描任务；从Emby现有清单匹配收藏，重复启动复用同一运行任务；不接受after游标 |
+| `GET /media/auto-link` | 无 | `{job:MediaLinkJob|null}`，恢复最近任务／阶段／计数／结果；刷新不重新扫描 |
+| `GET /media/auto-link/{job_id}` | UUID | 单个任务状态与结果；执行状态queued/running/succeeded/failed |
+| `POST /media/link-previews/{preview_id}/apply` | `{choices:[{work_id,item_id}]}`，最多 1000 项 | 重新核验后事务保存用户所选电影／季，200 `{linked}`；已有绑定／收藏变化或过期返回 409，保留资料 |
 | `GET /preferences` | 无 | `{show_ratings:boolean}` |
 | `PATCH /preferences` | `{show_ratings:boolean}` | 保存并返回偏好；拒绝未知字段 |
 | `GET /integrations` | 无 | `IntegrationStatus[]`，见下；无 token/URL/密码 |

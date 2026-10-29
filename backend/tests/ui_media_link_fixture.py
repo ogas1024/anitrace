@@ -3,6 +3,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 import httpx
+import threading
 import uvicorn
 from sqlalchemy import select
 
@@ -53,6 +54,14 @@ def create_media_link_fixture():
     app.state.collections.provider.close()
     app.state.collections.provider = Bangumi(settings.bangumi_token, settings.bangumi_user_agent,
         transport=httpx.MockTransport(handle), sleep=lambda _: None)
+    @app.post('/__media/pause')
+    def pause():
+        emby.block, emby.release, emby.block_timeout = threading.Event(), threading.Event(), 30
+        return {'ok': True}
+    @app.post('/__media/resume')
+    def resume():
+        emby.release.set()
+        return {'ok': True}
     @app.post('/__media/failure')
     def failure():
         emby.failure = 503

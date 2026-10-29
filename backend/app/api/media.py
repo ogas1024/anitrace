@@ -7,7 +7,7 @@ from app.api.collections import EmptyInput
 from app.api.errors import ErrorResponse
 from app.api.foundation import OperationResult, operation_result
 from app.api.schemas import (BindingsInput, BindingsResult, CandidatePage,
-    LinkPreviewInput, LinkPreview, LinkApplyInput, LinkApplyResult)
+    MediaLinkJob, LatestMediaLinkJob, LinkApplyInput, LinkApplyResult)
 from app.auth.dependencies import require_auth
 from app.db.models import Operation
 
@@ -15,10 +15,21 @@ router = APIRouter(prefix='/api/v1', dependencies=[Depends(require_auth)],
     responses={code: {'model': ErrorResponse} for code in (400, 401, 403, 404, 409, 422, 429, 500, 502, 503)})
 
 
-@router.post('/media/auto-link', response_model=LinkPreview, operation_id='autoLinkMedia')
-def preview_links(request: Request, value: LinkPreviewInput):
-    """核对名称、电影日期或完整逐集放送日期，唯一匹配时保存本地绑定；歧义留待确认。"""
-    return request.app.state.media.link_preview(str(value.after) if value.after else None)
+@router.post('/media/auto-link', response_model=MediaLinkJob, status_code=202, operation_id='autoLinkMedia')
+def start_links(request: Request, value: EmptyInput):
+    """从现有 Emby 清单启动完整后台关联；重复启动复用正在运行的任务。"""
+    return request.app.state.media.linking.enqueue()
+
+
+@router.get('/media/auto-link', response_model=LatestMediaLinkJob, operation_id='getLatestMediaLinkJob')
+def latest_links(request: Request):
+    """读取最近任务及进度，刷新或离开页面不停止后台任务。"""
+    return {'job': request.app.state.media.linking.job()}
+
+
+@router.get('/media/auto-link/{job_id}', response_model=MediaLinkJob, operation_id='getMediaLinkJob')
+def link_job(request: Request, job_id: UUID):
+    return request.app.state.media.linking.job(str(job_id))
 
 
 @router.post('/media/link-previews/{preview_id}/apply', response_model=LinkApplyResult, operation_id='applyMediaLinks')

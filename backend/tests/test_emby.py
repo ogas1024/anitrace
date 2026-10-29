@@ -70,7 +70,7 @@ class ServerFixture:
             rows = [x for x in rows if x.get('SeriesId') == params['ParentId']]
         elif params.get('IncludeItemTypes') == 'Episode':
             if self.block:
-                self.block.set(); self.release.wait(5)
+                self.block.set(); self.release.wait(getattr(self, 'block_timeout', 5))
             if self.change_during_scan:
                 self.server_id = 'server-B'
             rows = [x for x in rows if x.get('SeasonId') == params['ParentId']]
