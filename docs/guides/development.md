@@ -34,7 +34,7 @@ actionlint
 
 没有独立的通用 lint 命令，不编造 `pnpm lint`。CI 按完整 PR／push 差异选前后端；未知范围／共享契约／工作流／手动运行做完整检查。文档与脚本检查总是执行，不能用 path filter 让必需检查永久 pending。
 
-观看 UI 的合成浏览器回归入口为 `scripts/verify_h06_browser.mjs`，需已安装的 Playwright（可通过 `ANITRACE_PLAYWRIGHT_MODULE` 指定模块路径）及本机 Chrome。先构建前端，以 `ANITRACE_H06_SUITES=hover,episodes,controls,motion` 选择相关套件；用户正在本地体验时用 `ANITRACE_H06_UI_PORT=18014` 为这些 UI 套件另选空闲端口，保留体验服务及其数据库。脚本会拒绝占用中的端口，不停止已有服务。
+观看 UI 的合成浏览器回归入口为 `scripts/verify_h06_browser.mjs`，需已安装的 Playwright（可通过 `ANITRACE_PLAYWRIGHT_MODULE` 指定模块路径）及本机 Chrome。先构建前端，以 `ANITRACE_H06_SUITES=dialogs,hover,episodes,controls,motion` 选择相关套件；`dialogs` 检查共享原生弹窗的桌面居中、手机底部定位、长内容滚动和资源草稿／回焦。用户正在本地体验时用 `ANITRACE_H06_UI_PORT=18014` 为这些 UI 套件另选空闲端口，保留体验服务及其数据库。脚本会拒绝占用中的端口，不停止已有服务。
 
 ## 3. 模块改动入口
 

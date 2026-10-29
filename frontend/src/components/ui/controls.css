@@ -73,7 +73,9 @@ a.button:active { transform: scale(.96); }
 .poster-card a:hover .poster-frame { box-shadow: 0 0 0 1px var(--field-edge), 0 0 20px var(--control-glow); }
 .poster-card a:active .poster-frame { transform: scale(.975); }
 /* A panel has weight and direction. Native top-layer behavior stays intact. */
-.resource-dialog { border: 1px solid var(--line); border-radius: 28px; padding: 30px; background: color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter: blur(30px); box-shadow: 0 30px 120px #0006; opacity: 0; transform: translateY(14px) scale(.975); transition: opacity .24s, transform .32s var(--motion-surface), display .24s allow-discrete, overlay .24s allow-discrete; }
+/* Preflight resets the native dialog's auto margin. Restore viewport centering;
+   the mobile rule below keeps the bottom-sheet placement. */
+.resource-dialog { margin: auto; border: 1px solid var(--line); border-radius: 28px; padding: 30px; background: color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter: blur(30px); box-shadow: 0 30px 120px #0006; opacity: 0; transform: translateY(14px) scale(.975); transition: opacity .24s, transform .32s var(--motion-surface), display .24s allow-discrete, overlay .24s allow-discrete; }
 .resource-dialog[open] { opacity: 1; transform: translateY(0) scale(1); }
 .resource-dialog::backdrop { background: #08090c6b; backdrop-filter: blur(10px); opacity: 0; transition: opacity .24s, display .24s allow-discrete, overlay .24s allow-discrete; }
 .resource-dialog[open]::backdrop { opacity: 1; }
