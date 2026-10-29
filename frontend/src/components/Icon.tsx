@@ -1,12 +1,12 @@
 import {
   ArrowLeft, ArrowRight, Bookmark, Box, CalendarDays, Check, ChevronDown,
   Eye, Grid2X2, History, Library, Link, Minus, Moon, MoreHorizontal,
-  Pause, Pencil, Plus, Search, Settings, SquareArrowOutUpRight, Star, Sun, X,
+  Pause, Pencil, Plus, Search, Settings, SquareArrowOutUpRight, Star, Sun, X, LoaderCircle,
 } from 'lucide-react'
 
 // Shared library glyphs and approved navigation artwork live only in this adapter.
 const icons = {
-  more: MoreHorizontal, calendar: CalendarDays, grid: Grid2X2, library: Library,
+  more: MoreHorizontal, loading: LoaderCircle, calendar: CalendarDays, grid: Grid2X2, library: Library,
   moon: Moon, sun: Sun, edit: Pencil, link: Link, close: X, box: Box,
   arrow: ArrowRight, down: ChevronDown, check: Check, search: Search,
   bookmark: Bookmark, watching: Eye, back: ArrowLeft, external: SquareArrowOutUpRight,

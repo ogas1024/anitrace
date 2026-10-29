@@ -14,6 +14,7 @@ const {chromium} = require(process.env.ANITRACE_PLAYWRIGHT_MODULE || 'playwright
 const output = process.argv[2] || await mkdtemp(path.join(tmpdir(), 'anitrace-h06-browser-'))
 await mkdir(output, {recursive: true})
 const suites = [
+  ['episodes', 'ui_history_fixture', 18004, ['verify_episode_feedback_browser.js']],
   ['experience', 'ui_history_fixture', 18004, ['verify_history_experience_browser.js', 'verify_local_viewings_browser.js']],
   ['state', 'ui_history_fixture', 18004, ['verify_state_watching_browser.js']],
   ['controls', 'ui_history_fixture', 18004, ['verify_ui_controls_browser.js']],
@@ -50,7 +51,7 @@ try {
     let log = ''
     service.stdout.on('data', data => {log += data})
     service.stderr.on('data', data => {log += data})
-    const context = await browser.newContext({timezoneId: 'Asia/Singapore', acceptDownloads: true})
+    const context = await browser.newContext({timezoneId: 'Asia/Singapore', acceptDownloads: true, hasTouch: name === 'episodes'})
     const external = [], errors = []
     await context.route('**/*', route => {
       const url = new URL(route.request().url())

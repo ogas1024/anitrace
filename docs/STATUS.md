@@ -7,7 +7,7 @@
 | 范围 | 已有证据 | 仍未证明／启用 |
 |---|---|---|
 | Bangumi 前端 | 正式认证、收藏／搜索／详情／五态、偏好／资源；[P5 本地与首发](reviews/p5-release-acceptance-2026-10-28.md) | 真实收藏与章节写入验收未执行，不能把 fake 通过当真实写入通过 |
-| 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用 | 可选播放器真实通知 W16 未验 |
+| 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用。集操作轻量浮层、执行反馈与成功收起已通过[本地合成浏览器回归](../scripts/verify_episode_feedback_browser.js) | 新集操作尚未部署；真实章节写入及可选播放器通知 W16 未验 |
 | Emby | 基础正式连接与指定观看身份已接入；[正式只读证据](reviews/emby-production-config-2026-10-28.md) | Webhook／自动采集／Agent 未启用，对象浏览器跳转未验；合成辅助验证不等于真实通知兼容 |
 | 数据 | 当前迁移 `0008_emby_watching`，export v2，保留 v1 导入；WAL 备份／隔离恢复有证据 | 未等待异机 restic 下一次定时快照，不声称已实测 |
 | 来源 | dmhy 单页标题读取、人工来源／标签保存 | 蜜柑／Nyaa 自动读取仍为候选增强，可粘贴标题 |

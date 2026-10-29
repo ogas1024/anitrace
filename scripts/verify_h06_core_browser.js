@@ -8,7 +8,7 @@ async page => {
   }
   const watching = () => get(`/works/${work}/watching`)
   const viewings = () => get(`/works/${work}/viewings`)
-  const dialog = () => page.locator('dialog[open]')
+  const dialog = () => page.getByRole('dialog')
   const choose = async (control, value) => {
     await control.click(); await page.locator(`[role=option][data-value="${value}"]`).click()
   }
