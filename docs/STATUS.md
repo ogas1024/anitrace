@@ -8,7 +8,7 @@
 |---|---|---|
 | Bangumi 前端 | 正式认证、收藏／搜索／详情／五态、偏好／资源；[P5 本地与首发](reviews/p5-release-acceptance-2026-10-28.md) | 真实收藏与章节写入验收未执行，不能把 fake 通过当真实写入通过 |
 | 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用。集操作轻量浮层、执行反馈与成功收起已有[本地合成浏览器回归](../scripts/verify_episode_feedback_browser.js)；“看到这里”将漏记集统一记为所选时间，保留已有明确日期，见[批量时间回归](../scripts/verify_cumulative_time_browser.js) | 新集操作尚未部署；真实章节写入及可选播放器通知 W16 未验 |
-| Emby | 基础正式连接与指定观看身份已接入；[正式只读证据](reviews/emby-production-config-2026-10-28.md)。未关联收藏的名称／日期自动匹配、具体季／集范围保存、歧义批量核对、刷新计数／日志和旧记录前置提示已有[本地合成验收](reviews/emby-linking-2026-10-29.md) | 自动关联尚未部署，真实《龙与虎》媒体样本未验证；Webhook／自动采集／Agent 未启用，对象浏览器跳转未验；合成辅助验证不等于真实通知兼容 |
+| Emby | 基础正式连接与指定观看身份已接入；[正式只读证据](reviews/emby-production-config-2026-10-28.md)。自动关联具体季／集范围、歧义批量核对、刷新计数／日志和旧记录前置提示经[本地合成验收](reviews/emby-linking-2026-10-29.md)及 [PR #24](https://github.com/ogas1024/AniTrace/pull/24) CI，已合入 main | 自动关联尚未部署，真实《龙与虎》媒体样本由 [#9](https://github.com/ogas1024/AniTrace/issues/9) 继续验收；Webhook／自动采集／Agent 未启用，对象浏览器跳转未验；合成辅助验证不等于真实通知兼容 |
 | 数据 | 当前迁移 `0008_emby_watching`，export v2，保留 v1 导入；WAL 备份／隔离恢复有证据 | 未等待异机 restic 下一次定时快照，不声称已实测 |
 | 来源 | dmhy 单页标题读取、人工来源／标签保存；资源编辑与共享弹窗的桌面居中／手机底部定位已有[本地合成浏览器回归](../scripts/verify_dialog_position_browser.js)，涵盖长内容、草稿与回焦 | 弹窗定位修复尚未部署；未做真实 Safari／iOS 验证；蜜柑／Nyaa 自动读取仍为候选增强，可粘贴标题 |
 
@@ -19,11 +19,11 @@
 | 对象 | 最近核对的事实 |
 |---|---|
 | 共享源码 | 私有 [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace)，main 经 PR 整合；本轮汇总维护规则、集操作／累计时间及资源弹窗修复，具体提交由整合 PR 与 Git 历史追溯；不等同当前运行镜像 |
-| GitHub CI 与 main | PR #7 与对应 main CI 均通过；2026-10-28 核对 `main-maintenance` 规则集 active。本轮本地全量检查与合成浏览器回归通过，云端结果以整合 PR 当前提交的检查为准 |
+| GitHub CI 与 main | PR #24 的当前提交 CI 通过并已合并；自动交付及攒批规则由 [PR #25](https://github.com/ogas1024/AniTrace/pull/25) 交付，当前检查以该 PR 最新提交为准。此前核对 `main-maintenance` active，保留 PR 与必需检查门槛 |
 | 候选发布 | `v0.1.0` 仍是 draft，源码 `e3974a7`；[发布流程](https://github.com/ogas1024/AniTrace/actions/runs/40662169243)验过两种原生架构的精确摘要；未发布正式 Release |
 | 候选镜像 | 私有 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`，本轮未重建或部署 |
 | 线上 | 最近验收入口 [anitrace.ogas.work](https://anitrace.ogas.work)；[首发快照](../deploy/p5/README.md)及后续 Emby 配置证据；本轮没有实时探测或更新线上 |
-| GitHub Projects | 权限已补齐，[看板](https://github.com/users/ogas1024/projects/1)已建立；四种 Status、AniTrace 视图及原生收集／关闭规则已启用。参数与关闭→Done 行为待使用中核对，详见[接入清单](maintainers/github-rollout.md) |
+| GitHub Projects | [看板](https://github.com/users/ogas1024/projects/1)的 10 项 Ready／Doing 漏流转已补齐；本次 #17／#19／#22 关闭后均已原生进入 Done 并回读，#9 保持 Doing。具体自动化参数与多项目范围仍待核对，详见[接入清单](maintainers/github-rollout.md) |
 
 基础部署的 Bangumi 同步经此前批准的 Mac mini LAN 代理，Mac 离线影响新同步，缓存与历史保留。当前线上 digest 必须在下一次授权部署时重新读取，不能从最新 main 或候选镜像推断。
 
@@ -31,7 +31,7 @@
 
 PR #7 已将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射，补上递归文档检查并退出重复阶段标签工作流。原改动与检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
 
-现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：短期主题分支、PR 与 CI；看板按需使用，普通开发 Issue 在合并后结束，上线独立追踪。2026-10-29 的规则修订与集操作、累计时间、资源弹窗修复已整合并通过本地检查，通过 PR 交付；应用仍待发布，没有修改用户已配置的看板或部署。
+现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：用户选择功能，Agent 按风险决定独立交付或合批，自动完成实现、验证、PR／CI／合并及 Issue／看板收尾；低风险待批提交明确保留位置与交付时机。集操作、资源弹窗及 Emby 关联改进已通过 PR 整合，应用仍待发布。审核／辅助反馈 #17／#19／#22 已结束，#9 的真实样本验收保留；本次未调整看板自动化配置或部署。
 
 ## 接下来从哪里选
 
