@@ -29,4 +29,14 @@
 
 ## 版本与交付
 
-核对最近正式Release为v0.3.0；本批补齐已承诺能力，API/数据库/export兼容，用patch v0.3.1。发布输入记录base_tag/change_type/version_reason，脚本验证增量、最近输入及理由；已发布版本和镜像不改写。等待当前CI、PR、镜像验收与NAS回验，#9保持Doing。
+核对最近正式Release为v0.3.0；本批补齐已承诺能力，API/数据库/export兼容，用patch v0.3.1。发布输入记录base_tag/change_type/version_reason，脚本验证增量、最近输入及理由；已发布版本和镜像不改写。[PR #33](https://github.com/ogas1024/AniTrace/pull/33)当前CI通过并合入49f277b；[v0.3.1](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.1)已部署NAS并完成生产回验，见下节。
+
+## 实际生产回验
+
+[部署机器回执](nas-v0.3.1-deployment-2026-10-30.json)。发布[40981920283](https://github.com/ogas1024/AniTrace/actions/runs/40981920283)源码、双架构原生构建及同摘要容器验收全部成功；转运[40982588870](https://github.com/ogas1024/AniTrace/actions/runs/40982588870)只导出同一已验amd64产物。NAS实际运行0.3.1/49f277b，image ID `sha256:16631be2ead4595faada242f5925385b254c9c137641579fb3acbfcdd0937ca8`；原平台摘要、总摘要与包SHA见回执，无本地重新构建。
+
+Homelab隔离分支release/anitrace-031签名提交2ad8a52/6e991ac，主目录已有改动未动，配置受管回读一致，仅更新镜像/UA。预备备份在精确新镜像内无网络恢复：642作品/90绑定、全部导出资料相等、完整性与外键通过，恢复session撤销。停旧实例后创建最终备份 `data/backups/pre-031-final-20261030.sqlite3`及manifest，SHA-256 `95ea0b4f0a33f7576f91ea14cb35e5825c97f337095845237ac94c8cdf6cacf8`，旧配置恢复点 `.deploy-backup/20261030-085647`，旧v0.3.0镜像保留。00:57:00 UTC正式切换，数据库仍0008/export v2；同结构回退优先切旧镜像保留现用库，不用旧备份覆盖新增资料。
+
+正式HTTPS既有session可用，实际启动一次完整扫描，00:57:40至00:58:06 UTC自行完成243媒体/60待关联候选；新增7关系、35待确认、18资料不一致保留。上述5个《进击的巨人》新范围均在生产逐项回读正确，原首季保持；第三季Part.2正式页面显示已入库及第3季第13–22集。最终季前半/后篇日期问题与OAD仍未强行关联，不宣称全部媒体自动成功。
+
+扫描前后对最终备份检查：642作品收藏状态/存在性、资源、历史、展示偏好保留，原90条关系逐值一致，新增7后共97；观看设置逐值保持，完整性ok、外键0。HTTPShealth200、未登录业务401，扫描后healthy，启动以来ERROR/Traceback/Unhandled计数0。没有真实Bangumi收藏/章节或Emby已播写入，没有导入历史、创建章节映射、调整观看开关/凭据/代理/DNS/通知。
