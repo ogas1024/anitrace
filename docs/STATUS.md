@@ -1,6 +1,6 @@
 # 当前状态
 
-维护信息核对日期：2026-10-29；部署证据截至 2026-10-29，后续本地验收见各行链接。项目已完成 MVP 本地验收及首次正式部署，进入持续使用、反馈和改造阶段。此页是当前快照；旧阶段流水账保存在 [历史状态](archive/status-through-2026-10-28.md)。
+维护信息核对日期：2026-10-30；部署证据截至 2026-10-29，后续本地验收见各行链接。项目已完成 MVP 本地验收及首次正式部署，进入持续使用、反馈和改造阶段。此页是当前快照；旧阶段流水账保存在 [历史状态](archive/status-through-2026-10-28.md)。
 
 ## 能力与证据
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Bangumi 前端 | 正式认证、收藏／搜索／详情／五态、偏好／资源；[P5 本地与首发](reviews/p5-release-acceptance-2026-10-28.md) | 真实收藏与章节写入验收未执行，不能把 fake 通过当真实写入通过 |
 | 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用。集操作轻量浮层、执行反馈与成功收起已有[本地合成浏览器回归](../scripts/verify_episode_feedback_browser.js)；“看到这里”将漏记集统一记为所选时间，保留已有明确日期，见[批量时间回归](../scripts/verify_cumulative_time_browser.js) | 新集操作已随 v0.2.0 部署；真实章节写入及可选播放器通知 W16 未验 |
-| Emby | 基础正式连接与指定观看身份已接入；媒体库驱动的一次完整后台自动关联已随v0.3.0上线：[实现验收](reviews/emby-library-linking-2026-10-29.md)、[NAS实际回验](reviews/nas-v0.3.0-release-2026-10-29.md)。真实243媒体/136候选，新增86关联、34需确认、16读取资料不一致保留；刷新/离开页面不中断，无下一批；原4条关系、历史/来源保留 | 三个观看开关按升级前现值保留，真实通知兼容及对象浏览器跳转仍未验；读取失败不等于未入库，歧义不强行关联 |
+| Emby | 基础正式连接与指定观看身份已接入；媒体库驱动的一次完整后台自动关联已随v0.3.0上线：[实现验收](reviews/emby-library-linking-2026-10-29.md)、[NAS实际回验](reviews/nas-v0.3.0-release-2026-10-29.md)。真实243媒体/136候选，新增86关联、34需确认、16读取资料不一致保留；刷新/离开页面不中断，无下一批；原4条关系、历史/来源保留 | 用户发现多季/分部只关联首季，#9已重开Doing；连续总集号及复合名称修复在真实副本通过，候选v0.3.1尚未上线。三个观看开关保持现状，通知兼容与对象跳转仍未验；读取失败不等于未入库 |
 | 数据 | 当前迁移 `0008_emby_watching`，export v2，保留 v1 导入；WAL 备份／隔离恢复有证据 | 未等待异机 restic 下一次定时快照，不声称已实测 |
 | 来源 | dmhy 单页标题读取、人工来源／标签保存；资源编辑与共享弹窗的桌面居中／手机底部定位已有[本地合成浏览器回归](../scripts/verify_dialog_position_browser.js)，涵盖长内容、草稿与回焦 | 弹窗定位修复已随 v0.2.0 部署；未做真实 Safari／iOS 验证；蜜柑／Nyaa 自动读取仍为候选增强，可粘贴标题 |
 
@@ -23,7 +23,7 @@
 | 正式发布 | [v0.3.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0)，运行源码 `efa52a33ee58590b02cc8f474dbdf9cc8b6552ea`；[发布40878085769](https://github.com/ogas1024/AniTrace/actions/runs/40878085769)双架构及精确摘要容器验收通过 |
 | 正式镜像 | 总摘要 `sha256:d41bf37faeb47f5690125a4cb25b09f73a345db8a5a4c4f8fae291ee6b5a8f62`；NAS固定核对后的amd64 image ID，详见[部署回验](reviews/nas-v0.3.0-release-2026-10-29.md) |
 | 线上 | [anitrace.ogas.work](https://anitrace.ogas.work)当前为v0.3.0/efa52a3；2026-10-29切换并实际完整扫描通过。615作品、原4绑定/来源/历史/现有采集设置保留，新增86媒体关系后共90；健康与认证通过 |
-| GitHub Projects | [看板](https://github.com/users/ogas1024/projects/1)按整理Ready、开工Doing、验收后关闭/Done流转。#17/#19/#22及旧发布#27已结束；#9本轮按用户纠正重新实施并完成v0.3.0上线回验，关闭与Done由Agent回读；最新状态以远端为准。自动化范围见[接入清单](maintainers/github-rollout.md) |
+| GitHub Projects | [看板](https://github.com/users/ogas1024/projects/1)按整理Ready、开工Doing、验收后关闭/Done流转。#17/#19/#22及旧发布#27已结束；#9因用户发现跨季漏关联重新打开Doing，待修复版本上线后回读Done；最新状态以远端为准。自动化范围见[接入清单](maintainers/github-rollout.md) |
 
 基础部署的 Bangumi 同步经此前批准的 Mac mini LAN 代理，Mac 离线影响新同步，缓存与历史保留。每次后续发布仍须读取实际运行 image ID 与 revision，不能从最新 main 推断已上线。
 
@@ -31,7 +31,7 @@
 
 PR #7 已将编号文档重组为 product／reference／guides／maintainers，压缩入口与 STATUS，保留历史和路径映射，补上递归文档检查并退出重复阶段标签工作流。原改动与检查见 [维护系统验收](reviews/maintenance-system-2026-10-28.md)。
 
-现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：用户选择功能，Agent 按风险决定独立交付或合批，自动完成实现、验证、PR／CI／合并、按批次发布／NAS部署／线上回验及 Issue／看板收尾；低风险待批提交明确保留位置与交付时机。集操作、资源弹窗及 Emby 关联改进已随 v0.2.0 发布部署，并完成线上回验。审核／辅助反馈 #17／#19／#22 已结束；#9纠正后的媒体库驱动与后台完整扫描已随v0.3.0上线并实际跑通，见上述回验。本轮没有新增看板自动化或后台Agent。
+现行维护方法见 [CONTRIBUTING](../CONTRIBUTING.md)：用户选择功能，Agent 按风险决定独立交付或合批，自动完成实现、验证、PR／CI／合并、按批次发布／NAS部署／线上回验及 Issue／看板收尾；低风险待批提交明确保留位置与交付时机。集操作、资源弹窗及 Emby 关联改进已随 v0.2.0 发布部署，并完成线上回验。审核／辅助反馈 #17／#19／#22 已结束；#9的媒体库驱动后台任务已随v0.3.0上线；多季/分部缺口按本轮用户反馈重新验收，计划见[执行入口](plans/emby-season-matching.md)。本轮没有新增看板自动化或后台Agent。
 
 ## 接下来从哪里选
 

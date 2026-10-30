@@ -16,6 +16,9 @@ TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 REVISION = re.compile(r"[0-9a-f]{40}\Z")
 PLATFORMS = {"linux/amd64", "linux/arm64"}
+# Earlier published inputs remain immutable; the explicit selection policy
+# begins with the first repair release after v0.3.0.
+VERSION_POLICY_SINCE = (0, 3, 1)
 
 
 def require(condition: bool, message: str) -> None:
@@ -25,6 +28,26 @@ def require(condition: bool, message: str) -> None:
 
 def app_version(root: Path) -> str:
     return tomllib.loads((root / "backend/pyproject.toml").read_text())["project"]["version"]
+
+
+def version_selection(plan: dict, root: Path) -> None:
+    current = tuple(map(int, TAG.fullmatch(plan['tag']).groups()))
+    if current < VERSION_POLICY_SINCE:
+        return
+    base = plan.get('base_tag', '')
+    require(isinstance(base, str) and TAG.fullmatch(base) is not None, 'Declare the prior release base_tag')
+    previous = tuple(map(int, TAG.fullmatch(base).groups()))
+    known = [tuple(map(int, TAG.fullmatch(p.stem).groups()))
+        for p in (root / '.github/releases').glob('v*.json') if TAG.fullmatch(p.stem) and p.stem != plan['tag']]
+    require(bool(known) and previous == max(known), 'base_tag must be the latest previous release input')
+    major, minor, patch = previous
+    kind = plan.get('change_type')
+    require(kind in {'fix', 'feature', 'breaking'}, 'Declare fix, feature or breaking')
+    expected = ((major, minor, patch + 1) if kind == 'fix' else
+        (major, minor + 1, 0) if kind == 'feature' or major == 0 else (major + 1, 0, 0))
+    require(current == expected, 'Version increment must match the declared change_type')
+    require(isinstance(plan.get('version_reason'), str) and bool(plan['version_reason'].strip()),
+        'Explain why this batch requires the selected version')
 
 
 def database_head(root: Path) -> str:
@@ -51,6 +74,7 @@ def load_plan(tag: str | None = None, *, root: Path = ROOT) -> dict:
     require(tag == f"v{version}", "Release tag must match backend version")
     plan = json.loads((root / ".github/releases" / f"{tag}.json").read_text())
     require(plan.get("tag") == tag, "Release plan tag mismatch")
+    version_selection(plan, root)
     require(plan.get("data_change") in {"none", "additive", "breaking"}, "Declare the data change category")
     for key in ("migration", "rollback"):
         require(isinstance(plan.get(key), str) and bool(plan[key].strip()), f"Missing {key} explanation")

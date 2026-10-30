@@ -93,7 +93,8 @@ class MediaLibrary:
                     if item is None or tmdb != proposed['tmdb_id']:
                         continue
                     # Recheck names against current Bangumi metadata, not stale local search labels.
-                    accepted_names = {normalized_name(n) for n in search_names(subject)}
+                    accepted_names = {normalized_name(n) for n in (
+                        (subject.name, subject.name_cn) if item.Type == 'Movie' else search_names(subject)) if n}
                     identity = item if item.Type == 'Movie' else (inventory.rows.get(item.SeriesId) if inventory else provider.item(item.SeriesId, libraries))
                     if not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
                         continue
@@ -111,7 +112,13 @@ class MediaLibrary:
                                 chapters = bangumi.episodes(subject.id, collected=False, include_dates=True)
                                 if inventory is not None:
                                     inventory.chapter_rows[subject.id] = chapters
-                        bounds = episode_range(chapters, (inventory or provider).episodes(item.Id), item.IndexNumber)
+                        exact_name = any(normalized_name(n) == normalized_name(title)
+                            for n in (identity.Name, identity.OriginalTitle) if n
+                            for title in (subject.name, subject.name_cn) if title)
+                        regular = [c for c in chapters if c['episode_type'] == 0]
+                        allow_single = exact_name and len(regular) == 1 and same_day(subject.date, regular[0].get('air_date'))
+                        bounds = episode_range(chapters, (inventory or provider).episodes(item.Id),
+                            item.IndexNumber, allow_single=allow_single)
                         if bounds is None:
                             continue
                     matches.append(dict(item_id=item.Id, episode_start=bounds[0], episode_end=bounds[1]))

@@ -241,7 +241,7 @@ def backup_database(source: Path, output: Path, *, allow_older: bool = False) ->
         with readonly(source) as connection, sqlite3.connect(staged) as target:
             connection.backup(target)
             version = check_database(target, allow_older=allow_older)
-        manifest = {'backup_format_version': 1, 'application_version': '0.3.0',
+        manifest = {'backup_format_version': 1, 'application_version': '0.3.1',
                     'database_revision': version, 'created_at': utc_now(),
                     'sha256': file_hash(staged)}
         staged.chmod(0o600)
