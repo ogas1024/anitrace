@@ -1,0 +1,95 @@
+{
+  "case_id": "attack-on-titan-2026-10-30",
+  "subjects": [
+    {
+      "subject_id": 55770,
+      "expect": "preserve",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "1429",
+          "season_number": 1,
+          "episode_start": 1,
+          "episode_end": 25
+        }
+      ]
+    },
+    {
+      "subject_id": 118335,
+      "expect": "match",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "1429",
+          "season_number": 2,
+          "episode_start": 1,
+          "episode_end": 12
+        }
+      ]
+    },
+    {
+      "subject_id": 217300,
+      "expect": "match",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "1429",
+          "season_number": 3,
+          "episode_start": 1,
+          "episode_end": 12
+        }
+      ]
+    },
+    {
+      "subject_id": 263750,
+      "expect": "match",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "1429",
+          "season_number": 3,
+          "episode_start": 13,
+          "episode_end": 22
+        }
+      ]
+    },
+    {
+      "subject_id": 331752,
+      "expect": "match",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "1429",
+          "season_number": 4,
+          "episode_start": 17,
+          "episode_end": 28
+        }
+      ]
+    },
+    {
+      "subject_id": 376739,
+      "expect": "match",
+      "bindings": [
+        {
+          "kind": "season",
+          "tmdb_id": "313024",
+          "season_number": 1,
+          "episode_start": 1,
+          "episode_end": 1
+        }
+      ]
+    },
+    {
+      "subject_id": 285666,
+      "expect": "preserve"
+    },
+    {
+      "subject_id": 415779,
+      "expect": "preserve"
+    },
+    {
+      "subject_id": 110049,
+      "expect": "preserve"
+    }
+  ]
+}
