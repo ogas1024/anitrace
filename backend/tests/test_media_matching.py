@@ -366,3 +366,14 @@ def test_auto_link_requires_authentication_and_strict_input(media_app):
     _, client, _, _ = media_app
     assert client.post('/api/v1/media/auto-link', json={}, headers={'Authorization': ''}).status_code == 401
     assert client.post('/api/v1/media/auto-link', json={'after': 'invalid'}).status_code == 422
+
+
+def test_movie_cannot_use_tv_family_suffix_to_claim_another_movie(media_app):
+    matching_case(media_app, movie=True)
+    def handle(request):
+        assert request.method == 'GET' and request.url.path == '/v0/subjects/123456'
+        return httpx.Response(200, json={'id':123456,'type':2,'name':'Toradora fixture The Final Season',
+            'name_cn':'龙与虎（合成验收） 最终季','date':'2008-10-02','platform':'剧场版'})
+    media_app[0].state.collections.provider.close()
+    media_app[0].state.collections.provider = Bangumi('synthetic','fixture/AniTrace/0.3',transport=httpx.MockTransport(handle))
+    assert auto(media_app)['linked'] == 0

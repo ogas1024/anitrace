@@ -14,7 +14,10 @@
 
 ## 版本与记录归属
 
-- 当前使用 `0.x.y`：修复递增 patch，功能／重大行为变化递增 minor；即使 0.x 也明确标注破坏性变化与迁移要求。版本号不能代替兼容性说明。
+- 版本按交付内容与公开行为选择，不按提交数、Issue数、Agent轮次或代码量选择；只在形成实际发布批次时统一更新应用版本。纯文档、调查、普通提交不发应用版本，同一批已选修复共用一个版本。
+- 修复已有需求的漏场景、错误结果或回归，且API/资料兼容时递增patch，例如本次多季漏关联 `0.3.0 → 0.3.1`；不能把返工或补测试包装成新minor。新增独立用户能力才递增minor并将patch归零。
+- 当前 `0.x` 的不兼容API/导出/资料语义变化递增minor，并明确破坏点、迁移和回退；稳定 `1.x` 以后此类变化递增major。数据库版本独立用Alembic，不能根据迁移数量猜应用版本。此处是本项目对[SemVer](https://semver.org/lang/zh-CN/)开发阶段规则的具体约定，不能只凭“0.x可变化”随意跳号。
+- 从v0.3.1起，发布JSON须包含 `base_tag`、`change_type`（fix/feature/breaking）和具体 `version_reason`。校验器要求基线为最近上一份发布输入、增量与类型匹配且理由非空；准备发布时另核对GitHub实际最近正式Release及线上版本，说明二者差异。历史已发布输入不补写新字段、不重写旧tag/镜像。
 - `.github/releases/vX.Y.Z.json` 与 Markdown 是版本候选的唯一发布输入；不再手工维护第二份 CHANGELOG。已发布版本不改写，修复用新版本。
 - PR 写本次改变；Release 汇总用户可见变化、来源 PR、已知限制、数据／配置与恢复计划。自动生成 release notes 可辅助汇总，不能省略迁移说明。
 - Release manifest 绑定源码、镜像 digest、迁移和导出版本；实际部署记录属于 Homelab，AniTrace 的 STATUS 只保留摘要和可追溯入口。
@@ -27,7 +30,7 @@
 普通提交只运行源码 CI，不构建／发布双架构镜像。准备发布时：
 
 1. Agent 更新应用版本：backend pyproject 与 uv.lock、frontend package.json、OpenAPI 和备份 manifest 的 application_version。按当前 Issue／工作计划更新受影响验收，不冻结旧模型。
-2. 新建 `.github/releases/vX.Y.Z.json` 与同名 Markdown。填写当前迁移 head、导出版本、`none/additive/breaking` 数据变化、迁移与恢复说明；JSON 无凭据、用户数据或服务器路径。
+2. 新建 `.github/releases/vX.Y.Z.json` 与同名 Markdown。填写上一正式发布、变化类型与版本选择理由、当前迁移 head、导出版本、`none/additive/breaking` 数据变化、迁移与恢复说明；JSON 无凭据、用户数据或服务器路径。
 3. `scripts/release_metadata.py` 核对版本、Schema、迁移 head 和说明。它拒绝不合法版本和混合来源的镜像回执；不对运行数据库做迁移。
 4. 将经过检查的候选按默认源码交付流程送到 main；选定发布目标后由 Agent 运行 **Prepare release**，选择 main 与版本号：`gh workflow run release.yml --ref main -f tag=vX.Y.Z`。该操作上传镜像并创建草稿；它拒绝非 main 分支、已有 Git tag 和已有镜像版本，不自动推 `latest`。
 5. 源码检查通过后，在 GitHub 的两种原生 Linux runner 分别构建，只以 digest 上传候选；从 GHCR 拉取**同一个摘要**，运行既有合成容器验收（初始化、认证／HTTPS、重启、v2 资料、WAL 备份／恢复、旧库迁移与失败退出）。

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.release_metadata import load_plan, load_receipts, receipt
+from scripts.release_metadata import load_plan, load_receipts, receipt, version_selection
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -15,6 +15,24 @@ class ReleaseMetadataTests(unittest.TestCase):
 
     def test_current_release_matches_app_schema_and_migration(self):
         self.assertTrue(self.plan["tag"].startswith("v"))
+
+    def test_version_choice_requires_base_reason_and_matching_increment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / '.github/releases').mkdir(parents=True)
+            (root / '.github/releases/v0.3.0.json').write_text('{}')
+            plan = dict(tag='v0.3.1', base_tag='v0.3.0', change_type='fix', version_reason='Repair missed seasons')
+            version_selection(plan, root)
+            invalid = [dict(plan,tag='v0.4.0'),dict(plan,base_tag='v0.2.0'),dict(plan,version_reason=''),
+                dict(plan,change_type='feature'),dict(plan,base_tag='../../private')]
+            invalid += [{k:v for k,v in plan.items() if k != key} for key in ('base_tag','change_type','version_reason')]
+            for candidate in invalid:
+                with self.subTest(candidate=candidate),self.assertRaises(ValueError):
+                    version_selection(candidate,root)
+            version_selection(dict(plan,tag='v0.4.0',change_type='feature'),root)
+            version_selection(dict(plan,tag='v0.4.0',change_type='breaking'),root)
+            (root / '.github/releases/v0.3.0.json').rename(root / '.github/releases/v1.2.3.json')
+            version_selection(dict(plan,tag='v2.0.0',base_tag='v1.2.3',change_type='breaking'),root)
 
     def test_invalid_or_mismatched_tags_cannot_select_other_files(self):
         for tag in ("../../secrets", "v0.1.0\nmalicious=value", "$(id)", "v999.0.0", "v00.1.0"):

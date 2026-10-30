@@ -8,16 +8,32 @@ import unicodedata
 
 
 def normalized_name(value):
-    return ''.join(unicodedata.normalize('NFKC', value).casefold().split())
+    return ''.join(c for c in unicodedata.normalize('NFKC', value).casefold()
+        if not c.isspace() and not unicodedata.category(c).startswith('P'))
+
+
+# Strip only explicit season/cour descriptors, repeatedly from the end. Never
+# equate an ordinal in a Bangumi title with an Emby season number.
+SEASON_SUFFIX = re.compile(r'''\s*[（(]?\s*(?:
+    第[一二三四五六七八九十百0-9]+[季期部]
+    |(?:the\s+)?final\s+season
+    |(?:season|part)\s*[.．]?\s*(?:[0-9]+|[IVX]+)
+    |[0-9]+(?:st|nd|rd|th)\s+season
+    |最[终終][季章]|完[结結][篇編]|[前后後上下][篇編]
+    )\s*[）)]?\s*$''', re.I | re.X)
 
 
 def search_names(work):
     names = list(dict.fromkeys(n.strip()[:200] for n in (work.name_cn, work.name) if n.strip()))
-    # Only remove an explicit season/cour suffix, retaining the original query.
+    # Keep original identities as well as every explicit family-name variant.
     for name in list(names):
-        base = re.sub(r'\s*(?:第[一二三四五六七八九十0-9]+[季期]|(?:season|part)\s*\d+)\s*$', '', name, flags=re.I).strip()
-        if base and base != name and base not in names:
-            names.append(base)
+        while True:
+            base = SEASON_SUFFIX.sub('', name).strip()
+            if not base or base == name:
+                break
+            if base not in names:
+                names.append(base)
+            name = base
     return names
 
 
@@ -37,20 +53,27 @@ def ranges_overlap(left_start, left_end, right_start, right_end):
     return left_start is None or right_start is None or max(left_start, right_start) <= min(left_end, right_end)
 
 
-def episode_range(chapters, episodes, season):
+def episode_range(chapters, episodes, season, *, allow_single=False):
     """Require all regular chapters, distinct dates, contiguous exact numbering.
 
     A larger TMDB season may contain one Bangumi cour: persist only that range.
     Missing episodes, merged files, SP, repeated/unknown dates stay manual.
     """
     regular = sorted((c for c in chapters if c['episode_type'] == 0), key=lambda c: c['sort'])
-    if len(regular) < 2 or [c['sort'] for c in regular] != list(range(1, len(regular) + 1)):
+    if not regular or (len(regular) == 1 and not allow_single):
+        return None
+    first = regular[0]['sort']
+    if first < 1 or first != int(first) or [c['sort'] for c in regular] != list(range(int(first), int(first) + len(regular))):
         return None
     if len({day(c.get('air_date')) for c in regular}) != len(regular) or any(day(c.get('air_date')) is None for c in regular):
         return None
     # Missing numbering, virtual placeholders and merged files cannot establish a complete match.
     rows = [ep for ep in episodes if ep.actual is True and ep.ParentIndexNumber == season and ep.IndexNumber is not None
         and ep.IndexNumber > 0 and ep.IndexNumberEnd in {None, ep.IndexNumber}]
+    # A one-episode TV special can only represent a complete, separately named
+    # season with one physical episode; never extract one date from a long cour.
+    if len(regular) == 1 and (len(episodes) != 1 or len(rows) != 1):
+        return None
     chosen = []
     for chapter in regular:
         matches = [ep for ep in rows if same_day(chapter['air_date'], ep.PremiereDate)]
