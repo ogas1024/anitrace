@@ -8,7 +8,8 @@
 2. 从 [文档地图](docs/README.md) 只读本任务相关契约与代码。首次接手加读 [产品](docs/product/overview.md)；修改工作方式时读 [开发规范](docs/maintainers/development.md) 和 [Git 工作流](docs/maintainers/git.md)。
 3. 以用户本轮目标／明确选择的 Issue 确定范围；非平凡任务写简短验收目标，再执行。记录、[整理／编排](docs/maintainers/github.md#从原话到可实施的-issue)、实施分别按用户意图处理；整理保留原话、明确建议验收和依赖，等待用户按意愿／额度选择实施。不按历史编号、推荐顺序、标签或看板自动开工。
    看板同步是对应步骤的完成条件：整理并同步后，可选择的 Issue 放 Ready；选定并开工的 Issue 在实施前放 Doing 并回读确认。本地完成但待 PR／验收仍留 Doing；受权限限制或用户要求不写远端时明确报告未同步，详见 [状态同步](docs/maintainers/github.md#状态同步是执行步骤)。
-4. 默认顺序工作；多 Agent 须有明确授权。不要搜索、恢复或复用 `.recovery/`。
+4. 媒体自动关联的调查、修复和验收先按[媒体关联排查流程](docs/maintainers/media-linking.md)定位失败阶段；禁止作品名/ID特判，以外部案例和小范围副本验证，不凭单个作品通过宣称完全通用。
+5. 默认顺序工作；多 Agent 须有明确授权。不要搜索、恢复或复用 `.recovery/`。
 
 ## 不可漏掉的产品与工程边界
 

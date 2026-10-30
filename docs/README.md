@@ -22,6 +22,7 @@
 
 | 任务 | 文档 |
 |---|---|
+| Emby自动关联调查、通用边界与案例验收 | [媒体关联排查流程](maintainers/media-linking.md) |
 | Agent 如何完成一个目标 | [开发规范](maintainers/development.md) |
 | 分支、签名提交、PR 和撤回 | [Git 工作流](maintainers/git.md) |
 | 反馈、Projects、CI、依赖维护 | [GitHub 工作流](maintainers/github.md) |
