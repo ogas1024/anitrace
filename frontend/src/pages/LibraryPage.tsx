@@ -2,7 +2,7 @@ import { Button } from '../components/ui/Button'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { getDemoCatalog, getDemoRecommendations } from '../api/demoLibrary'
+import { collectionSortOptions, getDemoCatalog, getDemoRecommendations } from '../api/demoLibrary'
 import { getLibrary, searchWorks, getRecommendations } from '../api/collections'
 import { isDemoMode } from '../api/mode'
 import { integrationsQuery } from '../api/integrations'
@@ -47,7 +47,8 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   const initialized = isDemoMode || Boolean(bangumi?.last_success_at || bangumi?.has_collection_snapshot)
   const showScores = isDemoMode ? demoScores : preferences.data?.show_ratings ?? false
   const saveScores = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}), onSuccess: value => cache.setQueryData(['preferences'], value), retry: false})
-  const filters = {status: search ? undefined : status, q, media, offset}
+  const sort = collectionSortOptions.find(option => option.value === params.get('sort'))?.value ?? 'default'
+  const filters = {sort: search ? undefined : sort, status: search ? undefined : status, q, media, offset}
   const catalog = isDemoMode ? 'demo-catalog' : 'catalog'
   const query = useQuery({queryKey: [catalog, search ? 'search' : 'library', filters], queryFn: ({signal}) => isDemoMode ? getDemoCatalog(filters, signal) : search ? searchWorks(q, offset, signal) : getLibrary(filters, signal),
     enabled: search ? Boolean(q) : validStatus && initialized, retry: false, refetchOnWindowFocus: false})
@@ -59,6 +60,11 @@ export function LibraryPage({search = false}: {search?: boolean}) {
     next.delete('offset')
     for (const [key, value] of Object.entries(values)) value ? next.set(key, value) : next.delete(key)
     setParams(next)
+  }
+  function changeCategory(value: string) {
+    const next = new URLSearchParams(params)
+    next.delete('offset')
+    navigate({pathname: `/library/${value}`, search: next.toString()})
   }
   function toggleScores() {
     if (!isDemoMode) { saveScores.mutate(!showScores); return }
@@ -76,8 +82,10 @@ export function LibraryPage({search = false}: {search?: boolean}) {
         {([['all', '全部'], ['present', '已入库'], ['absent', '未入库']] as const).map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
       </ToggleGroup>}
       <div className="library-tools">
+        {!search && <Select aria-label="收藏排序" className="ui-select-quiet" value={sort} options={collectionSortOptions}
+          onValueChange={value => updateParams({sort: value === 'default' ? '' : value})} />}
         <button className={`score-toggle ${showScores ? 'is-active' : ''}`} aria-label="显示评分与排名" aria-pressed={showScores} disabled={saveScores.isPending || (!isDemoMode && !preferences.data)} onClick={toggleScores}><Icon name="star" size={15} /><span>评分</span></button>
-        {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><Select id="collection-category" className="ui-select-quiet" value={status} options={collectionOptions} onValueChange={value => navigate(`/library/${value}`)} /></>}
+        {!search && <><label className="sr-only" htmlFor="collection-category">收藏分类</label><Select id="collection-category" className="ui-select-quiet" value={status} options={collectionOptions} onValueChange={changeCategory} /></>}
       </div>
     </div>
     {isDemoMode && <p className="library-demo-note">本地示范 · 公开条目与海报，收藏和入库状态为演示数据{search ? '；仅搜索这 21 条示范作品。' : '。'}</p>}

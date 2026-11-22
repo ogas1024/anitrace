@@ -9,6 +9,8 @@ from app.resources.tags import ResourceTags
 
 CollectionStatus = Literal["wish", "watching", "completed", "on_hold", "dropped"]
 
+CollectionSort = Literal["default", "score_desc", "score_asc", "name_asc", "name_desc", "updated_asc", "updated_desc"]
+
 
 class ResourceInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)

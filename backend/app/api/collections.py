@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import get_session
 from app.api.errors import ErrorResponse
 from app.api.foundation import OperationResult, operation_result
-from app.api.schemas import CollectionStatus, WorkCard, WorkDetail, WorkPageResult
+from app.api.schemas import CollectionSort, CollectionStatus, WorkCard, WorkDetail, WorkPageResult
 from app.auth.dependencies import require_auth
 from app.db.models import CollectionSnapshot, Operation, Work
 from app.services.bangumi import card, page
@@ -41,9 +41,9 @@ class EmptyInput(BaseModel):
 @router.get('/collections', response_model=WorkPageResult, operation_id='getCollections')
 def get_collections(status: CollectionStatus, q: Annotated[str, Query(max_length=200)] = '',
                     media: Literal['all', 'present', 'absent'] = 'all', limit: Annotated[int, Query(ge=1, le=100)] = 24,
-                    offset: Annotated[int, Query(ge=0)] = 0, session=Depends(get_session)):
+                    offset: Annotated[int, Query(ge=0)] = 0, sort: CollectionSort = 'default', session=Depends(get_session)):
     """只读本地完整收藏快照；筛选先于分页。"""
-    return page(session, status, q, media, limit, offset)
+    return page(session, status, q, media, limit, offset, sort)
 
 
 @router.get('/recommendations', response_model=Recommendations, operation_id='getRecommendations')

@@ -41,6 +41,7 @@ class CollectionSnapshot(Base):
     revision: Mapped[int] = mapped_column(Integer)
     missing_runs: Mapped[int] = mapped_column(Integer)
     confirmed_at: Mapped[str | None] = mapped_column(String(40))
+    bangumi_updated_at: Mapped[str | None] = mapped_column(String(40))
     first_collected_locally_at: Mapped[str | None] = mapped_column(String(40))
     history_hint: Mapped[str | None] = mapped_column(String(40))
 

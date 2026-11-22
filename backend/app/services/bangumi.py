@@ -53,7 +53,7 @@ def cache_subject(session, subject: Subject, *, full=False):
     return work
 
 
-def apply_snapshot(row, status, *, explicit=False, reconcile_history=True):
+def apply_snapshot(row, status, *, updated_at=None, explicit=False, reconcile_history=True):
     from sqlalchemy.orm import object_session
     from app.services.history import reconcile_run
     if row.status == 'completed' and status == 'watching':
@@ -66,18 +66,33 @@ def apply_snapshot(row, status, *, explicit=False, reconcile_history=True):
     if explicit or (row.present, row.status) != (present, status):
         row.revision += 1
     row.present, row.status, row.confirmed_at = present, status, utc_now()
+    row.bangumi_updated_at = updated_at
     row.missing_runs = 0
     if present and row.first_collected_locally_at is None:
         row.first_collected_locally_at = utc_now()
 
 
-def page(session, status, q, media, limit, offset):
+def collection_order(sort):
+    if sort == 'default':
+        return CollectionSnapshot.first_collected_locally_at.desc(), Work.id
+    field, direction = sort.split('_')
+    columns = {
+        'updated': CollectionSnapshot.bangumi_updated_at,
+        'score': Work.score,
+        'name': func.nullif(func.coalesce(func.nullif(Work.name_cn, ''), Work.name), '').collate('NOCASE'),
+    }
+    column = columns[field]
+    ordered = column.asc() if direction == 'asc' else column.desc()
+    return ordered.nulls_last(), Work.bangumi_subject_id.asc()
+
+
+def page(session, status, q, media, limit, offset, sort='default'):
     criteria = [CollectionSnapshot.present.is_(True), CollectionSnapshot.status == status]
     if q:
         criteria.append(Work.name.contains(q, autoescape=True) | Work.name_cn.contains(q, autoescape=True))
 
     stmt = select(Work.id).join(CollectionSnapshot).where(*criteria)
-    ordered = stmt.order_by(CollectionSnapshot.first_collected_locally_at.desc(), Work.id)
+    ordered = stmt.order_by(*collection_order(sort))
     if media == 'all':
         total = session.scalar(select(func.count()).select_from(stmt.subquery()))
         ids = session.scalars(ordered.limit(limit).offset(offset)).all()
@@ -212,7 +227,7 @@ class Collections:
                     for item in rows.values():
                         work = cache_subject(session, item.subject)
                         found.add(work.id)
-                        apply_snapshot(session.get(CollectionSnapshot, work.id), item.status)
+                        apply_snapshot(session.get(CollectionSnapshot, work.id), item.status, updated_at=item.updated_at)
                     for row in session.scalars(select(CollectionSnapshot).where(CollectionSnapshot.present.is_(True))):
                         if row.work_id not in found:
                             row.missing_runs += 1
@@ -285,11 +300,11 @@ class Collections:
         from app.api.foundation import operation_result
         return 202, operation_result(operation, session).model_dump(mode='json')
 
-    def finish(self, operation_id, *, status=None, error=None, uncertain=False, explicit=False):
+    def finish(self, operation_id, *, status=None, updated_at=None, error=None, uncertain=False, explicit=False):
         with self.database.sessions() as session:
             operation = session.get(Operation, operation_id)
             if status is not None or (error is None and not uncertain):
-                apply_snapshot(session.get(CollectionSnapshot, operation.work_id), status, explicit=explicit)
+                apply_snapshot(session.get(CollectionSnapshot, operation.work_id), status, updated_at=updated_at, explicit=explicit)
             operation.state = 'uncertain' if uncertain else 'failed' if error else 'succeeded'
             operation.finished_at = None if uncertain else utc_now()
             operation.error_code = error.code if error else None
@@ -381,10 +396,10 @@ class Collections:
                         self.finish(operation.id, error=ApiError(409, 'STATE_CHANGED', '完整同步未确认目标收藏，请刷新后重新选择。'))
                     continue  # A single 404 without a complete baseline does not prove absence.
                 if remote.status == operation.target_status:
-                    self.finish(operation.id, status=remote.status, explicit=True)
+                    self.finish(operation.id, status=remote.status, updated_at=remote.updated_at, explicit=True)
                 else:
                     with self.database.sessions() as session:
-                        apply_snapshot(session.get(CollectionSnapshot, operation.work_id), remote.status)
+                        apply_snapshot(session.get(CollectionSnapshot, operation.work_id), remote.status, updated_at=remote.updated_at)
                         session.commit()
                     self.finish(operation.id, error=ApiError(409, 'STATE_CHANGED', '远端状态未确认为目标，请刷新后重新选择。'))
             except ApiError:
