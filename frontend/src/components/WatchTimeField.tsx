@@ -1,6 +1,6 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
-import { Icon } from './Icon'
 import { Input } from './ui/Input'
 import { useId } from 'react'
 import type { WatchTime } from '../api/historyTypes'
@@ -18,7 +18,7 @@ export function WatchTimeField({value, onChange, disabled = false}: {value: Watc
     else onChange({precision: next, value: (date + '-01-01').slice(0, {day: 10, month: 7, year: 4}[next]), timezone: zone})
   }
   const exactLocal = value.precision === 'exact' ? `${localDate(new Date(value.value))}T${String(new Date(value.value).getHours()).padStart(2, '0')}:${String(new Date(value.value).getMinutes()).padStart(2, '0')}` : ''
-  return <details className="watch-time-field"><summary><span>观看时间</span><strong>{timeLabel(value)}</strong><Icon name="down" size={15} /></summary><div className="watch-time-options">
+  return <details className="watch-time-field"><DisclosureSummary><span>观看时间</span><strong>{timeLabel(value)}</strong></DisclosureSummary><div className="watch-time-options">
     <div className="history-shortcuts"><Button type="button" variant="link" className="text-button" onClick={() => onChange(nowTime())}>现在</Button><Button type="button" variant="link" className="text-button" onClick={() => onChange(todayTime())}>今天</Button><Button type="button" variant="link" className="text-button" onClick={() => {const d = new Date(); d.setDate(d.getDate() - 1); onChange({precision: 'day', value: localDate(d), timezone: browserZone()})}}>昨晚（日期）</Button></div>
     <label htmlFor={`${id}-precision`}>时间精度</label>
     <Select disabled={disabled} id={`${id}-precision`} value={value.precision} onValueChange={next => precision(next as WatchTime['precision'])}
@@ -33,6 +33,6 @@ export function WatchTimeField({value, onChange, disabled = false}: {value: Watc
       }} />
     </label>}
 
-    <details className="watch-time-zone"><summary>时区与说明</summary>    {value.precision !== 'unknown' && value.precision !== 'exact' && <label>日期所在时区<Input required value={zone} onChange={e => onChange({...value, timezone: e.target.value})} /></label>}<p className="muted">{value.precision === 'unknown' ? '不会以今天代填，也不进入最近记录或年度日期筛选。' : '补录保留所选精度；录入时间不会代替实际观看时间。'}</p></details></div>
+    <details className="watch-time-zone"><DisclosureSummary>时区与说明</DisclosureSummary>    {value.precision !== 'unknown' && value.precision !== 'exact' && <label>日期所在时区<Input required value={zone} onChange={e => onChange({...value, timezone: e.target.value})} /></label>}<p className="muted">{value.precision === 'unknown' ? '不会以今天代填，也不进入最近记录或年度日期筛选。' : '补录保留所选精度；录入时间不会代替实际观看时间。'}</p></details></div>
   </details>
 }

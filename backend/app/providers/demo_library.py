@@ -7,17 +7,18 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated, Literal
 
 from app.api.dependencies import get_session
 from app.api.errors import ApiError, ErrorResponse
-from app.api.schemas import CollectionStatus, ExternalLink, Media, WorkCard, WorkDetail, WorkPageResult
+from app.api.schemas import CollectionSort, CollectionStatus, ExternalLink, Media, WorkCard, WorkDetail, WorkPageResult
 from app.auth.dependencies import require_auth
 from app.db.models import CollectionSnapshot, Work
 from app.providers.demo import DEMO_WORK_ID
+from app.services.bangumi import collection_order
 from app.services.resources import get_work, utc_now
 
 PRIORITY = [400602, 328609, 27364, 259, 9717, 10440, 115908, 110467, 317613, 253, 265, 1428]
@@ -48,6 +49,7 @@ def seed_catalog(session: Session) -> None:
             status = 'watching' if index < 12 else 'wish' if index < 17 else 'completed' if index < 19 else None
             session.add(CollectionSnapshot(work_id=identity, present=status is not None, status=status,
                         revision=0, missing_runs=0, confirmed_at=None,
+                        bangumi_updated_at=f'2026-10-{25-index:02d}T07:00:00.000000+00:00' if status else None,
                         first_collected_locally_at=utc_now() if status else None))
 
 
@@ -68,13 +70,17 @@ def read_demo_work(session: Session, identity: str) -> WorkDetail:
     return work
 
 
-def select_cards(session: Session, status: str | None, q: str, media: str) -> list[WorkCard]:
+def select_cards(session: Session, status: str | None, q: str, media: str, sort: CollectionSort = 'default') -> list[WorkCard]:
     cards = []
     # Explicitly bounded demo catalog. P1/P3 replace this with paginated provider/cache queries.
-    for row in catalog():
-        if session.get(Work, work_id(row['subject_id'])) is None:
+    ids = [work_id(row['subject_id']) for row in catalog()]
+    if sort != 'default':
+        ids = session.scalars(select(Work.id).join(CollectionSnapshot)
+                              .where(Work.id.in_(ids)).order_by(*collection_order(sort))).all()
+    for identity in ids:
+        if session.get(Work, identity) is None:
             continue
-        work = read_demo_work(session, work_id(row['subject_id']))
+        work = read_demo_work(session, identity)
         if status and work.collection.status != status:
             continue
         if q.casefold() not in (work.title + ' ' + work.original_title).casefold():
@@ -110,7 +116,7 @@ def replace_demo_collection(identity: UUID, value: DemoCollectionInput, session:
     result = session.execute(update(CollectionSnapshot).where(
         CollectionSnapshot.work_id == identity, CollectionSnapshot.revision == value.expected_revision,
     ).values(present=True, status=value.status, revision=value.expected_revision + 1,
-             first_collected_locally_at=row.first_collected_locally_at or utc_now()))
+             bangumi_updated_at=utc_now(), first_collected_locally_at=row.first_collected_locally_at or utc_now()))
     if result.rowcount != 1:
         session.rollback()
         raise ApiError(409, 'REVISION_CONFLICT', '状态已在其他页面改变，请刷新后重试。')
@@ -121,9 +127,10 @@ def replace_demo_collection(identity: UUID, value: DemoCollectionInput, session:
 @router.get('/catalog', response_model=WorkPageResult, operation_id='getDemoCatalog')
 def list_catalog(session: DbSession, status: CollectionStatus | None = None,
                  q: str = Query(default='', max_length=200), media: Literal['all', 'present', 'absent'] = 'all',
-                 limit: int = Query(default=24, ge=1, le=100), offset: int = Query(default=0, ge=0)):
+                 limit: int = Query(default=24, ge=1, le=100), offset: int = Query(default=0, ge=0),
+                 sort: CollectionSort = 'default'):
     """Demo only: public subject fixtures with invented collection/media states; no upstream calls."""
-    cards = select_cards(session, status, q.strip(), media)
+    cards = select_cards(session, status, q.strip(), media, sort)
     return WorkPageResult(items=cards[offset:offset + limit], total=len(cards), limit=limit, offset=offset)
 
 

@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,7 +39,7 @@ export function MediaLinker({configured}: {configured: boolean}) {
   const count = Object.values(choices).filter(Boolean).length
   const busy = load.isPending || save.isPending || active
   return <details className="emby-disclosure media-linker" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary><Icon name="link" /><span><strong>自动关联媒体</strong><small>从媒体库匹配收藏，一次扫描完成，歧义再确认</small></span><Icon name="down" /></summary>
+    <DisclosureSummary><Icon name="link" /><span><strong>自动关联媒体</strong><small>从媒体库匹配收藏，一次扫描完成，歧义再确认</small></span></DisclosureSummary>
     {open && <div className="emby-disclosure-body">
       <p className="subtle">从 Emby 现有电影与系列匹配已收藏的 Bangumi 条目。明确的自动关联，歧义留待确认；已有关系保持不变，观看历史不会自动导入。</p>
       <div className="emby-actions"><Button variant="secondary" disabled={!configured || busy} onClick={() => load.mutate()}>{active || load.isPending ? '正在扫描并关联…' : job ? '重新扫描媒体库' : '扫描媒体库并自动关联'}</Button></div>

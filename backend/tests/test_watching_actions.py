@@ -415,7 +415,7 @@ def test_success_then_local_interrupt_recovers_readonly(watching,monkeypatch):
     app,client,work_id,up=watching
     original=app.state.collections.watching.finish; broken=[True]
     def interrupted(*args,**kwargs):
-        if broken[0] and kwargs.get('confirmed_status'):
+        if broken[0] and kwargs.get('confirmed_collection'):
             broken[0]=False
             raise RuntimeError('synthetic local interruption')
         return original(*args,**kwargs)

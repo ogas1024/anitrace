@@ -61,6 +61,7 @@ function readResult(value: unknown): Confirmed | Operation {
 
 export function getLibrary(filters: LibraryFilters, signal: AbortSignal) {
   const params = new URLSearchParams({status: filters.status ?? 'watching', q: filters.q, media: filters.media, limit: '24', offset: String(filters.offset)})
+  if (filters.sort) params.set('sort', filters.sort)
   return requestJson<WorkPageResult>(`/collections?${params}`, {signal})
 }
 export function searchWorks(q: string, offset: number, signal: AbortSignal) {

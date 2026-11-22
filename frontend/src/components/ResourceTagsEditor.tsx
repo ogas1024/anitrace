@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Select } from './ui/Select'
 import { Input } from './ui/Input'
 import { Checkbox } from './ui/Checkbox'
@@ -25,7 +26,7 @@ export function ResourceTagsEditor({tags, onChange, disabled}: {
     onChange({...tags, [key]: value})
   }
   return <details className="tag-adjustments">
-    <summary>调整标签 <span className="optional">可留空</span></summary>
+    <DisclosureSummary>调整标签 <span className="optional">可留空</span></DisclosureSummary>
     <fieldset disabled={disabled}>
       <label htmlFor="release-groups">发布组 <span className="optional">多个用逗号分隔</span></label>
       <Input id="release-groups" value={tags.release_groups.join(',')} maxLength={808}

@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Button } from './ui/Button'
 import { Checkbox } from './ui/Checkbox'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -53,7 +54,7 @@ export function QuickWatchDialog({work, target, onClose}: {work: WorkDetail; tar
     {undo ? <EpisodeUndoPanel workId={work.id} target={target} sync={sync} mutation={mutation} onClose={finishUndo} /> : <>
       {!saved && <fieldset disabled={mutation.busy || Boolean(mutation.pending)} aria-busy={mutation.busy}>
         <div className="episode-quick-actions"><Button variant="menu" disabled={done} onClick={() => {void submit()}}><Icon name={mutation.busy && action === 'episode' ? 'loading' : 'check'} className={mutation.busy && action === 'episode' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'episode' ? '正在记录…' : done ? '已看过' : '看完这集'}</Button><Button variant="menu" onClick={() => {void submit(true)}}><Icon name={mutation.busy && action === 'progress' ? 'loading' : 'bookmark'} className={mutation.busy && action === 'progress' ? 'history-spinner' : undefined} size={18} />{mutation.busy && action === 'progress' ? '正在标记…' : '已经看到这里'}</Button></div>
-        <details className="quick-options"><summary><span>记录选项</span><Icon name="down" size={14} /></summary>
+        <details className="quick-options"><DisclosureSummary><span>记录选项</span></DisclosureSummary>
           <WatchTimeField disabled={mutation.busy || Boolean(mutation.pending)} value={time} onChange={setTime} />
           <label className="history-checkbox"><Checkbox checked={sync} disabled={mutation.busy || Boolean(mutation.pending) || !target.canSync} onCheckedChange={setSync} />同步所标记集数的 Bangumi 已看状态</label>
           <p>“看到这里”将本集及之前漏记的{target.episode.episode_type === 0 ? '正篇' : '同类章节'}统一记为所选时间；已有明确日期保留。</p>

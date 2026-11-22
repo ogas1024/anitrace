@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Button } from './ui/Button'
 import { Input, Textarea } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
@@ -48,6 +49,7 @@ export function ResourceEditor({ work, dialogRef }: {
   })
   const dirty = JSON.stringify(value) !== JSON.stringify(resourceInput(work.resource))
   const savedUrl = work.resource.source_url
+  const savedTitle = work.resource.source_title?.trim()
   const domain = savedUrl ? new URL(savedUrl).hostname : null
 
   function close() {
@@ -113,13 +115,16 @@ export function ResourceEditor({ work, dialogRef }: {
       <span className="resource-symbol"><Icon name="link" size={23} /></span>
       <div className="resource-description">
         {savedUrl
-          ? <a className="source-link" href={savedUrl} target="_blank" rel="noopener noreferrer">{domain}<Icon name="arrow" size={16} /></a>
+          ? <a className="source-link" href={savedUrl} target="_blank" rel="noopener noreferrer">
+              <span>{savedTitle || domain}</span><Icon name="arrow" size={16} />
+            </a>
           : <h3>还没有记录来源</h3>}
-        <p className="muted">{savedUrl ? '当前版本的发布帖或资源页' : '把选中的版本留在这里，下次就不用重新找。'}</p>
+        {savedUrl && savedTitle && <p className="muted source-domain">{domain}</p>}
+        {!savedUrl && <p className="muted">把选中的版本留在这里，下次就不用重新找。</p>}
       </div>
     </div>
     <TagChips tags={work.resource.tags} />
-    {work.resource.source_title && <details className="saved-title"><summary>查看原始标题</summary><p>{work.resource.source_title}</p></details>}
+    {work.resource.source_title && <details className="saved-title"><DisclosureSummary>查看原始标题</DisclosureSummary><p>{work.resource.source_title}</p></details>}
     {work.resource.note && <p className="saved-note">{work.resource.note}</p>}
     <div className="resource-footnote">
       <span>{dirty ? '有未保存的草稿' : '只保留当前版本'}</span>

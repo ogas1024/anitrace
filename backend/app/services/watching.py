@@ -217,9 +217,9 @@ class WatchingActions:
         if actual != intent.remote_before:
             from app.services.bangumi import apply_snapshot
             with self.database.sessions.begin() as session:
-                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), actual)
+                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), actual, updated_at=remote.updated_at if remote else None)
             raise ApiError(409, 'STATE_CHANGED', 'Bangumi 状态已变化，请刷新后重新选择。')
-        return provider, identity, subject_id, actual
+        return provider, identity, subject_id, remote
 
     def execute(self, intent_id):
         transmitted = False
@@ -231,9 +231,10 @@ class WatchingActions:
                     history.revision(session.get(EpisodeSnapshot, intent.work_id),
                         intent.payload['expected_episode_revision'])
             with self.budget() as deadline:
-                provider, identity, subject_id, actual = self.preflight(intent, deadline)
+                provider, identity, subject_id, remote = self.preflight(intent, deadline)
+                actual = remote.status if remote else None
                 if intent.kind == 'episode_write':
-                    return self.execute_episodes(intent, provider, identity, subject_id, actual, deadline)
+                    return self.execute_episodes(intent, provider, identity, subject_id, remote, deadline)
                 target = target_status(intent.payload)
                 if actual != target:
                     transmitted = True
@@ -245,7 +246,7 @@ class WatchingActions:
                     remote = provider.collection(identity.username, subject_id, deadline=deadline)
                     if remote is None or remote.status != target:
                         raise ProviderError(uncertain=True)
-                return self.finish(intent_id, confirmed_status=target)
+                return self.finish(intent_id, confirmed_collection=remote)
         except ApiError as error:
             uncertain = transmitted or getattr(error, 'uncertain', False)
             results = None
@@ -303,7 +304,7 @@ class WatchingActions:
             return [dict(row, state='failed', error_code=code)
                     for row in session.get(WatchIntent, intent_id).episode_results]
 
-    def finish(self, intent_id, *, confirmed_status=None, error=None, uncertain=False, episode_results=None):
+    def finish(self, intent_id, *, confirmed_collection=None, error=None, uncertain=False, episode_results=None):
         from app.services.bangumi import apply_snapshot
         with self.database.sessions() as session:
             session.execute(text('BEGIN IMMEDIATE'))
@@ -314,8 +315,9 @@ class WatchingActions:
             if state_change and accepted and intent.local_result == 'pending':
                 from app.services import watching_state
                 watching_state.apply(session, intent)
-            if confirmed_status is not None:
-                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), confirmed_status,
+            if confirmed_collection is not None:
+                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), confirmed_collection.status,
+                    updated_at=confirmed_collection.updated_at,
                     explicit=state_change and accepted, reconcile_history=not (state_change and accepted))
                 if state_change and accepted:
                     session.get(CollectionSnapshot, intent.work_id).history_hint = None
@@ -477,8 +479,8 @@ class WatchingActions:
         finally:
             self.collections.lock.release()
 
-    def execute_episodes(self, intent, provider, identity, subject_id, actual, deadline):
-        if actual is None:
+    def execute_episodes(self, intent, provider, identity, subject_id, remote, deadline):
+        if remote is None:
             raise ApiError(409, 'SYNC_REQUIRED', '作品尚未收藏，章节写回不可用。')
         with self.database.sessions() as session:
             if session.get(ProviderState, 'bangumi').episode_writes_blocked:
@@ -498,7 +500,7 @@ class WatchingActions:
         with self.database.sessions.begin() as session:
             session.get(WatchIntent, intent.id).episode_results = results
         if not diff:
-            return self.finish(intent.id, confirmed_status=actual, episode_results=results)
+            return self.finish(intent.id, confirmed_collection=remote, episode_results=results)
         for offset in range(0, len(diff), 100):
             batch = diff[offset:offset + 100]
             results = [dict(row, state='uncertain', error_code=None) if row['episode_id'] in batch else row for row in results]
@@ -529,7 +531,7 @@ class WatchingActions:
             with self.database.sessions.begin() as session:
                 session.get(ProviderState, 'bangumi').episode_writes_blocked = True
                 session.get(WatchIntent, intent.id).episode_side_effect = True
-                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), remote.status)
+                apply_snapshot(session.get(CollectionSnapshot, intent.work_id), remote.status, updated_at=remote.updated_at)
         rows = self.refresh_locked(intent.work_id, deadline=deadline, verify_identity=False)
         by_id = {row['episode_id']: row for row in rows}
         with self.database.sessions() as session:
@@ -550,7 +552,7 @@ class WatchingActions:
         pending = any(row['state'] == 'uncertain' for row in results)
         failed = any(row['state'] == 'failed' for row in results)
         error = ApiError(409, 'STATE_CHANGED', '部分章节未确认为目标，请读取逐集结果。') if failed else None
-        return self.finish(intent.id, confirmed_status=remote.status, error=error,
+        return self.finish(intent.id, confirmed_collection=remote, error=error,
                            uncertain=pending, episode_results=results)
 
     def confirm_locked(self, *, automatic, operation_id=None):
@@ -586,9 +588,9 @@ class WatchingActions:
                                 self.finish(intent.id, error=ApiError(409, 'STATE_CHANGED', '完整同步已确认当前未收藏；没有记录新的观看。'))
                         continue
                     if remote.status == target_status(intent.payload):
-                        self.finish(intent.id, confirmed_status=remote.status)
+                        self.finish(intent.id, confirmed_collection=remote)
                     else:
-                        self.finish(intent.id, confirmed_status=remote.status, error=ApiError(409,
+                        self.finish(intent.id, confirmed_collection=remote, error=ApiError(409,
                             'STATE_CHANGED', '远端未确认目标状态；本地经历保留，请刷新后选择。'))
             except ApiError:
                 continue

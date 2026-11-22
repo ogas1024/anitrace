@@ -17,6 +17,8 @@ await mkdir(output, {recursive: true})
 const uiPort = Number(process.env.ANITRACE_H06_UI_PORT || 18004)
 if (!Number.isInteger(uiPort) || uiPort < 1024 || uiPort > 65535) throw new Error('Invalid synthetic UI port')
 const suites = [
+  ['resource-summary', 'ui_history_fixture', 18004, ['verify_resource_summary_browser.js']],
+  ['collection-sort', 'ui_history_fixture', 18004, ['verify_collection_sort_browser.js']],
   ['dialogs', 'ui_history_fixture', 18004, ['verify_dialog_position_browser.js']],
   ['cumulative-time', 'ui_history_fixture', 18004, ['verify_cumulative_time_browser.js']],
   ['hover', 'ui_history_fixture', 18004, ['verify_hover_feedback_browser.js']],

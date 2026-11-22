@@ -479,3 +479,27 @@ def test_manual_collection_check_reads_only_selected_work_and_never_replays(app)
     fake.me = lambda **_: pytest.fail('terminal result should be local')
     assert client.post(path).json() == first.json()
     assert len(fake.writes) == 2
+
+
+def test_collection_sort_before_pagination_uses_display_name_site_score_and_stable_ties(app):
+    _, client, fake = app
+    fake.rows = {n: collection(n, 1) for n in (103, 101, 104, 102)}
+    for n, updated in [(103, '2026-01-09T00:00:00+08:00'), (101, '2026-01-08T16:00:00Z'),
+                       (104, None), (102, '2026-01-08T06:00:00Z')]:
+        fake.rows[n]['updated_at'] = updated
+    for row, score, title in [(103, 9, 'Beta'), (101, 9, 'beta'), (104, 0, 'Gamma'), (102, 6, '')]:
+        fake.rows[row]['subject'].update(score=score, name='Alpha', name_cn=title)
+    assert sync(app)['state'] == 'succeeded'
+
+    def ids(sort, offset):
+        response = client.get('/api/v1/collections', params=dict(status='wish', sort=sort, limit=2, offset=offset))
+        assert response.status_code == 200
+        assert response.json()['total'] == 4
+        return [item['bangumi_subject_id'] for item in response.json()['items']]
+
+    for sort, expected in [('score_desc', [101, 103, 102, 104]), ('score_asc', [102, 101, 103, 104]),
+                           ('updated_desc', [101, 103, 102, 104]), ('updated_asc', [102, 101, 103, 104]),
+                           ('name_asc', [102, 101, 103, 104]), ('name_desc', [104, 101, 103, 102])]:
+        assert ids(sort, 0) + ids(sort, 2) == expected
+    assert client.get('/api/v1/collections?status=wish&sort=invalid').status_code == 422
+    assert not fake.writes

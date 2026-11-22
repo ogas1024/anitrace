@@ -11,7 +11,7 @@ from typing import Literal
 from urllib.parse import quote, urlsplit
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.api.errors import ApiError
 from app.api.schemas import CollectionStatus
@@ -80,6 +80,17 @@ class RemoteCollection(DTO):
     subject_type: Literal[2]
     type: Literal[1, 2, 3, 4, 5]
     subject: Subject | None = None
+    updated_at: str | None = None
+
+    @field_validator('updated_at')
+    @classmethod
+    def normalize_updated_at(cls, value):
+        if value is None:
+            return None
+        timestamp = datetime.fromisoformat(value)
+        if timestamp.tzinfo is None:
+            raise ValueError('Collection update time requires a timezone')
+        return timestamp.astimezone(timezone.utc).isoformat(timespec='microseconds')
 
     @property
     def status(self) -> CollectionStatus:

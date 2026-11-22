@@ -96,7 +96,7 @@ interface Operation {
 | `POST /auth/login` | `{username,password}` | 200 `{authenticated:true,csrf_token}` + HttpOnly session cookie；失败 401，限流 429 |
 | `GET /auth/session` | cookie | 200 `{authenticated:true,csrf_token}`；未登录 401 |
 | `POST /auth/logout` | CSRF | 204，撤销服务端会话并清 cookie |
-| `GET /collections` | `status` 五态必填，`q` 可选，仅过滤本地名称；`media=all/present/absent` 默认 all；分页 | `WorkCard` 分页，仅 collection.present=true；先筛选再分页 |
+| `GET /collections` | `status` 五态必填，`q` 可选，仅过滤本地名称；`media=all/present/absent` 默认 all；`sort` 可选，见下文 | `WorkCard` 分页，仅 collection.present=true；先筛选再分页 |
 | `GET /recommendations` | `limit` 默认 3，最多 12 | `{items:WorkCard[],total:number}`；从全部想看抽样，不写状态 |
 | `GET /search` | `q` 1–200 字符；limit 默认 24、最多 50，offset>=0 | `WorkCard` 分页；外部动画搜索，缓存结果为 work；已有收藏关联本地快照 |
 | `GET /works/{id}` | UUID | `WorkDetail`；未知 UUID 404 |
@@ -119,6 +119,8 @@ interface Operation {
 | `GET /operations/by-request-key/{request_key}` | 幂等键 UUID | 200 `Operation`；仅查询本地已记录操作，不发外部写入；未知键 404 |
 | `GET /operations/{id}` | UUID | `Operation`；读取本身不再次写上游 |
 | `GET /export` | 无 | JSON 附件，符合 export-v1 schema；Cache-Control: no-store |
+
+收藏排序支持 `default`（沿用原顺序）、`score_asc/desc`、`updated_asc/desc`、`name_asc/desc`。全量筛选和排序先于分页。站点评分、收藏更新时间缺值排在末尾，同值按 Bangumi 条目 ID 升序。名称使用页面显示名，按 SQLite NOCASE 排序。收藏更新取官方条目收藏的 `updated_at`，统一转为 UTC，只表达上游报告的更新时间。旧库迁移后该缓存为空，下一次成功同步填充。数据库备份保留缓存，v2 JSON 导入后通过同步重建。
 
 媒体输入与输出：
 

@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { Checkbox } from './ui/Checkbox'
@@ -101,7 +102,7 @@ export function HistoryEditor({work, edit, open, onClose}: {work: HistoryWork; e
       <fieldset disabled={locked || saved}>
         {edit.mode === 'record' && <label>记录内容<Select aria-label="记录内容" disabled={locked || saved} value={kind} onValueChange={value => {const next = value as typeof kind; setKind(next); if (next === 'episode_completed') {setLoadChapters(true); setTime(nowTime())}}} options={[{value: 'work_completed', label: '一次整部看完'}, {value: 'episode_completed', label: '看完一集（含零散重看）'}]} /></label>}
         {(edit.mode === 'record' || (edit.mode === 'edit' && edit.item.item_type === 'record')) && <>
-          <details className="history-assignment"><summary>归入某次观看</summary><label>所属轮次<Select aria-label="所属轮次" disabled={locked || saved} value={selectedRun ?? ''} onValueChange={value => setRunId(value || null)} options={[{value: '', label: '独立记录（不归入整部观看）'}, ...(currentMissing ? [{value: selectedRun ?? '', label: '已选历史轮次'}] : []), ...availableRuns.map(run => ({value: run.id, label: `${timeLabel(run.start_time)} · ${run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}`}))]} /></label></details>
+          <details className="history-assignment"><DisclosureSummary>归入某次观看</DisclosureSummary><label>所属轮次<Select aria-label="所属轮次" disabled={locked || saved} value={selectedRun ?? ''} onValueChange={value => setRunId(value || null)} options={[{value: '', label: '独立记录（不归入整部观看）'}, ...(currentMissing ? [{value: selectedRun ?? '', label: '已选历史轮次'}] : []), ...availableRuns.map(run => ({value: run.id, label: `${timeLabel(run.start_time)} · ${run.state === 'active' ? '进行中' : run.state === 'paused' ? '已暂停' : '已结束'}`}))]} /></label></details>
           {runPages.hasNextPage && <Button type="button" variant="link" className="text-button" disabled={runPages.isFetchingNextPage} onClick={() => {void runPages.fetchNextPage()}}>更多历史轮次</Button>}
           {(watching.isError || runPages.isError) && <p role="alert">轮次读取失败，已有选择与草稿保留。<Button type="button" variant="link" className="text-button" onClick={() => {void watching.refetch(); void runPages.refetch()}}>重读轮次</Button></p>}
         </>}
