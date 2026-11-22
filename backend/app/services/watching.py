@@ -553,10 +553,12 @@ class WatchingActions:
         return self.finish(intent.id, confirmed_status=remote.status, error=error,
                            uncertain=pending, episode_results=results)
 
-    def confirm_locked(self, *, automatic):
+    def confirm_locked(self, *, automatic, operation_id=None):
         with self.database.sessions() as session:
-            intents = list(session.scalars(select(WatchIntent).join(Operation, Operation.id == WatchIntent.id)
-                .where(Operation.state.in_(PENDING))))
+            pending = select(WatchIntent).join(Operation, Operation.id == WatchIntent.id).where(Operation.state.in_(PENDING))
+            if operation_id:
+                pending = pending.where(Operation.id == operation_id)
+            intents = list(session.scalars(pending))
         for intent in intents:
             now = time.monotonic()
             if automatic and (self.collections.confirm_attempts.get(intent.id, 0) >= 3 or

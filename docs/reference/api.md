@@ -205,11 +205,11 @@ interface IntegrationStatus {
 如果浏览器/Agent 没拿到 PUT 响应：
 
 1. 保留原 request key，调用 `GET /operations/by-request-key/{request_key}`。该路由与 `/operations/{id}` 都受业务认证保护。
-2. 找到操作则按 ID 查询，succeeded 时重新读 work；uncertain 按既有只读确认策略等待或手动同步，不再 PUT。
+2. 找到操作则按 ID 查询，succeeded 时用回执中的 work 更新搜索卡片；uncertain 可等待后台确认，或手动请求 `POST /operations/{id}/confirm-collection` 核对这一条收藏。服务器忙时返回已有状态，终态重复查询返回原结果。
 3. 404 仅代表当前未查到记录，可能原请求仍在到达/处理中；不是立即重发的许可。短暂有界查询后仍无记录则显示“未找到请求记录，请刷新状态后确认”，保留请求键供排查。
 4. 原请求未记录时不自动补发。用户显式决定再次修改后使用新操作，仍必须经过服务端远端预检和同 work 未决检查；已到目标则只确认，不做冗余写入。
 
-上述两种 GET 操作查询都只读本地；后台确认或显式 `/sync/bangumi` 可以读取远端，不得重发原写请求。
+上述两种 GET 操作查询都只读本地。手动核对只读取所选操作的远端状态，沿用身份校验与未收藏的确认规则。设置中的全量同步仍可处理未决结果，包括需要新完整快照核实的缺失收藏。
 
 | Operation 状态 | 解释与恢复 |
 |---|---|

@@ -3,9 +3,10 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { historyPendingFor, subscribeHistoryPending } from '../api/history'
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CollectionStatus, WorkCard, WorkDetail } from '../api/types'
+import type { CollectionStatus, WorkCard, WorkDetail, WorkPageResult } from '../api/types'
 import { setDemoCollection } from '../api/demoLibrary'
-import { clearPending, pendingFor, recoverPending, setCollection, subscribePending, syncBangumi } from '../api/collections'
+import { clearPending, pendingFor, recoverPending, setCollection, subscribePending } from '../api/collections'
+import type { Operation } from '../api/collections'
 import { integrationsQuery } from '../api/integrations'
 import { isDemoMode } from '../api/mode'
 import { getWork, workKey } from '../api/works'
@@ -33,11 +34,21 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   const mutationKey = ['collection-write', work.id]
   const submitting = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
   const pending = submitting || Boolean(unresolved) || (!isDemoMode && (Boolean(historyPending) || historyBusy))
-  async function refresh() {
-    await Promise.all(['timeline', 'watching', 'viewings', 'episodes', 'work', 'catalog', 'recommendations', 'integrations', 'demo-catalog', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+  const catalog = isDemoMode ? 'demo-catalog' : 'catalog'
+  async function refresh(searchUpdated = false) {
+    await Promise.all([
+      cache.invalidateQueries({queryKey: searchUpdated ? [catalog, 'library'] : [catalog]}),
+      ...['timeline', 'watching', 'viewings', 'episodes', 'work', 'recommendations', 'integrations', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})),
+    ])
   }
   function confirmed(result: WorkCard) {
-    cache.setQueryData<WorkDetail>(workKey(work.id), previous => previous ? {...previous, ...result} : previous)
+    const searchPages = {queryKey: [catalog, 'search'], predicate: (query: {state: {data: unknown}}) =>
+      Boolean((query.state.data as WorkPageResult | undefined)?.items.some(item => item.id === result.id))}
+    void cache.cancelQueries(searchPages)
+    cache.setQueriesData<WorkPageResult>(searchPages, page => page && ({...page, items: page.items.map(item =>
+      item.id === result.id && item.collection.revision <= result.collection.revision ? {...item, collection: result.collection} : item)}))
+    cache.setQueryData<WorkDetail>(workKey(work.id), previous => previous && previous.collection.revision <= result.collection.revision
+      ? {...previous, collection: result.collection} : previous)
     const label = result.collection.status ? collectionLabels[result.collection.status] : '未收藏'
     const message = `《${result.title}》已标记${label}${isDemoMode ? ' · 本地示范' : ''}`
     setFeedback(message); announce(message)
@@ -48,18 +59,41 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
       if (next) next.focus()
       else document.querySelector<HTMLElement>('.library-heading h1')?.focus()
     }
-    void refresh()
+    void refresh(true)
+  }
+  function showOperation(operation: Operation | null) {
+    if (operation?.state === 'succeeded' && operation.work) confirmed(operation.work)
+    if (operation?.state === 'failed') {
+      setFailedFeedback(operation.error?.message ?? 'Bangumi 未确认目标状态。')
+      void refresh()
+    }
   }
   const recovery = useQuery({
     queryKey: ['collection-operation', work.id, unresolved?.requestKey], enabled: Boolean(unresolved) && !submitting,
     queryFn: async () => {
       if (!unresolved) return null
       const operation = await recoverPending(unresolved)
-      if (operation?.state === 'succeeded' && operation.work) confirmed(operation.work)
-      else if (operation?.state === 'failed') { setFailedFeedback(operation.error?.message ?? '目标状态未确认，请刷新。'); void refresh() }
+      showOperation(operation)
       return operation
     }, retry: false, refetchOnWindowFocus: false,
-    refetchInterval: query => query.state.dataUpdateCount + query.state.errorUpdateCount < 3 ? 5000 : false,
+    refetchInterval: query => {
+      const count = query.state.dataUpdateCount + query.state.errorUpdateCount
+      return count < 25 ? (count < 4 ? 1000 : 5000) : false
+    },
+  })
+  const check = useMutation({
+    mutationFn: async () => {
+      if (!unresolved) return
+      const result = await recoverPending(unresolved, true)
+      if (result) showOperation(result)
+      else {
+        await getWork(work.id)
+        if (pendingFor(work.id)?.requestKey !== unresolved.requestKey) return
+        clearPending(work.id)
+        setFailedFeedback('未找到上次请求，已刷新收藏状态。请核对后重新选择。')
+        void refresh()
+      }
+    }, retry: false,
   })
   const save = useMutation({mutationKey,
     mutationFn: async (input: {work: WorkCard; status: CollectionStatus}) => isDemoMode
@@ -68,9 +102,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
     retry: false,
     onSuccess: result => {
       if (result && 'operation_id' in result) confirmed(result.work)
-      else if (result?.state === 'succeeded' && result.work) confirmed(result.work)
-      else if (result?.state === 'failed') setFailedFeedback(result.error?.message ?? '修改未确认，请刷新。')
-      else setFeedback('正在确认，请稍后刷新；不会重复发送修改。')
+      else showOperation(result)
     },
     onError: error => { announce(error.message); void refresh() },
   })
@@ -79,7 +111,7 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   const quickLabel = current === 'wish' ? '开始看' : current === 'watching' ? '标记看过' : '加入想看'
   function change(status: CollectionStatus) {
     if (!pending && baseline && status !== current) {
-      setFeedback(''); setFailedFeedback('')
+      setFeedback(''); setFailedFeedback(''); check.reset()
       if (!isDemoMode && (status === 'watching' || status === 'completed')) {
         const active = document.activeElement
         const returnFocus = active instanceof HTMLElement && control.current?.contains(active)
@@ -103,21 +135,13 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
           options={current ? collectionOptions : [{value: '', label: '未收藏', disabled: true}, ...collectionOptions]} />
       </div>
     </div>
-    {(save.isError || unresolved || recovery.isError || failedFeedback) && <div className="collection-error" role="alert"><span>{unresolved ? '正在确认；请稍后刷新。' : save.error?.message ?? recovery.error?.message ?? failedFeedback}</span><Button variant="link" className="text-button" onClick={async () => {
-      if (unresolved) {
-        try {
-          const result = await recoverPending(unresolved)
-          if (!result) {
-            await getWork(work.id)
-            clearPending(work.id)
-            setFeedback('未找到请求记录，已刷新状态；请确认后重新选择。')
-          } else if (result.state === 'succeeded' && result.work) confirmed(result.work)
-          else if (result.state === 'failed') setFailedFeedback(result.error?.message ?? '修改未确认。')
-          else { await syncBangumi(); void recovery.refetch(); setFeedback('正在只读刷新并确认，请稍后查看。') }
-        } catch (error) { setFeedback(error instanceof Error ? error.message : '暂时无法确认。') }
-      }
-      await refresh(); save.reset(); setFailedFeedback('')
-    }}>刷新状态</Button></div>}
+    {compact && current !== null && submitting && <p className="collection-pending" role="status">正在保存收藏状态…</p>}
+    {unresolved && !submitting && <div className="collection-pending" role="status">
+      <span>{check.error?.message ?? recovery.error?.message ?? `${unresolved.target ? `「${collectionLabels[unresolved.target]}」` : '收藏修改'}待确认，可继续浏览。`}</span>
+      <Button variant="link" className="text-button" disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? '核对中…' : '核对这部作品'}</Button>
+    </div>}
+    {!unresolved && (save.isError || failedFeedback) && <div className="collection-error" role="alert"><span>{save.error?.message ?? failedFeedback}</span>
+      <Button variant="link" className="text-button" onClick={async () => {await refresh(); save.reset(); setFailedFeedback('')}}>刷新状态</Button></div>}
     {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '')}</p>}
     {confirmation && <StateConfirmation returnFocus={confirmation.returnFocus} work={confirmation.work} status={confirmation.status} busy={submitting} onClose={() => {if (!submitting) setConfirmation(null)}} onConfirm={() => {if (!pending) void save.mutateAsync({work: confirmation.work, status: confirmation.status}).then(() => setConfirmation(null)).catch(() => setConfirmation(null))}} />}
   </div>

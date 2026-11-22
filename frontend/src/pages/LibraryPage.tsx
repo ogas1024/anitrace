@@ -48,7 +48,8 @@ export function LibraryPage({search = false}: {search?: boolean}) {
   const showScores = isDemoMode ? demoScores : preferences.data?.show_ratings ?? false
   const saveScores = useMutation({mutationFn: (show_ratings: boolean) => requestJson<Preferences>('/preferences', {method: 'PATCH', body: JSON.stringify({show_ratings})}), onSuccess: value => cache.setQueryData(['preferences'], value), retry: false})
   const filters = {status: search ? undefined : status, q, media, offset}
-  const query = useQuery({queryKey: [isDemoMode ? 'demo-catalog' : 'catalog', filters], queryFn: ({signal}) => isDemoMode ? getDemoCatalog(filters, signal) : search ? searchWorks(q, offset, signal) : getLibrary(filters, signal),
+  const catalog = isDemoMode ? 'demo-catalog' : 'catalog'
+  const query = useQuery({queryKey: [catalog, search ? 'search' : 'library', filters], queryFn: ({signal}) => isDemoMode ? getDemoCatalog(filters, signal) : search ? searchWorks(q, offset, signal) : getLibrary(filters, signal),
     enabled: search ? Boolean(q) : validStatus && initialized, retry: false, refetchOnWindowFocus: false})
   const title = search ? '搜索' : collectionLabels[status]
   useEffect(() => { document.title = `${title ?? '收藏'} · AniTrace` }, [title])

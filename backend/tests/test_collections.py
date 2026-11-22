@@ -424,3 +424,58 @@ def test_search_summary_does_not_prevent_full_bangumi_detail_fetch(app):
     assert detail.status_code == 200
     assert detail.json()['summary'] == '完整简介'
     assert calls == [999]
+
+
+@pytest.mark.parametrize('visible, expected_http', [(True, 200), (False, 202)])
+def test_search_add_reads_back_immediately_after_empty_accepted(app, visible, expected_http):
+    """Bangumi's create handler returns an empty 202 even after persisting the wish."""
+    import httpx
+    from test_bangumi_provider import make
+
+    application, client, _ = app
+    sync(app)
+    searched = client.get('/api/v1/search', params={'q': 'fixture'}).json()['items'][0]
+    calls = []
+
+    def handle(request):
+        calls.append((request.method, request.url.path))
+        if request.url.path == '/v0/me':
+            return httpx.Response(200, json={'id': 7, 'username': 'fixture'})
+        if request.method == 'POST':
+            import json
+            assert json.loads(request.content) == {'type': 1}
+            return httpx.Response(202)
+        if visible and len(calls) == 4:
+            return httpx.Response(200, json=collection(999, 1))
+        return httpx.Response(404)
+
+    application.state.collections.provider = make(handle)
+    response = put(client, searched, 'wish')
+    assert calls == [('GET', '/v0/me'), ('GET', '/v0/users/fixture/collections/999'),
+                     ('POST', '/v0/users/-/collections/999'), ('GET', '/v0/users/fixture/collections/999')]
+    assert response.status_code == expected_http
+    assert response.json()['work']['collection']['status'] == ('wish' if visible else None)
+
+
+def test_manual_collection_check_reads_only_selected_work_and_never_replays(app):
+    _, client, fake = app
+    sync(app)
+    writes = []
+    for subject in (999, 1000):
+        fake.unreadable = False
+        fake.write_failure = 'lost'
+        response = put(client, work(client, subject), 'wish')
+        assert response.status_code == 202
+        writes.append(response.json()['id'])
+
+    fake.unreadable = False
+    path = f'/api/v1/operations/{writes[0]}/confirm-collection'
+    # A full scan would fail the test, even if it eventually confirmed the work.
+    fake.collections = lambda *_: pytest.fail('unexpected full scan')
+    first = client.post(path)
+    assert first.json()['state'] == 'succeeded'
+    assert first.json()['work']['collection']['status'] == 'wish'
+    assert client.get(f'/api/v1/operations/{writes[1]}').json()['state'] == 'uncertain'
+    fake.me = lambda **_: pytest.fail('terminal result should be local')
+    assert client.post(path).json() == first.json()
+    assert len(fake.writes) == 2
