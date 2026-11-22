@@ -1,0 +1,12 @@
+{
+  "tag": "v0.3.2",
+  "base_tag": "v0.3.1",
+  "change_type": "fix",
+  "version_reason": "修复搜索新增收藏的空 202 确认延迟和卡片更新延迟，使用 patch。",
+  "database_revision": "0008_emby_watching",
+  "export_format": 2,
+  "data_change": "none",
+  "notes": ".github/releases/v0.3.2.md",
+  "migration": "数据库和导出格式沿用原版本，已有未决收藏继续支持按原请求键恢复。",
+  "rollback": "保留 v0.3.1 镜像、配置与一致性备份，可切回旧镜像并沿用现有数据库。"
+}
