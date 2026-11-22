@@ -236,6 +236,8 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .collection-feedback { font-size: 11px; color: var(--subtle); margin: 8px 0 20px; min-height: 18px; }
 .collection-error { color: var(--error); font-size: 11px; margin-top: 6px; overflow-wrap: anywhere; }
 .collection-error .text-button { color: var(--error); margin-left: 8px; }
+.collection-pending { margin-top: 6px; color: var(--subtle); font-size: 12px; overflow-wrap: anywhere; }
+.collection-pending .text-button { display: block; }
 .poster-availability { position: absolute; display: flex; align-items: center; gap: 4px; left: 8px; bottom: 8px; padding: 3px 6px; border: 1px solid #ffffff20; border-radius: 4px; background: #16191eda; color: #e0e1e5; font-size: 10px; backdrop-filter: blur(12px); }
 .poster-availability.is-present { background: #172f28ed; color: #c8e9dc; }
 .poster-score { position: absolute; right: 8px; top: 8px; padding: 2px 6px; border-radius: 4px; color: #ffdf95; background: #1a1c20e8; font-size: 11px; font-weight: 600; }

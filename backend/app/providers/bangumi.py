@@ -215,12 +215,12 @@ class Bangumi:
                         if write:
                             raise ProviderError(uncertain=True)
                         raise httpx.ReadError('transient')
-                    if status not in (200, 204):
-                        raise ProviderError(uncertain=write)
                     if write:
-                        if status != 204:
-                            raise ProviderError(uncertain=True)
-                        return None  # Official collection success has no JSON body.
+                        # The upstream subject-create POST returns an empty 202.
+                        # The service still verifies the target with a separate GET.
+                        if status == 204 or (method == 'POST' and status == 202):
+                            return None
+                        raise ProviderError(uncertain=True)
                     if status != 200 or 'application/json' not in response.headers.get('content-type', ''):
                         raise ProviderError()
                     content = bytearray()

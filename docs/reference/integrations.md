@@ -38,7 +38,7 @@
 | `GET /v0/subjects/{subject_id}` | 动画条目详情；确认 subject type 后才接受为作品 |
 | `POST /v0/search/subjects` | 分页参数放 query；body 为 `{"keyword":"搜索词","sort":"match","filter":{"type":[2]}}` |
 | `PATCH /v0/users/-/collections/{subject_id}` | 修改已有收藏，仅传 type；成功 204 不解析 JSON body |
-| `POST /v0/users/-/collections/{subject_id}` | 用户显式新增时使用，仍仅传 type；成功后另行读回 |
+| `POST /v0/users/-/collections/{subject_id}` | 用户显式新增时仅传 type。[服务端实现](https://github.com/bangumi/server/blob/master/web/handler/user/post_subject_collection.go)返回空 202，OpenAPI 列出 204。两种响应都立即读回单条收藏，读到目标五态后确认成功。 |
 
 搜索在上游标记为实验性接口；适配器隔离变动，并用契约 fixture 检查。对已有收藏不额外按内容分级过滤；搜索不自行加入用户未要求的筛选。上游返回无权限与无结果必须分开处理。
 

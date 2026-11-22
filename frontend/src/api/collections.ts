@@ -11,7 +11,7 @@ export interface Operation {
   media_summary?: {checked_targets: number; present_targets: number; absent_targets: number; unknown_targets: number; unlinked_works: number} | null
 }
 export interface Confirmed {work: WorkCard; operation_id: string}
-export interface Pending {workId: string; requestKey: string; operationId?: string}
+export interface Pending {workId: string; requestKey: string; operationId?: string; target?: CollectionStatus}
 const listeners = new Set<() => void>()
 const records = new Map<string, Pending>()
 try {
@@ -69,20 +69,32 @@ export function searchWorks(q: string, offset: number, signal: AbortSignal) {
 export function getRecommendations(signal: AbortSignal) { return requestJson<Pick<WorkPageResult, 'items' | 'total'>>('/recommendations', {signal}) }
 export function syncBangumi() { return requestJson<Operation>('/sync/bangumi', {method: 'POST', body: '{}'}) }
 export function getOperation(id: string, signal?: AbortSignal) { return requestJson<Operation>(`/operations/${encodeURIComponent(id)}`, {signal}) }
-export async function recoverPending(value: Pending): Promise<Operation | null> {
+export async function recoverPending(value: Pending, confirm = false): Promise<Operation | null> {
   const path = value.operationId ? `/operations/${encodeURIComponent(value.operationId)}` : `/operations/by-request-key/${encodeURIComponent(value.requestKey)}`
+  let body: unknown
   try {
-    const result = readResult(await requestJson<unknown>(path))
-    if ('operation_id' in result) throw new ApiError(200, 'INVALID_RESPONSE', '无法读取操作记录。')
-    if (result.state === 'succeeded' || result.state === 'failed') clearPending(value.workId)
-    return result
+    body = await requestJson<unknown>(path)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null
     throw error
   }
+  function readOperation(body: unknown) {
+    const result = readResult(body)
+    if ('operation_id' in result || result.work?.id !== value.workId || (result.state === 'succeeded' && !result.work)) {
+      throw new ApiError(200, 'INVALID_RESPONSE', '无法读取这部作品的操作记录。')
+    }
+    return result
+  }
+  let result = readOperation(body)
+  if (confirm && result.state === 'uncertain') {
+    result = readOperation(await requestJson<unknown>(`/operations/${encodeURIComponent(result.id)}/confirm-collection`, {method: 'POST'}))
+  }
+  if ((result.state === 'succeeded' || result.state === 'failed') && pendingFor(value.workId)?.requestKey === value.requestKey) clearPending(value.workId)
+  return result
 }
 export async function setCollection(work: WorkCard, status: CollectionStatus): Promise<Confirmed | Operation | null> {
-  const pending = {workId: work.id, requestKey: crypto.randomUUID()}
+  if (pendingFor(work.id)) throw new ApiError(409, 'BUSY', '请先确认上次收藏修改。')
+  const pending = {workId: work.id, requestKey: crypto.randomUUID(), target: status}
   remember(pending) // Persist key before sending; reload recovery never issues PUT.
   try {
     const result = readResult(await requestJson<unknown>(`/works/${encodeURIComponent(work.id)}/collection`, {

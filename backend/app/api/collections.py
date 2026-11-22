@@ -78,6 +78,12 @@ def sync_bangumi(request: Request, value: EmptyInput):
         return operation_result(session.get(Operation, key), session)
 
 
+@router.post('/operations/{operation_id}/confirm-collection', response_model=OperationResult, operation_id='confirmCollection')
+def confirm_collection(request: Request, operation_id: UUID):
+    """手动核对这次收藏操作，仅从上游读取该条目。"""
+    return request.app.state.collections.confirm_collection(str(operation_id))
+
+
 @router.put('/works/{work_id}/collection', response_model=CollectionResult, operation_id='setCollection',
             responses={202: {'model': OperationResult}})
 def set_collection(request: Request, work_id: UUID, value: CollectionInput,

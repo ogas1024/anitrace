@@ -25,8 +25,9 @@ def create_p5_fixture():
         return {'writes': provider.writes}
 
     @app.post('/__p5')
-    def control(reject: bool = Body(embed=True)):
-        provider.write_failure = 'reject' if reject else None
+    def control(reject: bool = Body(False), lose_response: bool = Body(False)):
+        provider.write_failure = 'reject' if reject else 'lost' if lose_response else None
+        provider.unreadable = False
         return {'ok': True}
 
     mount_frontend(app, ROOT / 'frontend/dist')

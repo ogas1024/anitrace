@@ -32,6 +32,7 @@ const suites = [
   ['edges', 'ui_history_fixture', 18004, ['verify_h06_edges_browser.js']],
   ['core', 'ui_history_fixture', 18004, ['verify_h06_core_browser.js']],
   ['p5', 'ui_p5_fixture', 18008, ['verify_p5_browser.js']],
+  ['collection-latency', 'ui_p5_fixture', 18008, ['verify_collection_latency_browser.js']],
 ].filter(([name]) => !process.env.ANITRACE_H06_SUITES || process.env.ANITRACE_H06_SUITES.split(',').includes(name))
 const report = {environment: 'synthetic authenticated application; fake external HTTP', suites: []}
 let browser
@@ -59,7 +60,7 @@ try {
     let log = ''
     service.stdout.on('data', data => {log += data})
     service.stderr.on('data', data => {log += data})
-    const context = await browser.newContext({timezoneId: 'Asia/Singapore', acceptDownloads: true, hasTouch: name === 'episodes'})
+    const context = await browser.newContext({timezoneId: 'Asia/Singapore', acceptDownloads: true, hasTouch: ['episodes', 'collection-latency'].includes(name)})
     const external = [], errors = []
     await context.route('**/*', route => {
       const url = new URL(route.request().url())

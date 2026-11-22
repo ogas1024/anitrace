@@ -322,11 +322,33 @@ class Collections:
         finally:
             self.lock.release()
 
-    def _confirm_pending_locked(self, *, automatic):
+    def confirm_collection(self, operation_id):
+        from app.api.foundation import operation_result
         from app.db.models import WatchIntent
         with self.database.sessions() as session:
-            operations = list(session.scalars(select(Operation).where(Operation.kind == 'collection_write',
-                ~Operation.id.in_(select(WatchIntent.id)), Operation.state.in_(['queued', 'running', 'uncertain']))))
+            op = session.get(Operation, operation_id)
+            if op is None or op.kind != 'collection_write':
+                raise ApiError(404, 'NOT_FOUND', '未找到收藏修改记录。')
+            intent = session.get(WatchIntent, operation_id)
+        if op.state in {'queued', 'running', 'uncertain'} and self.lock.acquire(blocking=False):
+            try:
+                if intent:
+                    self.watching.confirm_locked(automatic=False, operation_id=operation_id)
+                else:
+                    self._confirm_pending_locked(automatic=False, operation_id=operation_id)
+            finally:
+                self.lock.release()
+        with self.database.sessions() as session:
+            return operation_result(session.get(Operation, operation_id), session)
+
+    def _confirm_pending_locked(self, *, automatic, operation_id=None):
+        from app.db.models import WatchIntent
+        with self.database.sessions() as session:
+            pending = select(Operation).where(Operation.kind == 'collection_write',
+                ~Operation.id.in_(select(WatchIntent.id)), Operation.state.in_(['queued', 'running', 'uncertain']))
+            if operation_id:
+                pending = pending.where(Operation.id == operation_id)
+            operations = list(session.scalars(pending))
         if not operations:
             return
         # Holding the provider lock proves no write handler is still executing.
