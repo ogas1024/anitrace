@@ -23,6 +23,13 @@ async page => {
   const remaining = settings.locator('.emby-evidence-row')
   await remaining.getByRole('button', {name: '关联已有记录'}).click()
   await remaining.getByRole('checkbox').check()
+  const disclosure = settings.locator('summary').filter({hasText: '旧记录与待确认播放'})
+  await disclosure.focus()
+  await page.keyboard.press('Space')
+  assert(!await remaining.isVisible(), 'Space collapses the old records')
+  await page.keyboard.press('Enter')
+  assert(await remaining.getByRole('checkbox').isChecked(), 'Reopening retains the selected evidence')
+  assert(await disclosure.evaluate(el => document.activeElement === el), 'Keyboard focus stays on the summary')
   await remaining.getByRole('button', {name: '确认是同一次观看'}).click()
   await settings.getByText('没有待确认的 Emby 记录。').waitFor()
   // Turning collection off must not disable local history or remove imported facts.

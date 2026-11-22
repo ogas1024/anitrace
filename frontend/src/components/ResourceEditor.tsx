@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { Button } from './ui/Button'
 import { Input, Textarea } from './ui/Input'
 import { useEffect, useRef, useState } from 'react'
@@ -123,7 +124,7 @@ export function ResourceEditor({ work, dialogRef }: {
       </div>
     </div>
     <TagChips tags={work.resource.tags} />
-    {work.resource.source_title && <details className="saved-title"><summary>查看原始标题</summary><p>{work.resource.source_title}</p></details>}
+    {work.resource.source_title && <details className="saved-title"><DisclosureSummary>查看原始标题</DisclosureSummary><p>{work.resource.source_title}</p></details>}
     {work.resource.note && <p className="saved-note">{work.resource.note}</p>}
     <div className="resource-footnote">
       <span>{dirty ? '有未保存的草稿' : '只保留当前版本'}</span>

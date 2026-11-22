@@ -136,14 +136,12 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .resource-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 16px; list-style: none; }
 .resource-tags li { font-size: 11px; color: var(--muted); border: 1px solid var(--line); background: var(--input); border-radius: 5px; padding: 3px 8px; overflow-wrap: anywhere; max-width: 100%; }
 .saved-title { color: var(--subtle); font-size: 11px; margin-bottom: 18px; }
-.saved-title summary { cursor: pointer; padding: 8px 0; }
 .saved-title p { overflow-wrap: anywhere; white-space: pre-wrap; }
 .source-title-input { min-height: 76px; }
 .title-tools { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 4px 0 12px; }
 .title-tools button { flex-shrink: 0; }
 .read-title { display: block; margin: -22px 0 12px; }
 .tag-adjustments { border-block: 1px solid var(--line); margin: 4px 0 22px; }
-.tag-adjustments summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 14px 0; }
 .tag-adjustments > fieldset { padding-bottom: 16px; }
 .tag-select-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .tag-options { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 18px; }
@@ -477,7 +475,6 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .history-record-list strong { font-size: 13px; font-weight: 500; }
 .history-record-list p { margin: 6px 0; color: var(--muted); }
 .record-source { color: var(--subtle); font-size: 11px; }
-.record-source summary { cursor: pointer; padding-block: 8px; }
 .history-record-actions { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .history-record-actions .notice, .history-record-actions .history-feedback { flex-basis: 100%; }
 .timeline-more { display: flex; align-items: center; gap: 12px; margin: 4px 0 30px 128px; }
@@ -540,15 +537,11 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .history-dialog label > input { margin-top: 7px; }
 .history-dialog .dialog-heading p { overflow-wrap: anywhere; }
 .history-assignment { color: var(--muted); font-size: 12px; margin-block: 12px; }
-.history-assignment > summary { padding-block: 10px; min-height: 44px; cursor: pointer; }
 .history-assignment label { padding-bottom: 10px; }
 .watch-time-field { border: 0; border-block: 1px solid var(--line); padding: 0; margin-top: 20px; color: var(--muted); font-size: 13px; }
-.watch-time-field > summary { display: flex; align-items: center; gap: 16px; min-height: 52px; padding-block: 10px; cursor: pointer; list-style: none; }
 .watch-time-field > summary strong { font-weight: 400; margin-left: auto; color: var(--fg); }
-.watch-time-field > summary::-webkit-details-marker { display: none; }
 .watch-time-options { padding: 8px 0 20px; }
 .watch-time-zone { margin-top: 12px; color: var(--subtle); font-size: 11px; }
-.watch-time-zone summary { cursor: pointer; padding-block: 10px; }
 .history-shortcuts { display: flex; flex-wrap: wrap; gap: 20px; }
 .history-date-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .history-date-range input { min-width: 0; }
@@ -564,9 +557,6 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .quick-watch-popover .episode-quick-actions { gap: 0; }
 .quick-watch-popover .episode-quick-actions .button { min-height: 44px; padding-inline: 12px; }
 .quick-watch-popover .quick-options { margin-top: 4px; border-top: 1px solid var(--line); }
-.quick-watch-popover .quick-options > summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; list-style: none; }
-.quick-watch-popover .quick-options > summary::-webkit-details-marker { display: none; }
-.quick-watch-popover .quick-options[open] > summary svg { rotate: 180deg; }
 .quick-watch-popover .quick-options > p { padding-inline: 10px; }
 .quick-watch-popover .watch-time-field { margin-top: 0; border-top: 0; }
 .quick-watch-popover .quick-watch-description { font-size: 12px; margin-block: 12px; }
@@ -584,11 +574,9 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .episode-quick-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .episode-quick-actions .button { justify-content: flex-start; min-height: 50px; font-size: 14px; }
 .quick-options { margin-top: 12px; font-size: 12px; color: var(--subtle); }
-.quick-options summary { cursor: pointer; min-height: 44px; padding-block: 11px; }
 .quick-options label { margin: 0; }
 .quick-options p { font-size: 11px; }
 .history-episode-results { margin-block: 10px; }
-.history-episode-results summary { cursor: pointer; min-height: 44px; padding-block: 8px; }
 .history-episode-results li { margin-block: 6px; }
 .watching-section .text-button, .history-dialog .text-button, .history-timeline .text-button { min-width: 44px; }
 @media (max-width: 1000px) {

@@ -25,6 +25,20 @@ async page => {
     await link.waitFor()
     if (await link.getAttribute('href') !== source || !await section.getByText('example.org', {exact: true}).isVisible()) throw Error('Wrong saved resource')
     if (await section.evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw Error('Overflow at ' + width)
+    const trigger = section.locator('.saved-title > summary')
+    await trigger.focus()
+    if ((await trigger.boundingBox()).height < 44) throw Error('Small disclosure target')
+    await page.emulateMedia({reducedMotion: width === 360 ? 'reduce' : 'no-preference'})
+    await page.keyboard.press('Enter')
+    const motion = await trigger.locator('.ui-disclosure-chevron').evaluate(async el => {
+      const transitions = el.getAnimations()
+      await Promise.all(transitions.map(item => item.finished))
+      return {moved: transitions.length > 0, rotated: getComputedStyle(el).transform}
+    })
+    if (motion.moved !== (width !== 360) || !motion.rotated.startsWith('matrix(-1,')) throw Error('Incorrect disclosure motion ' + JSON.stringify(motion))
+    if (!await section.locator('.saved-title p').isVisible()) throw Error('Full title missing')
+    await page.keyboard.press('Space')
+    if (await section.locator('.saved-title p').isVisible()) throw Error('Space did not close the disclosure')
     await section.screenshot({path: 'docs/resource-summary-' + width + '.png'})
   }
   savedTitle = null

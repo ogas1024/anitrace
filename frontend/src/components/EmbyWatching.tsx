@@ -1,3 +1,4 @@
+import { DisclosureSummary } from './ui/DisclosureSummary'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,10 +20,10 @@ function useRefresh() {
   return () => {for (const key of ['emby-watching', 'emby-evidence', 'emby-mappings', 'watching', 'viewings', 'timeline', 'history-calendar', 'episodes']) void cache.invalidateQueries({queryKey: [key]})}
 }
 
-function EvidenceRow({row}: {row: api.EmbyEvidence}) {
+function EvidenceRow({row, visible}: {row: api.EmbyEvidence; visible: boolean}) {
   const [linking, setLinking] = useState(false), [selected, setSelected] = useState<string[]>([])
   const refresh = useRefresh()
-  const records = useQuery({queryKey: ['emby-evidence-records', row.id], enabled: linking, queryFn: ({signal}) => api.evidenceRecords(row.id, signal), retry: false})
+  const records = useQuery({queryKey: ['emby-evidence-records', row.id], enabled: visible && linking, queryFn: ({signal}) => api.evidenceRecords(row.id, signal), retry: false})
   const resolve = useMutation({mutationFn: (action: 'confirm' | 'ignore' | 'link') => api.resolveEvidence(row, action, action === 'link' ? selected : []), retry: false, onSuccess: refresh})
   return <li className="emby-evidence-row"><div><strong>{row.title || '待核对的播放记录'}</strong>
     <p className="subtle">{reasons[row.reason] ?? '请核对本次观看'}{row.episode_ids.length > 1 ? ' · 合并集文件' : ''}</p>
@@ -40,13 +41,13 @@ function EvidenceRow({row}: {row: api.EmbyEvidence}) {
   </li>
 }
 
-export function EmbyEvidenceList({workId}: {workId?: string}) {
+export function EmbyEvidenceList({workId, visible = true}: {workId?: string; visible?: boolean}) {
   const [offset, setOffset] = useState(0)
-  const query = useQuery({queryKey: ['emby-evidence', workId, offset], queryFn: ({signal}) => api.getEvidence(workId, offset, signal), retry: false})
+  const query = useQuery({queryKey: ['emby-evidence', workId, offset], enabled: visible, queryFn: ({signal}) => api.getEvidence(workId, offset, signal), retry: false})
   return <div><div className="emby-actions"><p className="subtle">只有疑难记录需要核对；确认只保存本地历史，可在作品中补日期或撤销。</p><Button variant="link" onClick={() => {void query.refetch()}}>刷新待确认记录</Button></div>
     {query.isPending ? <p role="status">正在读取…</p> : query.error ? <p className="notice error" role="alert">{query.error.message}</p> : <>
       {!query.data?.total && <p className="muted">没有待确认的 Emby 记录。</p>}
-      <ul className="emby-evidence-list">{query.data?.items.map(row => <EvidenceRow key={`${row.id}-${row.revision}`} row={row} />)}</ul>
+      <ul className="emby-evidence-list">{query.data?.items.map(row => <EvidenceRow key={`${row.id}-${row.revision}`} row={row} visible={visible} />)}</ul>
       {query.data && query.data.total > 24 && <div className="emby-actions"><Button variant="link" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 24))}>上一页</Button><span>{offset + 1}–{Math.min(offset + 24, query.data.total)} / {query.data.total}</span><Button variant="link" disabled={offset + 24 >= query.data.total} onClick={() => setOffset(offset + 24)}>下一页</Button></div>}
     </>}
   </div>
@@ -67,7 +68,7 @@ export function EmbyWatchingSettings() {
     {status.isPending ? <p role="status">正在读取联动状态…</p> : status.error ? <p role="alert">{status.error.message}</p> : status.data && <>
       {!status.data.configured && <p className="subtle">尚未配置观看用户。连接 Emby 后，还需指定仅采集你自己的播放记录。</p>}
       <p className="subtle">已保存 {status.data.mapped_media} 个媒体对应。入库关联用于找媒体，章节对应用于识别看了哪集，两者分别确认。</p>
-      <details className="emby-disclosure"><summary><Icon name="watching" /><span><strong>自动记录播放</strong><small>{status.data.enabled ? '已开启接收' : '可选 · 需要兼容的播放通知'}</small></span><Icon name="down" /></summary><div className="emby-disclosure-body">
+      <details className="emby-disclosure"><DisclosureSummary><Icon name="watching" /><span><strong>自动记录播放</strong><small>{status.data.enabled ? '已开启接收' : '可选 · 需要兼容的播放通知'}</small></span></DisclosureSummary><div className="emby-disclosure-body">
       <label className="preference-row"><span>接收我的播放记录</span><Switch aria-label="接收我的播放记录" checked={status.data.enabled} disabled={((!status.data.configured || !status.data.webhook_configured) && !status.data.enabled) || update.isPending} onCheckedChange={enabled => update.mutate({enabled})} /></label>
       <label className="preference-row"><span>可靠完成自动记入历史</span><Switch aria-label="可靠完成自动记入历史" checked={status.data.auto_record} disabled={!status.data.enabled || update.isPending} onCheckedChange={auto_record => update.mutate({auto_record})} /></label>
       <label className="preference-row"><span>自动同步新完成的 Bangumi 集状态</span><Switch aria-label="自动同步新完成的 Bangumi 集状态" checked={status.data.sync_episodes} disabled={!status.data.enabled || !status.data.auto_record || update.isPending} onCheckedChange={sync_episodes => update.mutate({sync_episodes})} /></label>
@@ -76,7 +77,7 @@ export function EmbyWatchingSettings() {
       </div></details>
     </>}
     {update.error && <p className="notice error" role="alert">{update.error.message}</p>}
-    <details className="emby-disclosure" onToggle={e => setExpanded(e.currentTarget.open)}><summary><Icon name="history" /><span><strong>旧记录与待确认播放</strong><small>先核对媒体／章节，再预览已看摘要</small></span><Icon name="down" /></summary>{expanded && <div className="emby-disclosure-body">
+    <details className="emby-disclosure" onToggle={e => setExpanded(e.currentTarget.open)}><DisclosureSummary><Icon name="history" /><span><strong>旧记录与待确认播放</strong><small>先核对媒体／章节，再预览已看摘要</small></span></DisclosureSummary><div className="emby-disclosure-body">
       <p className="subtle">先在作品详情核对媒体与章节。旧已看标记先放入待确认列表，不按播放次数生成多次观看，也不把最后播放时间当完成日期。</p>
       {status.data?.mapped_media === 0 && <p className="notice">尚无媒体／章节对应，未读取 Emby 旧记录。先在作品中关联具体电影或季，再打开「Emby 章节对应」核对。</p>}
       <Button variant="secondary" disabled={!status.data?.configured || !status.data.mapped_media || load.isPending || apply.isPending} onClick={() => load.mutate()}>{load.isPending ? '正在核对…' : '预览 Emby 旧已看记录'}</Button>
@@ -88,8 +89,8 @@ export function EmbyWatchingSettings() {
         {apply.isSuccess && <p role="status">已加入 {apply.data.created} 条，保留 {apply.data.kept} 条已有证据。</p>}
       </div>}
       {(load.error || more.error || apply.error) && <p className="notice error" role="alert">{(load.error ?? more.error ?? apply.error)?.message} 可用原预览再次核对保存结果。</p>}
-      <EmbyEvidenceList />
-    </div>}</details>
+      <EmbyEvidenceList visible={expanded} />
+    </div></details>
   </section>
 }
 
@@ -103,7 +104,7 @@ export function EmbyWatchMapping({workId}: {workId: string}) {
   const chosen = items.data?.items.find(i => i.item_id === itemId)
   const save = useMutation({mutationFn: () => api.saveMapping(workId, itemId, chosen?.kind === 'movie' ? [] : chapters, current?.revision ?? 0), retry: false, onSuccess: refresh})
   const disable = useMutation({mutationFn: (mapping: api.EmbyMapping) => api.saveMapping(workId, mapping.item_id, mapping.episode_ids, mapping.revision, false), retry: false, onSuccess: refresh})
-  return <details className="emby-mapping emby-disclosure" onToggle={e => setOpen(e.currentTarget.open)}><summary><Icon name="link" /><span><strong>Emby 章节对应</strong><small>仅用于旧记录导入与自动播放记录</small></span><Icon name="down" /></summary>{open && <div className="emby-disclosure-body">
+  return <details className="emby-mapping emby-disclosure" onToggle={e => setOpen(e.currentTarget.open)}><DisclosureSummary><Icon name="link" /><span><strong>Emby 章节对应</strong><small>仅用于旧记录导入与自动播放记录</small></span></DisclosureSummary><div className="emby-disclosure-body">
     <p className="subtle">先关联电影或具体季，再明确选择对应章节。分季、特别篇和合并集按实际内容选择；改映射只影响之后的采集。</p>
     {items.data?.items.length === 0 && <p className="notice">没有可核对的媒体。请先通过「关联媒体」选择具体电影／季，再检查入库；不需要 Emby 时可直接使用页面记集和补录。</p>}
     {(items.error || mappings.error) && <p className="notice error" role="alert">{(items.error ?? mappings.error)?.message}</p>}
@@ -120,6 +121,6 @@ export function EmbyWatchMapping({workId}: {workId: string}) {
     {save.isSuccess && <p role="status">对应关系已保存，之后的播放按此采集。</p>}
     {(save.error || disable.error) && <p className="notice error" role="alert">{(save.error ?? disable.error)?.message}</p>}
     <ul className="emby-mapping-list">{mappings.data?.filter(m => m.active).map(mapping => <li key={mapping.id}><span>{mapping.item_name} · {mapping.episode_ids.length ? `${mapping.episode_ids.length} 个章节` : '整部电影'}</span><Button variant="link" disabled={disable.isPending} onClick={() => disable.mutate(mapping)}>解除对应</Button></li>)}</ul>
-    <EmbyEvidenceList workId={workId} />
-  </div>}</details>
+    <EmbyEvidenceList workId={workId} visible={open} />
+  </div></details>
 }
