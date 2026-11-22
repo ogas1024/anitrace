@@ -48,6 +48,7 @@ export function ResourceEditor({ work, dialogRef }: {
   })
   const dirty = JSON.stringify(value) !== JSON.stringify(resourceInput(work.resource))
   const savedUrl = work.resource.source_url
+  const savedTitle = work.resource.source_title?.trim()
   const domain = savedUrl ? new URL(savedUrl).hostname : null
 
   function close() {
@@ -113,9 +114,12 @@ export function ResourceEditor({ work, dialogRef }: {
       <span className="resource-symbol"><Icon name="link" size={23} /></span>
       <div className="resource-description">
         {savedUrl
-          ? <a className="source-link" href={savedUrl} target="_blank" rel="noopener noreferrer">{domain}<Icon name="arrow" size={16} /></a>
+          ? <a className="source-link" href={savedUrl} target="_blank" rel="noopener noreferrer">
+              <span>{savedTitle || domain}</span><Icon name="arrow" size={16} />
+            </a>
           : <h3>还没有记录来源</h3>}
-        <p className="muted">{savedUrl ? '当前版本的发布帖或资源页' : '把选中的版本留在这里，下次就不用重新找。'}</p>
+        {savedUrl && savedTitle && <p className="muted source-domain">{domain}</p>}
+        {!savedUrl && <p className="muted">把选中的版本留在这里，下次就不用重新找。</p>}
       </div>
     </div>
     <TagChips tags={work.resource.tags} />

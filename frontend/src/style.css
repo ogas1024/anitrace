@@ -107,7 +107,9 @@ h3 { margin: 0 0 5px; font-size: 14px; font-weight: 500; }
 .subtle { color: var(--subtle); font-size: 11px; }
 .source-link { font-weight: 500; display: inline-flex; align-items: center; gap: 10px; font-size: 14px; overflow-wrap: anywhere; max-width: 100%; }
 .source-link:hover { color: var(--accent); }
-.source-link svg { color: var(--muted); }
+.source-link svg { flex: none; color: var(--muted); }
+.source-link span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.source-domain { overflow-wrap: anywhere; }
 .saved-note { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; margin: 0 0 20px 75px; }
 .resource-footnote { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--subtle); font-size: 11px; }
 .save-feedback { color: var(--accent); font-size: 12px; min-height: 20px; margin: 8px 0 0; }
