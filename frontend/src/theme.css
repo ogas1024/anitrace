@@ -4,6 +4,8 @@
 @import "./style.css" layer(legacy);
 @import "./components/ui/controls.css" layer(components);
 
+@import "./settings.css" layer(components);
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {

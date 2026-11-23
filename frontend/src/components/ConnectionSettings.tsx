@@ -47,10 +47,10 @@ function ConnectionForm({provider, config}: {provider: 'bangumi' | 'emby'; confi
   </details>
 }
 
-export function ConnectionSettings() {
+export function ConnectionSettings({provider}: {provider: 'bangumi' | 'emby'}) {
   const config = useQuery({queryKey: ['connection-configuration'], retry: false,
     queryFn: ({signal}) => requestJson<Configuration>('/integrations/configuration', {signal})})
   if (config.isError) return <p className="notice error" role="alert">{config.error.message}</p>
-  if (!config.data) return null
-  return <><ConnectionForm provider="bangumi" config={config.data} /><ConnectionForm provider="emby" config={config.data} /></>
+  if (!config.data) return <p role="status">正在读取连接配置…</p>
+  return <ConnectionForm provider={provider} config={config.data} />
 }

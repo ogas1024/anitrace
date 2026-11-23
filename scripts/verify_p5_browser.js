@@ -45,7 +45,7 @@ async page => {
     widths.push(width)
   }
   await page.screenshot({path: 'docs/ui-p5-search-resource-mobile.png', animations: 'disabled'})
-  await page.goto(origin + '/settings')
+  await page.goto(origin + '/settings?section=data')
   const downloadReady = page.waitForEvent('download')
   await page.getByRole('button', {name: '导出 JSON', exact: true}).click()
   const download = await downloadReady

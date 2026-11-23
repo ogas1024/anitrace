@@ -3,7 +3,7 @@ async page => {
   const origin = 'http://127.0.0.1:18005', work = '6a159d80-58cd-4eab-9fbc-8c918c6c12d8'
   const assert = (condition, message) => {if (!condition) throw new Error(message)}
   await page.setViewportSize({width: 1440, height: 1000})
-  await page.goto(origin + '/settings')
+  await page.goto(origin + '/settings?section=data')
   await page.getByRole('textbox', {name: '账号', exact: true}).fill('admin')
   await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
   await page.getByRole('button', {name: '登录', exact: true}).click()
@@ -85,7 +85,7 @@ async page => {
   assert(watching.baseline.watch_time.value === '2018' && watching.baseline.source.kind === 'bangumi_baseline', 'Date edit preserves the source')
   assert((await (await page.request.get(origin + `/api/v1/works/${work}/viewings`)).json()).total === 0, 'Date correction still has zero viewing count')
   await page.keyboard.press('Escape')
-  await page.goto(origin + '/settings')
+  await page.goto(origin + '/settings?section=data')
   await page.emulateMedia({reducedMotion: 'reduce'})
   await page.getByRole('button', {name: /切换.*外观/}).click()
   await panel.getByRole('button', {name: '预览 Bangumi 看过的作品'}).click()

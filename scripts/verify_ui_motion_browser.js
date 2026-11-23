@@ -94,6 +94,8 @@ async page => {
   await page.keyboard.press('Escape')
   await page.getByRole('link', {name: '设置', exact: true}).click()
   await page.locator('.settings-page').waitFor()
+  await page.getByRole('button', {name: '设置目录'}).click()
+  await page.getByRole('link', {name: '作品展示', exact: true}).click()
   const preference = page.getByRole('switch', {name: '显示评分与排名', exact: true})
   await preference.waitFor()
   assert(await preference.evaluate(el => getComputedStyle(el).transitionDuration) === '0s', 'Reduced-motion switch is static')

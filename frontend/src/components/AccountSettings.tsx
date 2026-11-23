@@ -23,7 +23,8 @@ export function AccountSettings() {
         await requestJson<void>('/auth/account', {method: 'PUT', body: JSON.stringify({
           current_password: fields.get('current'), new_username: username || null, new_password: password || null,
         })})
-        window.location.replace('/login?account=updated&next=/settings')
+        const query = new URLSearchParams({account: 'updated', next: '/settings?section=account'})
+        window.location.replace('/login?' + query)
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : '未能保存账号。')
         setPending(false)
