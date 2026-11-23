@@ -14,10 +14,40 @@
 
 ## 版本与记录归属
 
-- 版本按交付内容与公开行为选择，不按提交数、Issue数、Agent轮次或代码量选择；只在形成实际发布批次时统一更新应用版本。纯文档、调查、普通提交不发应用版本，同一批已选修复共用一个版本。
-- 修复已有需求的漏场景、错误结果或回归，且API/资料兼容时递增patch，例如本次多季漏关联 `0.3.0 → 0.3.1`；不能把返工或补测试包装成新minor。新增独立用户能力才递增minor并将patch归零。
-- 当前 `0.x` 的不兼容API/导出/资料语义变化递增minor，并明确破坏点、迁移和回退；稳定 `1.x` 以后此类变化递增major。数据库版本独立用Alembic，不能根据迁移数量猜应用版本。此处是本项目对[SemVer](https://semver.org/lang/zh-CN/)开发阶段规则的具体约定，不能只凭“0.x可变化”随意跳号。
-- 从v0.3.1起，发布JSON须包含 `base_tag`、`change_type`（fix/feature/breaking）和具体 `version_reason`。校验器要求基线为最近上一份发布输入、增量与类型匹配且理由非空；准备发布时另核对GitHub实际最近正式Release及线上版本，说明二者差异。历史已发布输入不补写新字段、不重写旧tag/镜像。
+### 什么时候取号
+
+日常迭代用 Git commit 标识；等本批要交给使用者、制作正式镜像时才取一次应用版本。可以一天发几个 patch，也可以多个 PR 合发一版。修复阻塞使用、资料正确性或安全的问题可以当即发 patch。纯文档、测试、CI、发布规则等维护改动直接合并。重新部署同一镜像沿用原版本和 digest；交付修改后的程序或运行依赖时使用新版本。用户选定功能的上线时机仍按上面的发布批次执行。
+
+### 从上一正式版判断
+
+以 GitHub 最近正式 Release 的源码到候选 commit 的**整批差异**为准。先检查已有调用、资料和配置升级后能否继续使用，再看使用者能否完成一种以前做不了的任务。逐项分类，取其中影响最大的一项，低位归零。同一批十个 patch 仍是一个 patch。提交前缀、Issue 数量、代码行数和 Alembic revision 都不能代替这两步判断。
+
+| 0.x 阶段的实际变化 | 发布清单 `change_type` | 从 `0.4.0` 起的示例 |
+|---|---|---|
+| 恢复原有行为，或修复性能、正确性、安全问题 | `fix` | `0.4.1`。搜索结果加入想看后及时显示已确认状态 |
+| 用户仍在做同一件事，已有流程变得更方便；也包括需要单独发布的兼容运行依赖更新 | `improvement` | `0.4.1`。收藏列表加排序／筛选，资源链接显示标题，展开后保留勾选 |
+| 新增一种可以独立使用、验收的工作流，发布说明能说清原先做不到的结果 | `feature` | `0.5.0`。例如第一次支持从 Emby 预览旧播放并确认为本地观看记录 |
+| 已支持的 API 调用、配置、资料导入或资料语义不再兼容，使用者或调用方需要调整 | `breaking` | `0.5.0`。例如自动关联由同步响应改成异步任务，旧客户端必须改为查询任务 |
+| 决定对外承诺稳定的接口、资料读写及升级兼容范围，在发布说明列明承诺 | `stable` | 首次 `1.0.0`。由维护者明确作出该决定 |
+
+**边界实例。** 首次提供观看历史导入是独立工作流；已有导入器多一个筛选项属于兼容改善。给收藏查询加可选排序参数、后台加可空缓存列，旧调用和旧资料仍可使用，在 0.x 可随改善走 patch。若原有默认行为或字段含义改变到旧调用会得出错误结果，即使只改一行也走 breaking。迁移风险、备份和回退要求单独填写；旧镜像无法直接打开升级后的库，需要在回退说明写明。
+
+进入 1.x 后按已承诺的公开契约执行 SemVer。兼容修复和仅影响界面的微调走 patch；向公开 API 添加兼容功能或宣布弃用，以及新增独立工作流，走 minor；破坏兼容走 major。比如同一个新增可选 API 参数，在 1.x 属于公开 API 扩展，归 `feature`。1.0.0 后 `stable` 不再用于升号。
+
+**每次发版留一句可审查的理由。** 在已有 `version_reason` 写清上一正式版、改变了哪个用户任务或契约、据此升哪一位。例如「相对 v0.4.0，收藏页多一种筛选，旧请求和资料仍可用，按已有流程改善发 v0.4.1」。若判为 minor，直接写出新增工作流或旧调用失效的位置。CI 校验基线、类型、数字和破坏性资料变更的一致性，PR 自审判断归类是否符合实际差异。
+
+### 用历次发布校准
+
+- v0.2.0 首次交付自动媒体关联。v0.3.0 更换关联 API 的交互协议，旧客户端需调整。这两批都有升 minor 的依据。[v0.2.0 说明](../../.github/releases/v0.2.0.md) · [v0.3.0 说明](../../.github/releases/v0.3.0.md)
+- v0.3.1 补上多季漏关联，v0.3.2 缩短收藏确认等待。两次都修复已有能力，patch 合适。[v0.3.1 说明](../../.github/releases/v0.3.1.md) · [v0.3.2 说明](../../.github/releases/v0.3.2.md)
+- v0.4.0 当时将排序判为独立能力。按现行口径，#16、#10、#20 都改善已有流程，若从当时的 v0.3.2 重做选择，应合发 **v0.3.3**。已发布的 v0.4.0 仍是后续取号的基线。[原发布输入](../../.github/releases/v0.4.0.json)
+
+**选择依据。** SemVer 将 0.x 定为初始开发期，1.0.0 才定义稳定公开 API。开发阶段我们用第三位承载日常迭代，第二位提示工作流或兼容边界变化。CalVer 更适合主要用版本表达交付日期的项目；AniTrace 已在 Release 里记录日期，用三段号表达升级影响更有用。[SemVer 第 3–8 条](https://semver.org/lang/zh-CN/) · [CalVer](https://calver.org/)
+
+有两个贴近本项目的实践样本。个人媒体界面 ScreenHarbour 自述使用 vibe coding，它在 0.2.55 预发布中修复返回首页的位置恢复。自托管工具 Beszel 的 0.21.2 则给现有详情页加了告警设置菜单。成熟应用也会把新排序和多项 API 功能合发一个 minor，例如 linkding 1.46.0。这些是具体批次的观察，不能据此认定所有项目采用同一规则。[ScreenHarbour](https://github.com/jampez77/ScreenHarbour) · [0.2.55 说明](https://github.com/jampez77/ScreenHarbour/releases/tag/v0.2.55) · [Beszel 0.21.2](https://github.com/henrygd/beszel/releases/tag/v0.21.2) · [linkding 1.46.0](https://github.com/sissbruecker/linkding/releases/tag/v1.46.0)
+
+### 发布记录
+
 - `.github/releases/vX.Y.Z.json` 与 Markdown 是版本候选的唯一发布输入；不再手工维护第二份 CHANGELOG。已发布版本不改写，修复用新版本。
 - PR 写本次改变；Release 汇总用户可见变化、来源 PR、已知限制、数据／配置与恢复计划。自动生成 release notes 可辅助汇总，不能省略迁移说明。
 - Release manifest 绑定源码、镜像 digest、迁移和导出版本；实际部署记录属于 Homelab，AniTrace 的 STATUS 只保留摘要和可追溯入口。
@@ -30,8 +60,8 @@
 普通提交只运行源码 CI，不构建／发布双架构镜像。准备发布时：
 
 1. Agent 更新应用版本：backend pyproject 与 uv.lock、frontend package.json、OpenAPI 和备份 manifest 的 application_version。按当前 Issue／工作计划更新受影响验收，不冻结旧模型。
-2. 新建 `.github/releases/vX.Y.Z.json` 与同名 Markdown。填写上一正式发布、变化类型与版本选择理由、当前迁移 head、导出版本、`none/additive/breaking` 数据变化、迁移与恢复说明；JSON 无凭据、用户数据或服务器路径。
-3. `scripts/release_metadata.py` 核对版本、Schema、迁移 head 和说明。它拒绝不合法版本和混合来源的镜像回执；不对运行数据库做迁移。
+2. 新建 `.github/releases/vX.Y.Z.json` 与同名 Markdown。按上述判据填写上一正式发布、变化类型与版本选择理由、当前迁移 head、导出版本、`none/additive/breaking` 数据变化、迁移与恢复说明；JSON 无凭据、用户数据或服务器路径。
+3. `scripts/release_metadata.py` 核对版本、Schema、迁移 head 和说明。正式发布必须与当前迁移 head 一致。日常源码 CI 使用 `--source-check`，允许已打标签且清单内容未变的上一版之后积累迁移；本地若缺少该标签，可运行 `git fetch origin tag vX.Y.Z` 取得对应正式版本再检查。Prepare release 另外核对 `base_tag` 与 GitHub 最近正式发布一致。
 4. 将经过检查的候选按默认源码交付流程送到 main；选定发布目标后由 Agent 运行 **Prepare release**，选择 main 与版本号：`gh workflow run release.yml --ref main -f tag=vX.Y.Z`。该操作上传镜像并创建草稿；它拒绝非 main 分支、已有 Git tag 和已有镜像版本，不自动推 `latest`。
 5. 源码检查通过后，在 GitHub 的两种原生 Linux runner 分别构建，只以 digest 上传候选；从 GHCR 拉取**同一个摘要**，运行既有合成容器验收（初始化、认证／HTTPS、重启、v2 资料、WAL 备份／恢复、旧库迁移与失败退出）。
 6. 只有两种架构都通过，才组合版本 manifest，生成 GitHub **draft release** 和 `release-manifest.json`。其中绑定源码 commit、各平台验过的 digest、总 digest、数据契约与 Actions 链接；生产部署固定记为 not_run。

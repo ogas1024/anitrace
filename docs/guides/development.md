@@ -26,7 +26,7 @@ pnpm --dir frontend build
 # 文档、维护脚本、发布元数据
 uv run --project backend --frozen python scripts/check_docs.py
 uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
-uv run --project backend --frozen python scripts/release_metadata.py
+uv run --project backend --frozen python scripts/release_metadata.py --source-check
 # Shell / Actions（需要已安装相应工具）
 shellcheck docker/entrypoint.sh
 actionlint

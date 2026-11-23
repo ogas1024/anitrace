@@ -36,6 +36,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           uv run --no-project --python 3.13.12 python scripts/release_metadata.py --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          jq -e --arg latest "$latest" '.base_tag == $latest' ".github/releases/$RELEASE_TAG.json"
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/refs.json"
           jq -e --arg ref "refs/tags/$RELEASE_TAG" 'all(.[]; .ref != $ref)' "$RUNNER_TEMP/refs.json"
       - name: Canonical registry name

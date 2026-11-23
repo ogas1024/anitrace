@@ -9,6 +9,7 @@ import ast
 import json
 from pathlib import Path
 import re
+import subprocess
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,15 +43,24 @@ def version_selection(plan: dict, root: Path) -> None:
     require(bool(known) and previous == max(known), 'base_tag must be the latest previous release input')
     major, minor, patch = previous
     kind = plan.get('change_type')
-    require(kind in {'fix', 'feature', 'breaking'}, 'Declare fix, feature or breaking')
-    expected = ((major, minor, patch + 1) if kind == 'fix' else
-        (major, minor + 1, 0) if kind == 'feature' or major == 0 else (major + 1, 0, 0))
+    if plan.get('data_change') == 'breaking':
+        require(kind in {'breaking', 'stable'}, 'Declare incompatible data in the release type')
+    if kind in {'fix', 'improvement'}:
+        expected = (major, minor, patch + 1)
+    elif kind == 'feature':
+        expected = (major, minor + 1, 0)
+    elif kind == 'breaking':
+        expected = (0, minor + 1, 0) if major == 0 else (major + 1, 0, 0)
+    elif kind == 'stable' and major == 0:
+        expected = (1, 0, 0)
+    else:
+        raise ValueError('Choose fix, improvement, feature, breaking or the first stable release')
     require(current == expected, 'Version increment must match the declared change_type')
     require(isinstance(plan.get('version_reason'), str) and bool(plan['version_reason'].strip()),
         'Explain why this batch requires the selected version')
 
 
-def database_head(root: Path) -> str:
+def database_head(root: Path, recorded_revision: str | None) -> str:
     revisions, parents = set(), set()
     for path in (root / "backend/migrations/versions").glob("*.py"):
         for node in ast.parse(path.read_text()).body:
@@ -64,15 +74,18 @@ def database_head(root: Path) -> str:
                         parents.update(value if isinstance(value, tuple) else (value,))
     heads = revisions - parents
     require(len(heads) == 1, "Release requires one explicit database migration head")
+    require(isinstance(recorded_revision, str) and recorded_revision in revisions, "Unknown release database revision")
     return heads.pop()
 
 
-def load_plan(tag: str | None = None, *, root: Path = ROOT) -> dict:
+def load_plan(tag: str | None = None, *, root: Path = ROOT, source_check: bool = False) -> dict:
     version = app_version(root)
     tag = tag or f"v{version}"
     require(isinstance(tag, str) and TAG.fullmatch(tag) is not None, "Tag must be vMAJOR.MINOR.PATCH")
     require(tag == f"v{version}", "Release tag must match backend version")
-    plan = json.loads((root / ".github/releases" / f"{tag}.json").read_text())
+    plan_path = Path(".github/releases") / f"{tag}.json"
+    plan_bytes = (root / plan_path).read_bytes()
+    plan = json.loads(plan_bytes)
     require(plan.get("tag") == tag, "Release plan tag mismatch")
     version_selection(plan, root)
     require(plan.get("data_change") in {"none", "additive", "breaking"}, "Declare the data change category")
@@ -81,7 +94,15 @@ def load_plan(tag: str | None = None, *, root: Path = ROOT) -> dict:
     expected_notes = f".github/releases/{tag}.md"
     require(plan.get("notes") == expected_notes, "Notes must belong to this release")
     require(bool((root / expected_notes).read_text().strip()), "Release notes are empty")
-    require(plan.get("database_revision") == database_head(root), "Database revision mismatch")
+    recorded_revision = plan.get("database_revision")
+    if recorded_revision != database_head(root, recorded_revision):
+        require(source_check, "Database revision mismatch")
+        # Source may have new migrations while still carrying the last shipped
+        # version. An untagged or edited candidate must match the current head.
+        published = subprocess.run(["git", "show", f"refs/tags/{tag}:{plan_path.as_posix()}"],
+                                   cwd=root, capture_output=True)
+        require(published.returncode == 0 and published.stdout == plan_bytes,
+                "Database revision mismatch; source-only exception requires the unchanged tagged plan")
     schema = json.loads((root / "docs/contracts/export-v2.schema.json").read_text())
     require(plan.get("export_format") == schema["properties"]["format_version"]["const"], "Export format mismatch")
     frontend = json.loads((root / "frontend/package.json").read_text())
@@ -122,6 +143,8 @@ def write_new(path: Path, text: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag")
+    parser.add_argument("--source-check", action="store_true",
+                        help="Check an unreleased source tree without bumping the last shipped version")
     parser.add_argument("--github-output", type=Path)
     parser.add_argument("--digest", default="")
     parser.add_argument("--revision", default="")
@@ -134,7 +157,9 @@ def main() -> None:
     parser.add_argument("--manifest-output", type=Path)
     parser.add_argument("--notes-output", type=Path)
     args = parser.parse_args()
-    plan = load_plan(args.tag)
+    if args.source_check and any(value for key, value in vars(args).items() if key != 'source_check'):
+        parser.error('--source-check is only valid as a standalone source CI check')
+    plan = load_plan(args.tag, source_check=args.source_check)
     if args.github_output:
         with args.github_output.open("a") as handle:
             handle.write(f"tag={plan['tag']}\nversion={plan['tag'][1:]}\n")

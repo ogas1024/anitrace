@@ -44,7 +44,7 @@ jobs:
         run: |
           uv run --project backend --frozen python scripts/check_docs.py
           uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
-          uv run --project backend --frozen python scripts/release_metadata.py
+          uv run --project backend --frozen python scripts/release_metadata.py --source-check
       - name: Frontend
         if: steps.scope.outputs.frontend == 'true'
         run: |
