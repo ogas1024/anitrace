@@ -17,6 +17,7 @@ export function LoginPage() {
     <div className="login-brand"><Icon name="library" size={24} /><span>AniTrace</span></div>
     <section className="login-panel" aria-labelledby="login-title">
       <h1 id="login-title">回到你的收藏</h1><p className="muted">记录喜欢的作品，留一点时间给故事。</p>
+      {new URLSearchParams(window.location.search).get("account") === "updated" && <p role="status">账号已更新，请使用新凭据登录。</p>}
       <form onSubmit={async event => {
         event.preventDefault()
         if (pending) return

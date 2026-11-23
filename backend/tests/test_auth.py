@@ -255,3 +255,33 @@ def test_input_errors_dont_echo_password_or_extra_fields(production_client):
     csrf = login(client).json()["csrf_token"]
     result = client.patch("/api/v1/preferences", json={"show_ratings": "false", "extra": True}, headers={"Origin": ORIGIN, "X-CSRF-Token": csrf})
     assert result.status_code == 422
+
+
+@pytest.mark.parametrize("rename,rotate", [(True, False), (False, True), (True, True)])
+def test_account_changes_persist_revoke_and_recover(production, production_client, rename, rotate):
+    client = production_client
+    csrf = login(client).json()["csrf_token"]
+    session_cookie = client.cookies[COOKIE_NAME]
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
+    name = "新账号" if rename else USERNAME
+    password = "new synthetic password" if rotate else PASSWORD
+    changes = dict(current_password=PASSWORD, new_username=name if rename else None,
+                   new_password=password if rotate else None)
+    path = "/api/v1/auth/account"
+    assert client.put(path, json=changes).status_code == 403
+    assert client.put(path, json=changes | {"current_password": "incorrect"}, headers=headers).status_code == 403
+    assert client.get("/api/v1/auth/session").status_code == 200
+    assert client.patch("/api/v1/preferences", json={"show_ratings": True}, headers=headers).status_code == 200
+    assert client.put(path, json=changes, headers=headers).status_code == 204
+    override = production.data_dir / "account.json"
+    assert override.stat().st_mode & 0o777 == 0o600
+    assert password not in override.read_text()
+    with TestClient(create_app(settings=production), base_url=ORIGIN, cookies={COOKIE_NAME: session_cookie}) as restarted:
+        assert restarted.get("/api/v1/auth/session").status_code == 401
+        assert login(restarted).status_code == 401
+        assert login(restarted, username=name, password=password).status_code == 200
+        assert restarted.get("/api/v1/preferences").json()["show_ratings"] is True
+    override.rename(override.with_suffix(".saved"))
+    with TestClient(create_app(settings=production), base_url=ORIGIN) as recovered:
+        assert login(recovered).status_code == 200
+        assert recovered.get("/api/v1/preferences").json()["show_ratings"] is True

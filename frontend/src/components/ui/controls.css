@@ -178,3 +178,6 @@ details[open] > .ui-disclosure-summary > .ui-disclosure-chevron { color: var(--a
 @media (prefers-reduced-motion: reduce) {
   .ui-disclosure-summary, .ui-disclosure-chevron { transition: none; }
 }
+
+.settings-editor { display: grid; gap: 1rem; max-width: 30rem; padding-block: .75rem 1.25rem; }
+.settings-editor > button { justify-self: start; }
