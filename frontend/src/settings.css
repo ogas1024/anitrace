@@ -1,0 +1,68 @@
+.settings-page {
+  display: grid;
+  grid-template-columns: minmax(170px, 216px) minmax(0, 660px);
+  gap: clamp(40px, 7vw, 108px);
+  justify-content: center;
+  align-items: start;
+  max-width: 1060px;
+  min-height: 74svh;
+  padding-block: clamp(40px, 6vw, 80px) 80px;
+}
+.settings-index { position: sticky; top: 30px; min-width: 0; }
+.settings-index h1 { font-size: clamp(32px, 3.4vw, 46px); margin: 0 0 26px 12px; }
+.settings-index nav { display: grid; gap: 4px; }
+.settings-index a {
+  display: flex; gap: 14px; align-items: center; position: relative;
+  padding: 12px 16px; min-height: 48px; border-radius: 12px;
+  font-size: 15px; color: var(--muted);
+}
+.settings-index a:hover { color: var(--fg); background: var(--surface-hover); }
+.settings-index a[aria-current] { color: var(--fg); background: var(--surface-raised); font-weight: 600; }
+.settings-index a[aria-current] svg { color: var(--accent); }
+.settings-index .settings-menu-trigger { display: none; }
+.settings-content { min-width: 0; }
+.settings-content > h2 { font-size: clamp(24px, 2.4vw, 32px); margin: 4px 0 26px; font-weight: 600; }
+.settings-pane { overflow-wrap: anywhere; }
+.settings-pane[hidden] { display: none; }
+.settings-pane section { padding: 0; border: 0; }
+.settings-pane > section + section, .settings-pane > details + section {
+  padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--line);
+}
+.settings-pane h3 { font-size: 18px; font-weight: 600; margin: 0; }
+.settings-pane .subtle, .settings-pane .muted { font-size: 13px; line-height: 1.65; }
+.settings-pane .preference-row, .settings-session {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding-block: 18px; font-size: 15px;
+}
+.settings-pane .preference-row small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+.settings-session { margin-top: 18px; border-top: 1px solid var(--line); }
+.settings-pane > .settings-service { background: var(--panel); padding: 22px 26px 6px; border-radius: 22px; }
+.settings-pane > .settings-service + .settings-service { margin-top: 16px; border: 0; }
+.service-heading { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.service-icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 15px; }
+.service-icon.bangumi { color: light-dark(#914968, #efb7cf); background: color-mix(in srgb, currentColor 10%, transparent); }
+.service-icon.emby { color: light-dark(#39684b, #a9d5b8); background: color-mix(in srgb, currentColor 10%, transparent); }
+.service-heading h3 { font-size: 21px; letter-spacing: -.5px; line-height: 1.3; }
+.service-heading p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.service-state { display: inline-flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 13px; color: var(--muted); }
+.service-state::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.service-state[data-state="ready"] { color: light-dark(#39684b, #a9d5b8); }
+.service-state[data-state="error"] { color: var(--error); }
+.service-sync { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 12px; }
+.service-sync small { display: block; font-size: 12px; color: var(--muted); }
+.service-sync span, .service-sync time { font-size: 14px; }
+.settings-service details { border-top: 1px solid var(--line); }
+.settings-service .ui-disclosure-summary { background: transparent; padding-inline: 0; }
+.settings-pane .settings-editor { max-width: 100%; }
+@media (max-width: 760px) {
+  .settings-page { display: block; width: min(92%, 600px); padding-block: 24px calc(160px + env(safe-area-inset-bottom)); }
+  .settings-index { position: static; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .settings-index h1 { margin: 0; font-size: 30px; }
+  .settings-index .settings-menu-trigger { display: block; }
+  :root:has(.settings-page) { scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom)); }
+  .settings-index nav { flex-basis: 100%; display: none; }
+  .settings-index nav[data-open="true"] { display: grid; }
+  .settings-content > h2 { font-size: 24px; margin: 20px 0 14px; }
+  .settings-pane > .settings-service { padding: 18px 16px 4px; border-radius: 18px; }
+  .service-heading { gap: 10px; }
+}

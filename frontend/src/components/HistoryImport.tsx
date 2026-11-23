@@ -27,7 +27,7 @@ export function HistoryImport() {
     onSettled: () => setPending(pendingImport())})
   const busy = load.isPending || more.isPending || apply.isPending
   return <section className="history-import" aria-labelledby="history-import-title">
-    <h2 id="history-import-title">过去看过</h2>
+    <h3 id="history-import-title">过去看过</h3>
     <p className="subtle">将 Bangumi 收藏中的「看过」记到这里。日期先留空，之后可以在作品中补充；已有资料会保留，不推算观看次数。</p>
     {!pending && <Button variant="secondary" disabled={busy} onClick={() => load.mutate()}>{load.isPending ? '正在预览…' : preview ? '重新预览' : '预览 Bangumi 看过的作品'}</Button>}
     {pending && <div role="status"><p>上次导入结果尚待确认，请先取回结果。</p><Button variant="secondary" disabled={busy} onClick={() => apply.mutate(true)}>{apply.isPending ? '正在确认…' : '确认上次导入结果'}</Button></div>}

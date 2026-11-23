@@ -66,7 +66,7 @@ export function MediaLinker({configured}: {configured: boolean}) {
       </>}
       {preview?.items.some(row => !row.linked && row.candidates.length > 0) && !job?.can_apply && <p className="subtle">关联建议已过期，请重新扫描媒体库。</p>}
       {save.error && <p className="notice error" role="alert">{save.error.message} 选择已保留；可用相同选择重试核对，或重新查找。</p>}
-      {save.isSuccess && <p role="status">已保存 {save.data.linked} 部关联。点击「刷新 Emby 入库状态」检查媒体是否存在；旧观看记录仍需核对章节。</p>}
+      {save.isSuccess && <p role="status">已保存 {save.data.linked} 部关联。可到<Link className="text-button" to="/settings?section=connections">服务连接</Link>刷新 Emby 入库状态。旧观看记录仍需核对章节。</p>}
     </div>}
   </details>
 }

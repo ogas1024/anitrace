@@ -118,6 +118,7 @@ async page => {
   await page.keyboard.press('Escape'); await page.unroute('**/watch-records')
   await page.setViewportSize({width: 1440, height: 1000})
   await page.getByRole('link', {name: '设置', exact: true}).click()
+  await page.getByRole('link', {name: '作品展示', exact: true}).click()
   const preference = page.getByRole('switch', {name: '显示评分与排名', exact: true})
   await preference.waitFor()
   await page.waitForFunction(() => !document.querySelector('[role=switch]')?.hasAttribute('data-disabled'))

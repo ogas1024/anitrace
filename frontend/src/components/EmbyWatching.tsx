@@ -63,7 +63,7 @@ export function EmbyWatchingSettings() {
   const more = useMutation({mutationFn: () => api.readEmbyPreview(preview!.preview_id, preview!.items.length), retry: false,
     onSuccess: value => setPreview(old => old ? {...value, items: [...old.items, ...value.items]} : value)})
   const apply = useMutation({mutationFn: () => api.applyEmbyPreview(preview!.preview_id, key), retry: false, onSuccess: refresh})
-  return <section className="emby-watching-settings"><h2>Emby 观看辅助</h2>
+  return <section className="emby-watching-settings"><h3>Emby 观看辅助</h3>
     <p className="muted">从已确认对应的媒体补充观看记录。日常点集、补录和时间线可直接在作品中使用。</p>
     {status.isPending ? <p role="status">正在读取联动状态…</p> : status.error ? <p role="alert">{status.error.message}</p> : status.data && <>
       {!status.data.configured && <p className="subtle">尚未配置观看用户。连接 Emby 后，还需指定仅采集你自己的播放记录。</p>}

@@ -3,7 +3,7 @@ async page => {
   const origin = 'http://127.0.0.1:18006', work = '6a159d80-58cd-4eab-9fbc-8c918c6c12d8'
   const assert = (value, message) => {if (!value) throw new Error(message)}
   await page.setViewportSize({width: 1440, height: 1000})
-  await page.goto(origin + '/settings')
+  await page.goto(origin + '/settings?section=media')
   await page.getByRole('textbox', {name: '账号', exact: true}).fill('admin')
   await page.getByRole('textbox', {name: '密码', exact: true}).fill('history-ui-fixture')
   await page.getByRole('button', {name: '登录', exact: true}).click()
@@ -66,7 +66,7 @@ async page => {
   await page.request.post(origin + '/__h05/ready')
   await page.getByRole('button', {name: '切换浅色外观', exact: true}).click()
   await page.emulateMedia({reducedMotion: 'reduce'})
-  await page.goto(origin + '/settings')
+  await page.goto(origin + '/settings?section=media')
   await page.locator('.emby-watching-settings').getByText('旧记录与待确认播放', {exact: true}).click()
   await page.setViewportSize({width: 320, height: 900})
   await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'))
