@@ -126,7 +126,8 @@ def get_integrations(request: Request, session: DbSession):
         active = session.scalar(select(Operation.id).where(Operation.kind == f"{provider}_sync", Operation.state.in_(["queued", "running"])).limit(1))
         # A cached success belongs to the credentials used for that complete scan.
         error_code = (record.error_code or ("NOT_CONNECTED" if not record.last_success_at else None)) if configured else None
-        if record.error_code == 'SYNC_REQUIRED':
+        verified_id = settings.bangumi_account_id if provider == 'bangumi' else settings.emby_server_id
+        if record.error_code == 'SYNC_REQUIRED' or (verified_id and error_code == 'NOT_CONNECTED'):
             error_code = 'SYNC_REQUIRED'
         if configured and provider == 'bangumi' and record.last_success_at and record.config_fingerprint != request.app.state.collections.fingerprint:
             error_code = 'SYNC_REQUIRED'

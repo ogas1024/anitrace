@@ -55,6 +55,8 @@ def test_verify_before_save_and_rotate(production, production_client, monkeypatc
     assert saved.status_code == 200 and saved.json()["identity"] == "42"
     assert token not in saved.text
     assert override.stat().st_mode & 0o777 == 0o600
+    status = next(row for row in client.get("/api/v1/integrations").json() if row["provider"] == provider)
+    assert status["error_code"] == "SYNC_REQUIRED" and status["last_success_at"] is None
     original = override.read_bytes()
     reject[0] = True
     failed = client.put(path, json=payload, headers=headers)
