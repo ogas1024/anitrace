@@ -48,3 +48,15 @@ def account_settings(settings: Settings) -> Settings:
     except (KeyError, ValueError, TypeError, AttributeError):
         raise ConfigurationError("account.json 无效，请恢复账号配置后重启。") from None
     return replace(settings, admin_username=username, password_hash=encoded)
+
+
+def connection_settings(settings: Settings) -> Settings:
+    for provider, keys in (("bangumi", ("bangumi_token", "bangumi_user_agent")), ("emby", ("emby_token", "emby_base_url"))):
+        value = read_override(settings.data_dir / f"{provider}.json")
+        if value is None:
+            continue
+        if set(value) != {"identity", *keys} or not all(isinstance(x, str) and x for x in value.values()):
+            raise ConfigurationError(f"{provider}.json 无效，请恢复服务配置后重启。")
+        identity_key = "bangumi_account_id" if provider == "bangumi" else "emby_server_id"
+        settings = replace(settings, **{identity_key: value["identity"]}, **{key: value[key] for key in keys})
+    return settings

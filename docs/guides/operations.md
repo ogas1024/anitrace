@@ -70,6 +70,10 @@ ANITRACE_EMBY_BASE_URL=http://10.1.1.10:8096
 ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 ```
 
+在「设置 → 服务连接」展开对应服务，填写 Bangumi 访问令牌，或同时填写 Emby API 地址和新 Key，点击「验证并保存」。后端读取 Bangumi 账号或 Emby 服务器和媒体库权限，已有资料绑定不同身份时拒绝保存。服务正在处理其他请求时可稍后重试。成功后立即启用；首次完整同步或更换凭据后的刷新另有结果。已有收藏、绑定及观看经历保留。Emby 连接改变后检查观看采集开关。
+
+页面配置优先于部署提供的令牌与 Emby API 地址。持久数据目录内的 `bangumi.json`、`emby.json` 含可用令牌，按部署秘密备份（0600），业务 JSON 导出和 SQLite 快照均不含这些文件。需要退回部署配置时，停应用，在该目录执行 `mv -i bangumi.json bangumi.json.saved` 或 `mv -i emby.json emby.json.saved`，确认原部署凭据可用并重启。需要更换账号或服务器时使用独立数据目录并保留原目录。开发者 UA、媒体库范围、观看用户与通知配置仍可由部署指定。
+
 地址和 Emby key 已配置不等于 Emby 已连接；P3 provider 已用 fake HTTP 验证，后续追加的[单条目真实只读链路](../reviews/p3-real-readonly-2026-10-26.md)也已通过，浏览器对象路由仍未核对。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
 
 ### Bangumi 令牌过期与换新

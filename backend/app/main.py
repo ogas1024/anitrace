@@ -1,8 +1,9 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import RLock
 
-from app.private_settings import account_settings
+from app.private_settings import account_settings, connection_settings
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -22,7 +23,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     # only the documented environment configuration, never .env discovery.
     settings = settings or (Settings(data_dir=database_path.parent) if database_path else Settings.from_env())
     if settings.auth_enabled:
-        settings = account_settings(settings)
+        settings = connection_settings(account_settings(settings))
     database = Database(database_path or settings.database_path)
 
     from app.services.bangumi import Collections
@@ -48,20 +49,28 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             collections.close()
             database.engine.dispose()
 
-    app = FastAPI(title="AniTrace", version="0.4.0", lifespan=lifespan,
+    app = FastAPI(title="AniTrace", version="0.4.1", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.media = media
     app.state.emby_watching = emby_watching
     app.state.collections = collections
     app.state.database = database
     app.state.settings = settings
+    app.state.connection_gate = asyncio.Lock()
+    app.state.active_calls = 0
     app.state.settings_lock = RLock()
     app.state.login_limiter = LoginLimiter()
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
         request.state.request_id = str(uuid4())
-        response = await call_next(request)
+        async with app.state.connection_gate:
+            app.state.active_calls += 1
+        try:
+            response = await call_next(request)
+        finally:
+            async with app.state.connection_gate:
+                app.state.active_calls -= 1
         response.headers["X-Request-ID"] = request.state.request_id
         if request.url.path == '/api' or request.url.path.startswith('/api/'):
             response.headers["Cache-Control"] = "no-store"
@@ -108,6 +117,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
 
     from app.auth.routes import router as auth_router
     from app.api.foundation import router as foundation_router
+    from app.api.connection_settings import router as connection_settings_router
+    app.include_router(connection_settings_router)
     app.include_router(auth_router)
     app.include_router(public)
     app.include_router(private)

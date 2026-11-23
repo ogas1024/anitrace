@@ -1,3 +1,4 @@
+import { ConnectionSettings } from "../components/ConnectionSettings"
 import { AccountSettings } from "../components/AccountSettings"
 import { Button } from '../components/ui/Button'
 import { useEffect, useRef, useState } from 'react'
@@ -79,6 +80,7 @@ function ProductionSettingsPage() {
       {embySync.error && <p className="notice error" role="alert">{embySync.error.message}</p>}
       {operation.data && <p role="status">{['succeeded', 'failed'].includes(operation.data.state) && operation.data.kind === 'emby_sync' ? mediaSummary(operation.data) : operation.data.state === 'succeeded' ? '收藏刷新已完成。' : operation.data.state === 'failed' ? operation.data.error?.message ?? '刷新未完成，保留上次收藏。' : polls.current >= 60 ? '刷新仍在进行，请稍后重新打开设置查看。' : '正在刷新…'}</p>}
       {(sync.error || operation.error) && <p className="notice error" role="alert">{(sync.error ?? operation.error)?.message}</p>}
+      <ConnectionSettings />
       <MediaLinker configured={connections.data?.find(item => item.provider === 'emby')?.configured ?? false} />
     </section>
     <HistoryImport />
