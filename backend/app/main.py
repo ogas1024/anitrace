@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import RLock
+
+from app.private_settings import account_settings
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -18,6 +21,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     # Explicit paths keep reference/tests inert; the production factory loads
     # only the documented environment configuration, never .env discovery.
     settings = settings or (Settings(data_dir=database_path.parent) if database_path else Settings.from_env())
+    if settings.auth_enabled:
+        settings = account_settings(settings)
     database = Database(database_path or settings.database_path)
 
     from app.services.bangumi import Collections
@@ -50,6 +55,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app.state.collections = collections
     app.state.database = database
     app.state.settings = settings
+    app.state.settings_lock = RLock()
     app.state.login_limiter = LoginLimiter()
 
     @app.middleware("http")

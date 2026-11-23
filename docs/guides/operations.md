@@ -122,7 +122,7 @@ Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/
 ## 3. 公网登录
 
 - 独立账号，无注册。通过本地管理 CLI 交互式生成密码哈希文件，禁止把明文密码放命令参数、历史或日志。没有初始化凭据时生产拒绝服务，不能暴露抢占式初始化页面。
-- 使用维护中的 Argon2id 实现，不自写密码学。密码哈希通过文件提供；密码轮换后撤销所有现有会话。
+- 使用维护中的 Argon2id 实现，不自写密码学。首次登录使用部署配置。登录后在「设置 → 登录 → 修改用户名或密码」输入当前密码，可单独改名、改密或同时修改。成功后所有设备重新登录。设置使用数据目录内的 `account.json`（0600，仅用户名及 Argon2id 哈希），优先于部署凭据，需随私有配置备份。遗忘密码时先停服务，在挂载的持久数据目录执行 `mv -i account.json account.json.saved`，确认部署用户名／密码哈希可用后重启，以部署凭据登录并重新设置。数据库和观看资料无需恢复。
 - session 使用不可预测随机值，数据库只存其哈希；cookie 为 HttpOnly、Secure、SameSite=Lax、Path=/，不设置宽泛 Domain。默认绝对有效期 7 天，退出立即失效。
 - cookie 名为 `anitrace_session`，CSRF 请求头为 `X-CSRF-Token`。`GET /auth/session` 返回当前 session 对应的 CSRF 值，前端只放内存；写请求缺失或不匹配返回 403。只对 AniTrace 的 session cookie 与 Bearer 同时出现判混合认证，其他无关 cookie 不参与判断。
 - session CSRF token＋严格 Origin 检查保护写接口；登录也拒绝不可信 Origin。生产不开放任意 CORS。

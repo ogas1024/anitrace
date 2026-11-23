@@ -1,3 +1,4 @@
+import { AccountSettings } from "../components/AccountSettings"
 import { Button } from '../components/ui/Button'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -100,7 +101,7 @@ function ProductionSettingsPage() {
       {exported && <p role="status">导出已生成，请查看浏览器下载。</p>}
       {exportError && <p className="notice error" role="alert">{exportError}</p>}
     </section>
-    <section><h2>登录</h2><Button variant="secondary" className="button secondary" disabled={loggingOut} onClick={async () => {
+    <section><h2>登录</h2><AccountSettings /><Button variant="secondary" className="button secondary" disabled={loggingOut} onClick={async () => {
       if (loggingOut) return
       setLoggingOut(true); setError('')
       try { await auth.signOut() } catch (reason) { setError(reason instanceof Error ? reason.message : '退出未完成，请重试。') } finally { setLoggingOut(false) }
