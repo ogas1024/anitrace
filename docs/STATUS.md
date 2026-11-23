@@ -1,11 +1,12 @@
 # 当前状态
 
-收藏页与详情上线验收更新于 2026-11-22。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
+设置页上线验收更新于 2026-11-23。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
 
 ## 能力与证据
 
 | 范围 | 已有证据 | 仍未证明／启用 |
 |---|---|---|
+| 设置 | 桌面大纲与手机目录分区显示；每个服务集中展示连接、刷新与配置，分区切换保留草稿。[界面约定](reference/ui.md#8-共享控件与图标2026-10-27) · [上线验收](https://github.com/ogas1024/AniTrace/issues/15#issuecomment-7101955116) | 交互在合成账号的 Chromium 中验证；未做真机 Safari 验收或更换生产凭据 |
 | Bangumi 前端 | v0.4.0 支持站点评分、收藏更新、名称升降序。已在生产库核对三个主分类各六种排序，612 条有效收藏均有更新时间。[排序验收](https://github.com/ogas1024/AniTrace/issues/10#issuecomment-7079446616)。v0.3.2 搜索新增收藏在空 202 或 204 后立即读回，搜索卡片直接显示已确认状态。未决时可只读核对单部。[修复与验收](https://github.com/ogas1024/AniTrace/pull/43) | 手机尺寸触屏 Chrome 使用合成服务验证，尚无新版真实账号从点击到确认的计时 |
 | 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用。集操作轻量浮层、执行反馈与成功收起已有[本地合成浏览器回归](../scripts/verify_episode_feedback_browser.js)；“看到这里”将漏记集统一记为所选时间，保留已有明确日期，见[批量时间回归](../scripts/verify_cumulative_time_browser.js) | 新集操作已随 v0.2.0 部署；真实章节写入及可选播放器通知 W16 未验 |
 | Emby | 基础连接及媒体库驱动后台完整扫描可用；v0.3.1修复跨季总集号/复合分部名称，真实《进击的巨人》新增5范围，首季原关系保持；[逐项与上线验收](reviews/emby-seasons-2026-10-30.md) | 最终季前半两集日期不符、后篇缺日期/OAD未强行关联；全库本轮35需确认、18读取资料不一致。观看开关保持原值，通知兼容与对象跳转未验 |
@@ -19,11 +20,11 @@
 | 对象 | 最近核对的事实 |
 |---|---|
 | 共享源码 | [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace) 的 main 经 PR 整合，线上版本固定至发布源码 |
-| GitHub CI 与 main | [PR #45](https://github.com/ogas1024/AniTrace/pull/45) 通过当前提交 CI 并已合入 |
-| 正式发布 | [v0.4.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.4.0)，源码 `5d74f60e9521a8ed0094fa56c7c500ba6f313cc4`。[双架构构建与容器验收](https://github.com/ogas1024/AniTrace/actions/runs/45023779650) |
-| 正式镜像 | 总摘要 `sha256:3f59edafa5872494ec23153124a594418f549ae0d735c8823ba3d5277ca65e11`，NAS 运行经校验的 amd64 镜像。[转运回执](https://github.com/ogas1024/AniTrace/actions/runs/45024462105) |
-| 线上 | [anitrace.ogas.host](https://anitrace.ogas.host) 运行 v0.4.0。隔离副本完成 0008→0009 迁移、备份和恢复。切换后确认 HTTPS、认证保护、新资源和排序；826 部作品身份与 8 张业务表的原记录均保留。部署及回退位置在 Homelab 提交 `7acc90d`。 |
-| GitHub Projects | #16、#10、#20 均已关闭并回读 Done。[看板](https://github.com/users/ogas1024/projects/1) |
+| GitHub CI 与 main | [设置页重构 #51](https://github.com/ogas1024/AniTrace/pull/51) 通过当前提交检查并合入 |
+| 正式发布 | [v0.4.2](https://github.com/ogas1024/AniTrace/releases/tag/v0.4.2)，源码 `70406ebaa0f499062a7e10ec6a10dd68eb7e3268`。[双架构构建与容器验收](https://github.com/ogas1024/AniTrace/actions/runs/45178405764) |
+| 正式镜像 | 总摘要 `sha256:02b9aaf14bacde8c3d4b5b7d0d628c02419e2a58dea7abbb365214ad05aa27b0`。NAS 使用[转运验收](https://github.com/ogas1024/AniTrace/actions/runs/45179471510)的 amd64 镜像，运行容器使用的镜像 ID 为 `sha256:a042774093c05b970af69bfb729280ce1f2ebec93f47b4f903fb3aa021129de3`。 |
+| 线上 | [设置页](https://anitrace.ogas.host/settings) 已核对五个分区地址、前端资源与容器摘要、健康状态和认证保护。827 部作品身份与八张业务表的原记录已与停写备份比对。Homelab 部署与回退记录见 `2257d51`。 |
+| GitHub Projects | [#15 上线验收](https://github.com/ogas1024/AniTrace/issues/15#issuecomment-7101955116)后关闭并回读 Done。[看板](https://github.com/users/ogas1024/projects/1) |
 
 NAS 当前由家庭网关提供出站连接，Compose 中的 Bangumi 环境代理已关闭。部署入口以 Homelab 的 `hosts/home/anitrace/` 为准。
 
