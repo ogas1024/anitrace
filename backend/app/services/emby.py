@@ -237,6 +237,8 @@ class MediaLibrary:
     def context(self):
         provider = self.require_provider()
         server = provider.server()
+        if self.settings.emby_server_id and self.settings.emby_server_id != server.Id:
+            raise EmbyError("IDENTITY_CHANGED", "Emby 服务器与已保存的连接身份不一致。", 409)
         with self.database.sessions() as session:
             state = session.get(ProviderState, 'emby')
             changed = state.identity is not None and state.identity != server.Id

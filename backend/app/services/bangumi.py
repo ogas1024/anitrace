@@ -167,7 +167,7 @@ class Collections:
         identity = provider.me(deadline=deadline)
         with self.database.sessions() as session:
             state = session.get(ProviderState, 'bangumi')
-            if state.identity is not None and state.identity != str(identity.id):
+            if {state.identity, self.settings.bangumi_account_id} - {None, str(identity.id)}:
                 state.error_code = 'IDENTITY_CHANGED'
                 session.commit()
                 provider.auth_failed = True

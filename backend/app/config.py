@@ -67,6 +67,8 @@ class Settings:
     password_hash: str = field(default="", repr=False)
     agent_token: str | None = field(default=None, repr=False)
     bangumi_token: str | None = field(default=None, repr=False)
+    bangumi_account_id: str | None = None
+    emby_server_id: str | None = None
     bangumi_user_agent: str | None = None
     bangumi_use_env_proxy: bool = False
     emby_base_url: str | None = None
