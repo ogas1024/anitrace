@@ -44,7 +44,8 @@ def get_work(session: Session, work_id: str) -> WorkDetail:
         ),
         media=media,
         bindings=bindings, resource=resource_view(session.get(ResourceNote, work_id)),
-        links=build_work_links(work.bangumi_subject_id, bindings, media, emby_item_urls=media_urls(session, rows, observations)),
+        links=build_work_links(work.bangumi_subject_id, bindings, media, emby_item_urls=media_urls(session, rows, observations),
+                              tmdb_override=work.tmdb_override),
     )
 
 

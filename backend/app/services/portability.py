@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
-from app.api.schemas import ResourceInput
+from app.api.schemas import ResourceInput, TmdbLinkInput
 from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportPreview, LoginSession, MediaBinding,
                            MediaObservation, Operation, Preference, ProviderState, ResourceNote, Work)
 from app.db.session import BACKEND_ROOT, Database, migration_config
@@ -75,12 +75,14 @@ def validate_document(document: object) -> dict:
         subjects.add(work['bangumi_subject_id'])
         try:
             resource = ResourceInput.model_validate({key: value for key, value in work['resource'].items() if key != 'updated_at'})
+            if 'tmdb_override' in work:
+                work['tmdb_override'] = TmdbLinkInput(url=work['tmdb_override']).url
             # Images follow the same no-userinfo/no-control-character URL policy.
             image = work['metadata']['image_url']
             if image:
                 ResourceInput(source_url=image, note='')
         except ValidationError:
-            raise PortabilityError(f'{prefix}.resource/metadata.image_url: 字段校验失败。') from None
+            raise PortabilityError(f'{prefix}.resource/metadata.image_url/tmdb_override: 字段校验失败。') from None
         work['resource'].update(resource.model_dump())
         for offset, binding in enumerate(work['bindings']):
             binding['id'] = str(UUID(binding['id']))
@@ -149,6 +151,7 @@ def export_database(path: Path) -> dict:
             resource = resources.get(work['id'], {})
             document['works'].append({
                 'id': work['id'], 'bangumi_subject_id': work['bangumi_subject_id'], 'created_at': work['created_at'],
+                **({'tmdb_override': work['tmdb_override']} if work['tmdb_override'] else {}),
                 'metadata': {**{key: work[key] for key in ('name', 'name_cn', 'summary', 'image_url', 'air_date', 'score', 'rank')},
                              'checked_at': work['metadata_checked_at']},
                 'collection': {'present': bool(collection.get('present', False)), **{key: collection.get(key) for key in ('status', 'confirmed_at', 'first_collected_locally_at')}},
@@ -214,7 +217,8 @@ def import_document(document: dict, target: Path, *, dry_run: bool = False) -> i
                 for item in document['works']:
                     metadata = dict(item['metadata'])
                     metadata['metadata_checked_at'] = metadata.pop('checked_at') or '1970-01-01T00:00:00Z'
-                    session.add(Work(id=item['id'], bangumi_subject_id=item['bangumi_subject_id'], created_at=item['created_at'], **metadata))
+                    session.add(Work(id=item['id'], bangumi_subject_id=item['bangumi_subject_id'], created_at=item['created_at'],
+                                     tmdb_override=item.get('tmdb_override'), **metadata))
                 session.flush()
                 for item in document['works']:
                     session.add(CollectionSnapshot(work_id=item['id'], revision=0, missing_runs=0, **item['collection']))
@@ -241,7 +245,7 @@ def backup_database(source: Path, output: Path, *, allow_older: bool = False) ->
         with readonly(source) as connection, sqlite3.connect(staged) as target:
             connection.backup(target)
             version = check_database(target, allow_older=allow_older)
-        manifest = {'backup_format_version': 1, 'application_version': '0.4.2',
+        manifest = {'backup_format_version': 1, 'application_version': '0.5.0',
                     'database_revision': version, 'created_at': utc_now(),
                     'sha256': file_hash(staged)}
         staged.chmod(0o600)

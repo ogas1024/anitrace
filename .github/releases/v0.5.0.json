@@ -1,0 +1,12 @@
+{
+  "tag": "v0.5.0",
+  "base_tag": "v0.4.2",
+  "change_type": "feature",
+  "version_reason": "相对 v0.4.2，作品现在可以独立于 Emby 自动获得 TMDB 条目链接，用户可保存修正并恢复自动匹配。新增独立工作流，升 minor。",
+  "database_revision": "0010_tmdb_override",
+  "export_format": 2,
+  "data_change": "additive",
+  "notes": ".github/releases/v0.5.0.md",
+  "migration": "作品表新增可空的 TMDB 链接修正。旧作品默认使用自动匹配，原有媒体绑定保留。",
+  "rollback": "切换前保留 v0.4.2 的一致性备份。回退前备份现用库，恢复切换前 0009 数据库副本并切回原镜像。"
+}

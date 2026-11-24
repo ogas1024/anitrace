@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.providers.tmdb import BASE, canonical_target
 from app.resources.tags import ResourceTags
 
 CollectionStatus = Literal["wish", "watching", "completed", "on_hold", "dropped"]
@@ -99,7 +100,18 @@ class ExternalLink(BaseModel):
     url: str
 
 
+class TmdbLinkInput(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    url: str | None = Field(max_length=2048)
+
+    @field_validator('url')
+    @classmethod
+    def canonical_url(cls, value: str | None) -> str | None:
+        return BASE + canonical_target(value) if value is not None else None
+
+
 class WorkLinks(BaseModel):
+    tmdb_source: Literal['manual', 'emby', 'wikidata'] | None = None
     bangumi: str | None = None
     tmdb: list[ExternalLink] = Field(default_factory=list)
     emby: list[ExternalLink] = Field(default_factory=list)

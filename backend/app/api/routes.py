@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_session, get_work_reader
 from app.api.errors import ApiError, ErrorResponse
-from app.api.schemas import Health, Resource, ResourceInput, ResourceInspectInput, WorkDetail
+from app.api.schemas import Health, Resource, ResourceInput, ResourceInspectInput, TmdbLinkInput, WorkDetail, WorkLinks
 from app.auth.dependencies import require_auth
 from app.providers.resource_pages import fetch_title
 from app.resources.parser import parse_title
@@ -42,6 +42,17 @@ def get_work(request: Request, work_id: UUID, session: DbSession, read_work=Depe
         session.rollback()  # Release the read transaction before external I/O.
         return request.app.state.collections.work_by_subject(detail.bangumi_subject_id)
     return detail
+
+
+@private.put("/works/{work_id}/tmdb", response_model=WorkLinks, operation_id="setWorkTmdbLink")
+def set_work_tmdb(work_id: UUID, value: TmdbLinkInput, session: DbSession):
+    """保存 TMDB 链接修正，或以 null 恢复自动匹配。"""
+    work = resources.require_work(session, str(work_id))
+    work.tmdb_override = value.url
+    session.flush()
+    links = resources.get_work(session, str(work_id)).links
+    session.commit()
+    return links
 
 
 @private.put("/works/{work_id}/resource", response_model=Resource,

@@ -165,7 +165,9 @@ interface IntegrationStatus {
 
 ### 派生外链与示范边界
 
-外链由后端根据真实 subject ID、已确认的 TMDB 类型/季及经过核对的 Emby 浏览器路由组装。Emby 项目链接逐绑定检查，只在该目标新鲜 present 时返回，缺已核对的浏览器对象模板/关系则空数组；不把 API key、用户凭据或私有 API 路径放进 URL。该派生字段不改变导出格式。收藏筛选的 total 是筛选后的数量；unknown/unlinked/stale 不命中 present/absent。正式 Bangumi 搜索保持上游分页契约，不能把单页过滤后的数量当全局 total。
+`PUT /api/v1/works/{work_id}/tmdb` 接受 `{"url":"https://www.themoviedb.org/tv/54950"}`，返回更新后的 WorkLinks。支持电影、剧集、具体季；自动规范化为纯 ID 路径。`{"url":null}` 恢复自动匹配。详情的 `links.tmdb_source` 为 manual、emby、wikidata 或 null，按此顺序选取。手动修正按作品随 v2 导出为可选字段 `tmdb_override`。旧导入文件可继续使用。
+
+外链由后端根据真实 subject ID、TMDB 对应关系及经过核对的 Emby 浏览器路由组装。Emby 项目链接逐绑定检查，只在该目标新鲜 present 时返回，缺已核对的浏览器对象模板/关系则空数组；不把 API key、用户凭据或私有 API 路径放进 URL。该派生字段不改变导出格式。收藏筛选的 total 是筛选后的数量；unknown/unlinked/stale 不命中 present/absent。正式 Bangumi 搜索保持上游分页契约，不能把单页过滤后的数量当全局 total。
 
 本地范例另外注册 `GET /demo/catalog`（status 可选、q、media、limit/offset）与 `GET /demo/recommendations`，都返回 WorkCard 分页。仅 `app.demo` 中存在，正常入口不注册；数据范围是固定公开条目与人为状态，不调用真实收藏/搜索。正式客户端不得调用这些路由，也不能将其作为失败回退。
 

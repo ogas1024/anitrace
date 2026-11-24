@@ -49,7 +49,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             collections.close()
             database.engine.dispose()
 
-    app = FastAPI(title="AniTrace", version="0.4.2", lifespan=lifespan,
+    app = FastAPI(title="AniTrace", version="0.5.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.media = media
     app.state.emby_watching = emby_watching
@@ -91,6 +91,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
         message = "请求字段不完整或格式不正确，请检查输入。"
         if "source_url" in fields:
             message = "来源须为无账号密码、无空白字符的完整 HTTP(S) 链接，最长 4096 字符。"
+        elif "url" in fields and request.url.path.endswith("/tmdb"):
+            message = "请粘贴 themoviedb.org 上的电影、剧集或季页面的完整 HTTPS 网址。"
         elif "note" in fields:
             message = "备注须为文本，最多 2000 字符。"
         elif "tags" in fields:

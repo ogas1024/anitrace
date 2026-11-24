@@ -255,6 +255,9 @@ textarea { resize: vertical; min-height: 118px; display: block; }
 .back-link:hover { color: var(--fg); }
 .work-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; margin-top: 22px; }
 .work-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--muted); font-size: 12px; }
+.tmdb-links { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
+.tmdb-links:empty { display: none; }
+.tmdb-links .tmdb-edit { color: var(--muted); min-width: 32px; }
 .work-links a:hover { color: var(--fg); }
 .work-links:empty { display: none; }
 .poster-hero { min-height: 570px; }

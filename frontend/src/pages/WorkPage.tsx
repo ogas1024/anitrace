@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon'
 import { MediaEditor } from '../components/MediaEditor'
 import { EmbyWatchMapping } from '../components/EmbyWatching'
 import { ResourceEditor } from '../components/ResourceEditor'
+import { TmdbLinkEditor } from '../components/TmdbLinkEditor'
 import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
@@ -72,7 +73,10 @@ export function WorkPage() {
         </div>
         <nav className="work-links" aria-label="作品相关链接">
           {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noopener noreferrer">Bangumi<Icon name="external" size={13} /></a>}
-          {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+          <span className="tmdb-links">
+            {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
+            {!isDemoMode && <TmdbLinkEditor key={work.id} work={work} />}
+          </span>
           {work.resource.source_url && <a href={work.resource.source_url} target="_blank" rel="noopener noreferrer">资源来源<Icon name="external" size={13} /></a>}
           {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
@@ -102,7 +106,6 @@ export function WorkPage() {
             : isDemoMode ? '此处为演示入库状态。' : work.media.state === 'unknown' ? '暂时无法确认，刷新检查后再查看。' : work.media.state === 'present' ? '关联范围内至少有一项媒体，不代表整季齐全。' : '完整检查后，关联范围内未发现实际媒体。'}</p>
           {work.media.checked_at && <p className="subtle">上次确认 {new Date(work.media.checked_at).toLocaleString()}{work.media.state === 'unknown' && work.media.last_known_state ? ` · 当时${work.media.last_known_state === 'present' ? '已入库' : '未入库'}` : ''}</p>}
           {isDemoMode ? <p className="subtle">本地示范尚未连接你的 Emby。</p> : <><MediaEditor key={work.id} work={work} /><EmbyWatchMapping key={`watch-${work.id}`} workId={work.id} /></>}
-          {!work.links.tmdb.length && <p className="muted">关联后可从这里前往对应 TMDB 条目。</p>}
         </section>
       </div>
     </div>

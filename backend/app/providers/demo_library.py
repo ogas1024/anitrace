@@ -56,6 +56,8 @@ def seed_catalog(session: Session) -> None:
 def read_demo_work(session: Session, identity: str) -> WorkDetail:
     work = get_work(session, identity)
     if identity == DEMO_WORK_ID:
+        work.links.tmdb = []
+        work.links.tmdb_source = None
         work.links.bangumi = None  # Fictional subject ID must never become an official link.
         return work
     for index, row in enumerate(catalog()):
@@ -63,7 +65,7 @@ def read_demo_work(session: Session, identity: str) -> WorkDetail:
             continue
         state = ['present', 'absent', 'present', 'unlinked', 'unknown', 'absent'][index % 6]
         work.media = Media(state=state, last_known_state=None, checked_at='2026-10-25T07:00:00Z' if state in {'present', 'absent'} else None, stale=False)
-        if row['subject_id'] == 400602:
+        if row['subject_id'] == 400602 and not work.links.tmdb:
             # Verified public identity for UI reference, not an Emby binding.
             work.links.tmdb = [ExternalLink(label='TMDB · 剧集', url='https://www.themoviedb.org/tv/209867')]
         return work

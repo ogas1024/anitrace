@@ -76,6 +76,11 @@
         "resource": {
           "$ref": "#/$defs/resource"
         },
+        "tmdb_override": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^https://www[.]themoviedb[.]org/(movie/[1-9][0-9]*|tv/[1-9][0-9]*(/season/(0|[1-9][0-9]*))?)$"
+        },
         "bindings": {
           "type": "array",
           "maxItems": 20,
