@@ -3,7 +3,7 @@ import { Input } from '../components/ui/Input'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth'
 import { Field, FieldGroup, FieldLabel } from '../components/ui/Field'
-import { Icon } from '../components/Icon'
+import appIcon from '../assets/anitrace-icon.png'
 
 export function LoginPage() {
   const {signIn} = useAuth()
@@ -14,7 +14,7 @@ export function LoginPage() {
   const passwordInput = useRef<HTMLInputElement>(null)
   useEffect(() => { document.title = '登录 · AniTrace' }, [])
   return <main className="login-page">
-    <div className="login-brand"><Icon name="library" size={24} /><span>AniTrace</span></div>
+    <div className="login-brand"><img src={appIcon} width={28} height={28} alt="" /><span>AniTrace</span></div>
     <section className="login-panel" aria-labelledby="login-title">
       <h1 id="login-title">回到你的收藏</h1><p className="muted">记录喜欢的作品，留一点时间给故事。</p>
       {new URLSearchParams(window.location.search).get("account") === "updated" && <p role="status">账号已更新，请使用新凭据登录。</p>}

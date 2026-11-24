@@ -54,7 +54,6 @@ button { color: inherit; }
 .skip-link:focus { top: 12px; }
 .site-header { height: 78px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 0 5%; position: relative; z-index: 2; background: var(--header); backdrop-filter: blur(24px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 650; letter-spacing: -.6px; }
-.brand-symbol { color: var(--fg); display: grid; place-items: center; }
 .header-nav { display: flex; gap: 28px; align-items: center; font-size: 13px; color: var(--muted); }
 .header-nav a { padding: 14px 0; }
 .header-nav a:hover { color: var(--fg); }

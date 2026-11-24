@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import * as m from 'motion/react-m'
 import { Icon } from './Icon'
+import appIcon from '../assets/anitrace-icon.png'
 import { SearchDock } from './SearchDock'
 import { CollectionFeedback } from './CollectionFeedback'
 import { isDemoMode } from '../api/mode'
@@ -29,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#main">跳到内容</a>
     <header className="site-header">
       <Link className="brand" to="/" aria-label="AniTrace 首页">
-        <span className="brand-symbol"><Icon name="library" size={20} /></span>AniTrace
+        <img src={appIcon} width={24} height={24} alt="" />AniTrace
       </Link>
       <nav className="header-nav" aria-label="页面导航">
         {destinations.map(item => <NavLink key={item.to} to={item.to}>{({isActive}) => <><span>{item.label}</span>{isActive && <m.span className="desktop-nav-indicator" layoutId="desktop-nav-indicator" transition={{type: 'spring', stiffness: 450, damping: 36}} />}</>}</NavLink>)}
