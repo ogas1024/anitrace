@@ -13,6 +13,7 @@ class Work(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     bangumi_subject_id: Mapped[int] = mapped_column(Integer, unique=True)
+    tmdb_override: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     name_cn: Mapped[str] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)

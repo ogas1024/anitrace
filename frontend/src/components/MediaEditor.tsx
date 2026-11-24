@@ -37,7 +37,7 @@ export function MediaEditor({work}: {work: WorkDetail}) {
     onSuccess: result => {
       cache.setQueryData<WorkDetail>(workKey(work.id), current => current ? {...current, bindings: result.bindings,
         media: {state: result.bindings.length ? 'unknown' : 'unlinked', stale: false, checked_at: null, last_known_state: null},
-        links: {...current.links, emby: [], tmdb: []}} : current)
+        links: {...current.links, emby: [], ...(current.links.tmdb_source === 'emby' ? {tmdb: [], tmdb_source: null} : {})}} : current)
       setDraft(null); setOpen(false); dialog.current?.close(); invalidate()
     }})
   useEffect(() => {if (save.isError) saveButton.current?.focus()}, [save.isError])

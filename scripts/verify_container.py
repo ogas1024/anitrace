@@ -98,7 +98,7 @@ def main():
                 "print(c.execute('SELECT version_num FROM alembic_version').fetchone()[0]); "
                 "assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; "
                 "assert not c.execute('PRAGMA foreign_key_check').fetchall()")
-        assert revision() == '0009_collection_updated'
+        assert revision() == '0010_tmdb_override'
         if seed is not None:
             dc('stop')
             data = work / 'seeded'; data.mkdir(mode=0o700)
@@ -108,7 +108,7 @@ def main():
                '--input', '/data/synthetic.json', '--database', '/data/anitrace.sqlite3')
             dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
             cid = dc('ps', '-q')
-            assert revision() == '0009_collection_updated'
+            assert revision() == '0010_tmdb_override'
         # Real loopback HTTPS proxy, synthetic self-signed certificate only.
         key, cert = work / 'test-key.pem', work / 'test-cert.pem'
         run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(key),
@@ -179,7 +179,7 @@ def main():
         env['ANITRACE_HOST_DATA_DIR'] = str(restored)
         dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
         assert https('/api/v1/auth/session', headers={'Cookie': cookie})[0] == 401
-        assert revision() == '0009_collection_updated'
+        assert revision() == '0010_tmdb_override'
         dc('exec', '-T', 'anitrace', 'python', '-m', 'app.cli', 'export', '--output', '/data/restored-export.json')
         recovered = json.loads((restored / 'restored-export.json').read_text())
         for field in ('history', 'works', 'preferences', 'bangumi_user_id'):
@@ -194,7 +194,7 @@ def main():
            "c=sqlite3.connect(p); c.execute(\"UPDATE instance SET mode='production'\"); "
            "c.execute('UPDATE preferences SET show_ratings=1'); c.commit()")
         dc('up', '-d', '--no-build', '--wait', '--wait-timeout', '60')
-        assert revision() == '0009_collection_updated'
+        assert revision() == '0010_tmdb_override'
         with sqlite3.connect(old / 'anitrace.sqlite3') as connection:
             assert connection.execute('SELECT show_ratings FROM preferences').fetchone()[0] == 1
         backups = list((old / 'backups').glob('*.sqlite3'))
@@ -233,7 +233,7 @@ def main():
         (work / 'evidence.json').write_text(json.dumps({
             'project': project, 'directory': str(work), 'port': port, 'retained': retained,
             'image_id': image['Id'], 'platform': f"{image['Os']}/{image['Architecture']}",
-            'image_tag': args.image_tag, 'migration': '0009_collection_updated',
+            'image_tag': args.image_tag, 'migration': '0010_tmdb_override',
             'seeded_history_records': len(seed['history']['records']) if seed else 0,
             'passed': True,
             'checks': ['fresh_init', 'non_root', 'readonly_root', 'single_worker', 'no_demo',

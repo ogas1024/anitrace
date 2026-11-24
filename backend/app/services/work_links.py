@@ -2,6 +2,7 @@
 import re
 from urllib.parse import parse_qsl, urlsplit
 
+from app.providers.tmdb import BASE, public_mapping, target_label
 from app.api.schemas import ExternalLink, Media, MediaBinding, ResourceInput, WorkLinks
 
 
@@ -20,7 +21,7 @@ def safe_browser_url(value: str) -> str | None:
 
 
 def build_work_links(subject_id: int, bindings: list[MediaBinding], media: Media,
-                     emby_item_urls: dict[str, str] | None = None) -> WorkLinks:
+                     emby_item_urls: dict[str, str] | None = None, *, tmdb_override: str | None = None) -> WorkLinks:
     result = WorkLinks(bangumi=f"https://bgm.tv/subject/{subject_id}")
     for binding in bindings:
         if binding.tmdb_id and re.fullmatch(r"[1-9][0-9]*", binding.tmdb_id):
@@ -42,6 +43,14 @@ def build_work_links(subject_id: int, bindings: list[MediaBinding], media: Media
                 link = ExternalLink(label=f"Emby · {'电影' if binding.kind == 'movie' else '第 ' + str(binding.season_number) + ' 季'}", url=url)
                 if link not in result.emby:
                     result.emby.append(link)
+    result.tmdb_source = 'emby' if result.tmdb else None
+    if tmdb_override:
+        target = tmdb_override.removeprefix(BASE)
+        result.tmdb = [ExternalLink(label=target_label(target), url=tmdb_override)]
+        result.tmdb_source = 'manual'
+    elif not result.tmdb and (target := public_mapping().get(subject_id)):
+        result.tmdb = [ExternalLink(label=target_label(target), url=BASE + target)]
+        result.tmdb_source = 'wikidata'
     return result
 
 

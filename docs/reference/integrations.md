@@ -124,7 +124,7 @@
 3. 用户确认电影或季；若 Bangumi 拆分不同，再填写可选集范围。可添加多段绑定覆盖一个条目。
 4. 保存 Emby 服务器/条目身份，以及可取得的 TMDB movie ID 或 TV series ID + season number。
 
-Bangumi 没有稳定官方 TMDB 外键。社区映射可以后续提升候选质量，**不是第一版依赖**；不下载或把未经核验的映射自动确认为用户关系。Emby 的 `ProviderIds`、`Type`、季号和条目父子关系用于辅助，而不是猜测所有季都有独立 TMDB 标识。[Emby 条目信息](https://dev.emby.media/doc/restapi/Item-Information.html)
+Bangumi 没有稳定官方 TMDB 外键。详情页从随应用分发的 Wikidata CC0 快照读取同一实体上的 Bangumi subject ID（P5732）和 TMDB 电影（P4947）或剧集（P4983）ID。不同目标有歧义时省略，剧集级映射只链接剧集首页。此映射仅用于导航，媒体绑定和入库判断独立。维护者运行 `uv run --no-project scripts/refresh_tmdb_mapping.py` 可更新快照，核对差异后随版本发布。Emby 的 `ProviderIds`、`Type`、季号和条目父子关系用于辅助，而不是猜测所有季都有独立 TMDB 标识。[Emby 条目信息](https://dev.emby.media/doc/restapi/Item-Information.html)
 
 ### 2.3 入库判定
 

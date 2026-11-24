@@ -58,6 +58,7 @@ export interface WorkDetail {
   }[]
   links: {
     bangumi: string | null
+    tmdb_source?: 'manual' | 'emby' | 'wikidata' | null
     tmdb: {label: string; url: string}[]
     emby: {label: string; url: string}[]
   }
