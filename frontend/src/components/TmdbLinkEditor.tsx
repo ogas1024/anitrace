@@ -29,7 +29,9 @@ export function TmdbLinkEditor({work}: {work: WorkDetail}) {
     dialog.current?.showModal()
   }
   return <>
-    <Button variant="link" className="text-button" onClick={open}>编辑 TMDB 链接</Button>
+    <Button variant="ghost" className="edit-link" aria-label="编辑 TMDB 链接" onClick={open}>
+      <Icon data-icon="inline-start" name="edit" size={15} />编辑
+    </Button>
     <dialog ref={dialog} className="resource-dialog" aria-labelledby="tmdb-heading" onKeyDown={trapDialogFocus}
       onCancel={event => { if (save.isPending) event.preventDefault() }}>
       <div className="dialog-heading">

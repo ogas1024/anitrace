@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon'
 import { MediaEditor } from '../components/MediaEditor'
 import { EmbyWatchMapping } from '../components/EmbyWatching'
 import { ResourceEditor } from '../components/ResourceEditor'
+import { TmdbLinkEditor } from '../components/TmdbLinkEditor'
 import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
@@ -102,6 +103,19 @@ export function WorkPage() {
             : isDemoMode ? '此处为演示入库状态。' : work.media.state === 'unknown' ? '暂时无法确认，刷新检查后再查看。' : work.media.state === 'present' ? '关联范围内至少有一项媒体，不代表整季齐全。' : '完整检查后，关联范围内未发现实际媒体。'}</p>
           {work.media.checked_at && <p className="subtle">上次确认 {new Date(work.media.checked_at).toLocaleString()}{work.media.state === 'unknown' && work.media.last_known_state ? ` · 当时${work.media.last_known_state === 'present' ? '已入库' : '未入库'}` : ''}</p>}
           {isDemoMode ? <p className="subtle">本地示范尚未连接你的 Emby。</p> : <><MediaEditor key={work.id} work={work} /><EmbyWatchMapping key={`watch-${work.id}`} workId={work.id} /></>}
+        </section>
+        <section aria-labelledby="tmdb-section-heading">
+          <div className="section-heading">
+            <h2 id="tmdb-section-heading">TMDB</h2>
+            {!isDemoMode && <TmdbLinkEditor key={work.id} work={work} />}
+          </div>
+          {work.links.tmdb.length ? <ul className="tmdb-entries">
+            {work.links.tmdb.map(link => <li key={link.url}>
+              <a className="source-link" href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.label}<Icon name="external" size={14} />
+              </a>
+            </li>)}
+          </ul> : <p className="muted">暂无对应的 TMDB 条目。</p>}
         </section>
       </div>
     </div>
