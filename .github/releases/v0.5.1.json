@@ -1,0 +1,12 @@
+{
+  "tag": "v0.5.1",
+  "base_tag": "v0.5.0",
+  "change_type": "improvement",
+  "version_reason": "相对 v0.5.0，编辑 TMDB 的操作移至作品下方媒体库，改善已有操作的位置与一致性，升 patch。",
+  "database_revision": "0010_tmdb_override",
+  "export_format": 2,
+  "data_change": "none",
+  "notes": ".github/releases/v0.5.1.md",
+  "migration": "沿用 0010 数据库及现有链接修正。",
+  "rollback": "保留现用数据与配置，切回 v0.5.0 镜像。"
+}

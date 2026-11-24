@@ -49,7 +49,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             collections.close()
             database.engine.dispose()
 
-    app = FastAPI(title="AniTrace", version="0.5.0", lifespan=lifespan,
+    app = FastAPI(title="AniTrace", version="0.5.1", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.media = media
     app.state.emby_watching = emby_watching
