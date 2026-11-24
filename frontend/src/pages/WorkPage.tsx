@@ -9,7 +9,6 @@ import { Icon } from '../components/Icon'
 import { MediaEditor } from '../components/MediaEditor'
 import { EmbyWatchMapping } from '../components/EmbyWatching'
 import { ResourceEditor } from '../components/ResourceEditor'
-import { TmdbLinkEditor } from '../components/TmdbLinkEditor'
 import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
@@ -73,10 +72,7 @@ export function WorkPage() {
         </div>
         <nav className="work-links" aria-label="作品相关链接">
           {work.links.bangumi && <a href={work.links.bangumi} target="_blank" rel="noopener noreferrer">Bangumi<Icon name="external" size={13} /></a>}
-          <span className="tmdb-links">
-            {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
-            {!isDemoMode && <TmdbLinkEditor key={work.id} work={work} />}
-          </span>
+          {work.links.tmdb.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
           {work.resource.source_url && <a href={work.resource.source_url} target="_blank" rel="noopener noreferrer">资源来源<Icon name="external" size={13} /></a>}
           {work.media.state === 'present' && !work.media.stale && work.links.emby.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<Icon name="external" size={13} /></a>)}
         </nav>
