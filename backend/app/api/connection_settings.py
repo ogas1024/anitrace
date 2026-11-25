@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.errors import ApiError
 from app.auth.dependencies import require_browser_session, validate_session
-from app.config import ConfigurationError, service_url
+from app.config import ConfigurationError, service_url, validate_proxy_url
 from app.db.models import MediaBinding, Operation, ProviderState
 from app.private_settings import write_override
 from app.providers.bangumi import Bangumi, validate_ua
@@ -25,6 +25,13 @@ router = APIRouter(prefix="/api/v1/integrations")
 class CredentialInput(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     token: str = Field(min_length=1, max_length=8192, pattern=r"^[!-~]+$")
+
+
+class BangumiInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    token: str | None = Field(default=None, min_length=1, max_length=8192, pattern=r"^[!-~]+$")
+    # Omitted keeps the active route; null inherits deployment, "" selects direct.
+    proxy_url: str | None = Field(default=None, max_length=2048)
 
 
 class EmbyInput(CredentialInput):
@@ -61,7 +68,12 @@ def activate(request, raw, kind, candidate, verified, changes):
                 identities.update(db.scalars(select(MediaBinding.emby_server_id).distinct()))
             if identities - {None, verified.identity}:
                 raise ApiError(409, "IDENTITY_CHANGED", "服务身份与现有资料不一致。切换账号或服务器请使用独立数据目录。")
-        write_override(settings.data_dir / f"{kind}.json", dict(identity=verified.identity, **changes))
+        stored = {key: value for key, value in changes.items() if value is not None}
+        if kind == "bangumi" and not stored.pop("bangumi_token_in_settings"):
+            # A proxy-only edit must keep tracking the deployment's token file.
+            stored.pop("bangumi_token")
+            stored.pop("bangumi_user_agent")
+        write_override(settings.data_dir / f"{kind}.json", dict(identity=verified.identity, **stored))
         previous = service.provider
         state.settings = state.media.settings = state.collections.settings = state.emby_watching.settings = settings
         state.database.sessions.configure(info={"emby_settings": settings})
@@ -96,19 +108,29 @@ async def save(request, raw, kind, candidate, probe, changes):
 
 
 @router.put("/bangumi/credentials", response_model=VerifiedConnection, operation_id="configureBangumi")
-async def configure_bangumi(value: CredentialInput, raw: Annotated[str, Depends(require_browser_session)], request: Request):
+async def configure_bangumi(value: BangumiInput, raw: Annotated[str, Depends(require_browser_session)], request: Request):
     settings = request.app.state.settings
     ua = settings.bangumi_user_agent or "ogas/AniTrace (https://github.com/ogas1024/AniTrace)"
     if not validate_ua(ua):
         raise ApiError(422, "INVALID_UA", "部署中的 Bangumi User-Agent 格式不正确。")
-    if value.token in {settings.emby_webhook_secret, settings.agent_token}:
+    token = value.token or settings.bangumi_token
+    if not token:
+        raise ApiError(422, "MISSING_TOKEN", "首次连接须填写 Bangumi 访问令牌。")
+    if token in {settings.emby_webhook_secret, settings.agent_token}:
         raise ApiError(422, "INVALID_TOKEN", "请使用该服务独立签发的令牌。")
-    candidate = Bangumi(value.token, ua, use_env_proxy=settings.bangumi_use_env_proxy)
+    proxy = value.proxy_url if "proxy_url" in value.model_fields_set else settings.bangumi_proxy_url
+    if proxy:
+        try:
+            validate_proxy_url(proxy)
+        except ConfigurationError as error:
+            raise ApiError(422, "INVALID_PROXY", str(error)) from None
+    candidate = Bangumi(token, ua, use_env_proxy=settings.bangumi_use_env_proxy, proxy_url=proxy)
     def probe():
         me = candidate.me(deadline=time.monotonic() + 10)
         return str(me.id), me.username
     return await save(request, raw, "bangumi", candidate, probe,
-                      {"bangumi_token": value.token, "bangumi_user_agent": ua})
+                      {"bangumi_token": token, "bangumi_user_agent": ua, "bangumi_proxy_url": proxy,
+                       "bangumi_token_in_settings": value.token is not None or settings.bangumi_token_in_settings})
 
 
 @router.put("/emby/credentials", response_model=VerifiedConnection, operation_id="configureEmby")
@@ -130,6 +152,8 @@ async def configure_emby(value: EmbyInput, raw: Annotated[str, Depends(require_b
 
 class ConnectionConfiguration(BaseModel):
     bangumi_in_settings: bool
+    bangumi_has_token: bool
+    bangumi_proxy_mode: Literal["deployment", "direct", "custom"]
     emby_in_settings: bool
     emby_base_url: str | None
 
@@ -137,5 +161,7 @@ class ConnectionConfiguration(BaseModel):
 @router.get("/configuration", response_model=ConnectionConfiguration, operation_id="getConnectionConfiguration")
 def configuration(request: Request, _: Annotated[str, Depends(require_browser_session)]):
     settings = request.app.state.settings
-    return ConnectionConfiguration(bangumi_in_settings=settings.bangumi_account_id is not None,
+    return ConnectionConfiguration(bangumi_in_settings=settings.bangumi_token_in_settings,
+        bangumi_has_token=bool(settings.bangumi_token),
+        bangumi_proxy_mode="deployment" if settings.bangumi_proxy_url is None else ("custom" if settings.bangumi_proxy_url else "direct"),
         emby_in_settings=settings.emby_server_id is not None, emby_base_url=settings.emby_base_url)

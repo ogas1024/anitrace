@@ -1,0 +1,12 @@
+{
+  "tag": "v0.5.4",
+  "base_tag": "v0.5.3",
+  "change_type": "improvement",
+  "version_reason": "相对 v0.5.3，已有 Bangumi 连接设置新增可选代理。旧配置、令牌更新请求和业务数据保持兼容，升 patch。",
+  "database_revision": "0010_tmdb_override",
+  "export_format": 2,
+  "data_change": "none",
+  "notes": ".github/releases/v0.5.4.md",
+  "migration": "数据库及导出格式沿用上一版。未选择代理时继续使用已有部署配置。",
+  "rollback": "停写并备份当前数据库和私有连接配置。保留数据库，恢复升级前的 Bangumi 连接配置；原先使用部署凭据时将新版覆盖文件移入私有备份，再启动 v0.5.3。"
+}

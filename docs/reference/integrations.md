@@ -85,7 +85,9 @@
 
 同一元数据/搜索请求合并，收藏分页顺序读取，使用连接池；不每次页面打开都重新全量同步。本次未找到可作为契约的官方固定请求配额或规定轮询间隔，不写“官方允许每分钟 N 次”，也不假设每次必有 Retry-After、ETag 或限流余额头。这些退避、缓存与请求合并规则是本项目的保守实现选择。
 
-可显式设置 `ANITRACE_BANGUMI_USE_ENV_PROXY=true` 使用 HTTPX 的 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY/NO_PROXY；默认关闭。代理仅传输官方目标的 HTTPS 连接，配置、容器地址与凭据续期见 [运维](../guides/operations.md#出站代理与-nas-网络)。
+在「设置 → 服务连接 → 配置 Bangumi 连接」选择跟随部署设置、关闭代理或自定义 HTTP(S) 代理。首次连接可同时填写令牌与代理，已有令牌可留空沿用。更换地址需填写完整地址，支持代理认证。保存前通过候选连接读取 `/v0/me` 核对已有身份，成功后立即生效并随实例重启恢复。失败时沿用原连接。页面与导出均不返回代理地址或凭据。
+
+跟随部署设置时，`ANITRACE_BANGUMI_USE_ENV_PROXY=true` 开启 HTTPX 的 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY/NO_PROXY，默认关闭。手动选择的代理或直连只作用于 Bangumi。代理地址须能从 AniTrace 容器访问。见 [运维](../guides/operations.md#出站代理与-nas-网络)。
 
 带凭据请求只发往官方 HTTPS API，不自动改用第三方公共代理或跟随到其他域名；TLS 失败不能关闭证书校验。后台多页任务不占用浏览器 HTTP 请求，返回操作 ID 后查询进度。错误日志仅记录服务名、路径模板、状态码、请求 ID，不含请求头、原始响应或搜索/来源私密数据。
 

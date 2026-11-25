@@ -68,3 +68,72 @@ def test_verify_before_save_and_rotate(production, production_client, monkeypatc
         config = restarted.get("/api/v1/integrations/configuration")
         assert config.json()[provider + "_in_settings"] and token not in config.text
         assert getattr(restarted.app.state.settings, provider + "_token") == token
+
+
+def test_bangumi_proxy_first_setup_rotation_failure_and_restart(production, production_client, monkeypatch):
+    from app.private_settings import connection_settings
+    client = production_client
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": login(client).json()["csrf_token"]}
+    endpoint = "/api/v1/integrations/bangumi/credentials"
+    token = "synthetic-key"
+    proxy = "http://fixture:private-pass@proxy.invalid:8080"
+    calls = []
+
+    def transport_factory(*args, proxy=None, **kwargs):
+        def respond(request):
+            assert request.method == "GET" and request.url.path == "/v0/me"
+            assert request.headers["authorization"] == f"Bearer {token}"
+            host = proxy.url.host if proxy else None
+            calls.append(host)
+            if host == "unavailable.invalid":
+                return httpx.Response(503)
+            return httpx.Response(200, json={"id": 42, "username": "fixture"})
+        return httpx.MockTransport(respond)
+
+    monkeypatch.setattr(httpx._client, "HTTPTransport", transport_factory)
+    assert client.put(endpoint, headers=headers, json={"proxy_url": proxy}).status_code == 422
+    assert not calls
+    assert client.put(endpoint, headers=headers, json={"token": token, "proxy_url": proxy}).status_code == 200
+    assert calls == ["proxy.invalid"]
+    path = production.data_dir / "bangumi.json"
+    original = path.read_bytes()
+    with TestClient(create_app(settings=production), base_url=ORIGIN) as restarted:
+        login(restarted)
+        configuration = restarted.get("/api/v1/integrations/configuration")
+        assert configuration.json()["bangumi_proxy_mode"] == "custom"
+        assert configuration.json()["bangumi_has_token"]
+        assert "private-pass" not in configuration.text and token not in configuration.text
+        assert restarted.app.state.collections.require_provider().me().id == 42 and calls[-1] == "proxy.invalid"
+    previous = client.app.state.collections.provider
+    for url, status in [("file:///private-pass", 422), ("http://unavailable.invalid", 502)]:
+        failed = client.put(endpoint, headers=headers, json={"proxy_url": url})
+        assert failed.status_code == status
+        assert path.read_bytes() == original and "private-pass" not in failed.text
+        assert client.app.state.collections.provider is previous
+    assert client.put(endpoint, headers=headers, json={"proxy_url": "https://new.invalid"}).status_code == 200
+    assert calls[-1] == "new.invalid"
+    assert client.put(endpoint, headers=headers, json={"token": token}).status_code == 200
+    assert calls[-1] == "new.invalid"
+    assert client.put(endpoint, headers=headers, json={"proxy_url": ""}).status_code == 200
+    assert calls[-1] is None and connection_settings(production).bangumi_proxy_url == ""
+    assert client.put(endpoint, headers=headers, json={"proxy_url": None}).status_code == 200
+    assert connection_settings(production).bangumi_proxy_url is None
+    assert client.app.state.settings.bangumi_proxy_url is None
+
+
+def test_proxy_only_keeps_using_deployed_token_after_restart(production, monkeypatch):
+    from dataclasses import replace
+    from app.private_settings import connection_settings
+    deployed = replace(production, bangumi_token="deployed-token", bangumi_user_agent="fixture/AniTrace")
+    def respond(request):
+        assert request.headers["authorization"] == "Bearer deployed-token"
+        return httpx.Response(200, json={"id": 42, "username": "fixture"})
+    monkeypatch.setattr(httpx._client, "HTTPTransport", lambda **kw: httpx.MockTransport(respond))
+    with TestClient(create_app(settings=deployed), base_url=ORIGIN) as client:
+        headers = {"Origin": ORIGIN, "X-CSRF-Token": login(client).json()["csrf_token"]}
+        response = client.put("/api/v1/integrations/bangumi/credentials", headers=headers, json={"proxy_url": "http://proxy.invalid"})
+        assert response.status_code == 200
+    restored = connection_settings(replace(deployed, bangumi_token="rotated-deployed-token"))
+    assert restored.bangumi_token == "rotated-deployed-token" and not restored.bangumi_token_in_settings
+    assert restored.bangumi_proxy_url == "http://proxy.invalid"
+    assert "deployed-token" not in (deployed.data_dir / "bangumi.json").read_text()

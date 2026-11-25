@@ -164,12 +164,13 @@ def validate_ua(value: str | None) -> bool:
 
 
 class Bangumi:
-    def __init__(self, token: str, user_agent: str, *, use_env_proxy=False, transport=None, sleep=time.sleep, clock=time.monotonic):
+    def __init__(self, token: str, user_agent: str, *, use_env_proxy=False, proxy_url=None, transport=None, sleep=time.sleep, clock=time.monotonic):
         if not validate_ua(user_agent):
             raise ValueError('Bangumi User-Agent 须含开发者标识和 AniTrace 应用名。')
         self.client = httpx.Client(base_url='https://api.bgm.tv', follow_redirects=False,
                                    headers={'Authorization': f'Bearer {token}', 'User-Agent': user_agent, 'Accept': 'application/json'},
-                                   timeout=httpx.Timeout(15, connect=5), transport=transport, trust_env=use_env_proxy)
+                                   timeout=httpx.Timeout(15, connect=5), transport=transport, proxy=proxy_url or None,
+                                   trust_env=use_env_proxy and proxy_url is None)
         self.sleep, self.clock = sleep, clock
         self.cooldown_until = 0.0
         self.auth_failed = False
