@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from argon2 import extract_parameters, Type
 
-from app.config import ConfigurationError, Settings
+from app.config import ConfigurationError, Settings, validate_proxy_url
 
 
 def read_override(path: Path) -> dict | None:
@@ -55,6 +55,15 @@ def connection_settings(settings: Settings) -> Settings:
         value = read_override(settings.data_dir / f"{provider}.json")
         if value is None:
             continue
+        if provider == "bangumi":
+            proxy = value.pop("bangumi_proxy_url", None)
+            if proxy is not None and not isinstance(proxy, str):
+                raise ConfigurationError("bangumi.json 代理配置无效。")
+            stored_token = "bangumi_token" in value
+            settings = replace(settings, bangumi_proxy_url=validate_proxy_url(proxy) if proxy else proxy,
+                               bangumi_token_in_settings=stored_token)
+            if not stored_token:
+                keys = ()
         if set(value) != {"identity", *keys} or not all(isinstance(x, str) and x for x in value.values()):
             raise ConfigurationError(f"{provider}.json 无效，请恢复服务配置后重启。")
         identity_key = "bangumi_account_id" if provider == "bangumi" else "emby_server_id"

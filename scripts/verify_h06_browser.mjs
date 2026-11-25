@@ -52,7 +52,7 @@ try {
     const factories = {ui_history_fixture: `create_fixture(port=${port})`, ui_h04_fixture: 'create_h04_fixture()',
       ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()',
       ui_p5_fixture: 'create_p5_fixture()', ui_media_link_fixture: 'create_media_link_fixture()'}
-    const factory = factories[module]
+    const factory = name === 'settings' ? `create_settings_fixture(port=${port})` : factories[module]
     // The old UI fixture's relative artwork is useful for local display but is
     // deliberately outside the production export contract. Serve an HTTPS fake
     // URL from a local file through Playwright, without weakening that contract.

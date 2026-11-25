@@ -111,6 +111,17 @@ def create_fixture(directory=None, port=18003, frontend_directory=None, mount_st
     return app
 
 
+def create_settings_fixture(port):
+    app = create_fixture(port=port)
+    # Credential rotation constructs a fresh HTTPX client. Keep that probe
+    # inside this isolated browser fixture as well, including HTTPS proxy mounts.
+    def identity_probe(transport, request):
+        assert request.method == 'GET' and str(request.url) == 'https://api.bgm.tv/v0/me'
+        return httpx.Response(200, json={'id': 7, 'username': 'fixture'})
+    httpx.HTTPTransport.handle_request = identity_probe
+    return app
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--reuse-directory', type=Path)
