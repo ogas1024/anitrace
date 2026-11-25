@@ -66,6 +66,7 @@
 5. 源码检查通过后，在 GitHub 的两种原生 Linux runner 分别构建，只以 digest 上传候选；从 GHCR 拉取**同一个摘要**，运行既有合成容器验收（初始化、认证／HTTPS、重启、v2 资料、WAL 备份／恢复、旧库迁移与失败退出）。
 6. 只有两种架构都通过，才组合版本 manifest，生成 GitHub **draft release** 和 `release-manifest.json`。其中绑定源码 commit、各平台验过的 digest、总 digest、数据契约与 Actions 链接；生产部署固定记为 not_run。
 7. 核对生成的 manifest 与发布说明后，按发布授权发布已经生成的 draft；不要再次运行 Prepare release 来发布已有草稿。
+8. 正式发布触发 **Publish latest image tag**，核对 GitHub 最新正式版的镜像索引后更新 GHCR 的 `latest`。回读摘要应与该版 release manifest 一致。需要重试时从 main 手动运行 `latest.yml`。Ten0 使用 `docker compose pull && docker compose up -d` 更新。
 
 原生构建节省仿真时间；日志／摘要回执短期保留，Release manifest 长期保存。buildx provenance／SBOM 随 OCI 镜像保存；这不代表开通了私有仓库受套餐限制的 GitHub artifact attestation 或漏洞扫描。
 
