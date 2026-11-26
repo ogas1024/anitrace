@@ -8,7 +8,7 @@ import httpx
 from sqlalchemy import select, text, update
 
 from app.api.errors import ApiError
-from app.db.models import AssociationJob, CollectionSnapshot, MediaBinding, Operation, Work
+from app.db.models import AssociationJob, CollectionSnapshot, MediaBinding, Operation, ProviderState, Work
 from app.providers.tmdb import public_mapping, search, work_target
 from app.services.resources import utc_now
 
@@ -52,7 +52,14 @@ class AssociationJobs:
             job = db.get(AssociationJob, kind)
             if job.state == 'running':
                 return
-            if scheduled and job.attempted_at:
+            rotated = False
+            if scheduled and kind == 'emby':
+                provider = db.get(ProviderState, 'emby')
+                if provider.error_code == 'PROVIDER_AUTH_FAILED':
+                    if provider.config_fingerprint == self.media.fingerprint:
+                        return
+                    rotated = True
+            if scheduled and job.attempted_at and not rotated:
                 due = datetime.fromisoformat(job.attempted_at) + timedelta(days=job.interval_days)
                 if datetime.now(timezone.utc) < due:
                     return
@@ -75,8 +82,15 @@ class AssociationJobs:
                 job.succeeded_at = utc_now()
 
     def scan_media(self):
-        link_key = self.media.linking.enqueue()['id']
         refresh_key = self.media.enqueue_sync()
+        # A credential change should clear the previous authentication failure
+        # before spending time discovering new works or reading Bangumi.
+        self.media.executor.submit(lambda: None).result()
+        with self.sessions() as db:
+            refresh = db.get(Operation, refresh_key)
+            if refresh.error_code in {'PROVIDER_AUTH_FAILED', 'IDENTITY_CHANGED', 'RATE_LIMITED'}:
+                raise ApiError(503, 'SYNC_FAILED', refresh.error_message)
+        link_key = self.media.linking.enqueue()['id']
         self.media.executor.submit(lambda: None).result()
         with self.sessions() as db:
             for key in (link_key, refresh_key):

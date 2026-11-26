@@ -514,6 +514,11 @@ def test_rotated_credentials_resume_automatic_check_after_auth_failure(media_app
     bind(media_app, ('movie', None, None)); scan(media_app)
     fixture.failure = 401
     assert scan(media_app)['state'] == 'failed'
+    # A recent attempt with the old credential must not postpone recovery for a day.
+    from app.db.models import AssociationJob
+    from app.services.resources import utc_now
+    with app.state.database.sessions.begin() as db:
+        db.get(AssociationJob, 'emby').attempted_at = utc_now()
     event = threading.Event()
     fixture.failure = None
     def handle(request):
