@@ -17,7 +17,13 @@ def binding_view(row):
     return BindingDTO(**{key: getattr(row, key) for key in BindingDTO.model_fields})
 
 
-def project(bindings, observations, provider, settings):
+def freshness(session):
+    from app.db.models import AssociationJob
+    days = session.get(AssociationJob, 'emby').interval_days
+    return timedelta(days=days, hours=1)
+
+
+def project(bindings, observations, provider, settings, max_age):
     if not bindings:
         return Media(state='unlinked', last_known_state=None, checked_at=None, stale=False)
     states, known, times = [], [], []
@@ -31,7 +37,7 @@ def project(bindings, observations, provider, settings):
             if observation.checked_at:
                 checked = datetime.fromisoformat(observation.checked_at.replace('Z', '+00:00'))
                 times.append(checked)
-                expired = datetime.now(timezone.utc) - checked > timedelta(minutes=30)
+                expired = datetime.now(timezone.utc) - checked > max_age
                 stale = stale or expired
                 if (not expired and settings and settings.emby_token and settings.emby_base_url and provider
                         and provider.identity == row.emby_server_id and provider.config_fingerprint == fingerprint(settings)
@@ -49,4 +55,4 @@ def project(bindings, observations, provider, settings):
 def media_for_work(session, work_id):
     rows = list(session.scalars(select(MediaBinding).where(MediaBinding.work_id == work_id).order_by(MediaBinding.id)))
     observations = {x.binding_id: x for x in session.scalars(select(MediaObservation).join(MediaBinding).where(MediaBinding.work_id == work_id))}
-    return rows, observations, project(rows, observations, session.get(ProviderState, 'emby'), session.info.get('emby_settings'))
+    return rows, observations, project(rows, observations, session.get(ProviderState, 'emby'), session.info.get('emby_settings'), freshness(session))

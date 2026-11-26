@@ -383,3 +383,7 @@ POST `/history/imports` 的核心来源仅 `bangumi_baseline`，输入判别为 
 GET `/timeline/calendar?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD&timezone=IANA`：含边界、最多 366 天，返回 `{from_date,to_date,timezone,days:[{date,record_count,work_count}]}`。只聚合未撤销记录及基线中的 exact/day；exact 按指定时区落日，day 保留字面日期。month/year/range/unknown 不造活动日。record_count 是逻辑历史项数，不是刷数／集数；work_count 同日去重。与 timeline 一样受业务认证保护，只读本地，不随分页访问上游。
 
 watching 的 run_progress 为 `[{run_id,completed_episode_count}]`，按有效 episode_completed 的章节 ID 去重，零记录轮次可不列出；不使用最大集号、旧快照或重复单集次数作为进度。无新存储／导出字段。
+
+## 条目关联任务
+
+`GET /api/v1/association-jobs` 返回两个任务的状态、最近运行及成功时间。`PUT /api/v1/association-jobs/{kind}` 设置运行间隔（天），TMDB 可单独启用官方搜索。`POST /api/v1/association-jobs/{kind}/run` 立即运行并返回 202。可选的官方搜索建议从 `GET /api/v1/association-jobs/tmdb/suggestions` 读取，选中后复用作品的 TMDB 修正接口。任务接口沿用 session/CSRF 或独立 Agent 认证。

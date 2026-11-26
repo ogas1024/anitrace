@@ -9,6 +9,7 @@ import { AccountSettings } from '../components/AccountSettings'
 import { EmbyWatchingSettings } from '../components/EmbyWatching'
 import { HistoryImport } from '../components/HistoryImport'
 import { readScoresPreference, writeScoresPreference } from '../components/libraryPresentation'
+import { TmdbTask } from '../components/AssociationTask'
 import { MediaLinker } from '../components/MediaLinker'
 import { ServiceSettings } from '../components/ServiceSettings'
 import { SettingsLayout } from '../components/SettingsLayout'
@@ -38,6 +39,7 @@ function MediaSettings() {
   const connections = useQuery(integrationsQuery)
   return <>
     <MediaLinker configured={connections.data?.find(item => item.provider === 'emby')?.configured ?? false} />
+    <TmdbTask />
     <EmbyWatchingSettings />
   </>
 }

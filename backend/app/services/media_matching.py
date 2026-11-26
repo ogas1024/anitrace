@@ -54,10 +54,10 @@ def ranges_overlap(left_start, left_end, right_start, right_end):
 
 
 def episode_range(chapters, episodes, season, *, allow_single=False):
-    """Require all regular chapters, distinct dates, contiguous exact numbering.
+    """Identify a cour from consistent dated media within its contiguous numbering.
 
     A larger TMDB season may contain one Bangumi cour: persist only that range.
-    Missing episodes, merged files, SP, repeated/unknown dates stay manual.
+    A single actual episode can establish presence without a complete season.
     """
     regular = sorted((c for c in chapters if c['episode_type'] == 0), key=lambda c: c['sort'])
     if not regular or (len(regular) == 1 and not allow_single):
@@ -65,25 +65,34 @@ def episode_range(chapters, episodes, season, *, allow_single=False):
     first = regular[0]['sort']
     if first < 1 or first != int(first) or [c['sort'] for c in regular] != list(range(int(first), int(first) + len(regular))):
         return None
-    if len({day(c.get('air_date')) for c in regular}) != len(regular) or any(day(c.get('air_date')) is None for c in regular):
-        return None
-    # Missing numbering, virtual placeholders and merged files cannot establish a complete match.
-    rows = [ep for ep in episodes if ep.actual is True and ep.ParentIndexNumber == season and ep.IndexNumber is not None
-        and ep.IndexNumber > 0 and ep.IndexNumberEnd in {None, ep.IndexNumber}]
-    # A one-episode TV special can only represent a complete, separately named
-    # season with one physical episode; never extract one date from a long cour.
+    # An actual episode anchors the offset between Bangumi cour numbering and
+    # the Emby season. Check every available anchor for agreement. Missing
+    # files do not disqualify a cour; contradictory numbered files do.
+    rows = [ep for ep in episodes if ep.actual is True and ep.ParentIndexNumber == season
+            and ep.IndexNumber is not None and ep.IndexNumber > 0]
     if len(regular) == 1 and (len(episodes) != 1 or len(rows) != 1):
         return None
-    chosen = []
-    for chapter in regular:
-        matches = [ep for ep in rows if same_day(chapter['air_date'], ep.PremiereDate)]
-        if len(matches) != 1:
+    offsets = set()
+    for ep in rows:
+        positions = [i for i, chapter in enumerate(regular) if same_day(chapter.get('air_date'), ep.PremiereDate)]
+        if len(positions) > 1:
             return None
-        chosen.append(matches[0])
-    numbers = [ep.IndexNumber for ep in chosen]
-    if len({ep.Id for ep in chosen}) != len(regular) or numbers != list(range(numbers[0], numbers[0] + len(regular))):
+        if positions:
+            offsets.add(ep.IndexNumber - positions[0])
+    if len(offsets) != 1:
         return None
-    # Ambiguous duplicate versions/numbering cannot be silently selected.
-    if any(sum(ep.IndexNumber == n for ep in rows) != 1 for n in numbers):
+    start = offsets.pop()
+    end = start + len(regular) - 1
+    if start < 1:
         return None
-    return numbers[0], numbers[-1]
+    seen = set()
+    for ep in rows:
+        if not start <= ep.IndexNumber <= end:
+            continue
+        if ep.IndexNumber in seen or ep.IndexNumberEnd not in {None, ep.IndexNumber}:
+            return None
+        seen.add(ep.IndexNumber)
+        expected = regular[ep.IndexNumber - start].get('air_date')
+        if day(expected) and day(ep.PremiereDate) and not same_day(expected, ep.PremiereDate):
+            return None
+    return start, end

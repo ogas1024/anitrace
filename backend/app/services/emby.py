@@ -9,10 +9,11 @@ from sqlalchemy import delete, func, select, text
 
 from app.api.errors import ApiError
 from app.api.schemas import CandidatePage, MediaCandidate
-from app.db.models import CollectionSnapshot, MediaBinding, MediaObservation, Operation, ProviderState, Work
+from app.db.models import AssociationJob, CollectionSnapshot, MediaBinding, MediaObservation, Operation, ProviderState, Work
 from app.providers.emby import Emby, EmbyError
 from app.services.media_state import binding_view, fingerprint
 from app.services.resources import require_work, utc_now
+from app.providers.tmdb import work_target
 from app.services.media_matching import episode_range, normalized_name, ranges_overlap, same_day, search_names
 
 logger = logging.getLogger('uvicorn.error.anitrace.emby')
@@ -61,13 +62,20 @@ class MediaLibrary:
         self.queue_lock = threading.Lock()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='anitrace-emby')
         self.stop = threading.Event()
-        self.worker = None
         # Bounded, short-lived proposals, never restored/replayed on restart.
         self.link_previews = {}
         from app.services.media_linking import LibraryLinker
         self.linking = LibraryLinker(self)
 
     def automatic_target(self, work, candidates, provider, libraries, deadline, *, inventory=None):
+        target = work_target(work)
+        if target and target.startswith('movie/') and inventory is not None:
+            matches = [row for row in candidates.values() if row['kind'] == 'movie'
+                       and (item := inventory.rows.get(row['item_id'])) and item.actual is True
+                       and f'movie/{item.tmdb}' == target]
+            if len(matches) == 1:
+                return dict(item_id=matches[0]['item_id'], episode_start=None, episode_end=None)
+            return None
         if not candidates or not self.collections or not self.settings.bangumi_token:
             return None
         # Shared Bangumi coordinator and request budget; only official public GETs.
@@ -96,7 +104,13 @@ class MediaLibrary:
                     accepted_names = {normalized_name(n) for n in (
                         (subject.name, subject.name_cn) if item.Type == 'Movie' else search_names(subject)) if n}
                     identity = item if item.Type == 'Movie' else (inventory.rows.get(item.SeriesId) if inventory else provider.item(item.SeriesId, libraries))
-                    if not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
+                    if target:
+                        parts = target.split('/')
+                        if not identity or identity.tmdb != parts[1] or parts[0] != 'tv' or item.Type != 'Season':
+                            continue
+                        if len(parts) == 4 and item.IndexNumber != int(parts[3]):
+                            continue
+                    elif not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
                         continue
                     if item.Type == 'Movie':
                         if item.actual is not True or subject.platform != '剧场版' or not same_day(subject.date, item.PremiereDate):
@@ -126,9 +140,10 @@ class MediaLibrary:
         finally:
             self.collections.lock.release()
 
-    def finish_preview(self, key, server, items):
+    def finish_preview(self, key, server, items, works):
         # Distinct Bangumi entries must not automatically claim the same movie/range.
         with self.database.sessions() as session:
+            preview_age = (session.get(AssociationJob, 'emby').interval_days * 24 + 1) * 3600
             existing = list(session.scalars(select(MediaBinding).where(MediaBinding.emby_server_id == server.Id)))
         automatic_rows = [x for x in items if x.get('automatic')]
         for row in automatic_rows:
@@ -156,8 +171,8 @@ class MediaLibrary:
                     episode_end=target['episode_end'], confirmed_at=utc_now()))
                 row['linked'] = True
                 row['linked_label'] = proposed['name'] + (f" · 第 {target['episode_start']}–{target['episode_end']} 集" if target['episode_start'] is not None else ' · 电影')
-        self.commit_links(automatic_bindings, automatic=True)
-        self.link_previews[key] = dict(server=server.Id, fingerprint=self.fingerprint, expires=now + 900,
+        self.commit_links(automatic_bindings, matched_works=works)
+        self.link_previews[key] = dict(server=server.Id, fingerprint=self.fingerprint, expires=now + preview_age,
             items=items, applied=None, choices=None)
         logger.info('emby auto_link_finish preview_id=%s works=%d linked=%d candidates=%d errors=%d', key, len(items),
             len(automatic_bindings), sum(len(x['candidates']) for x in items), sum(bool(x['error_code']) for x in items))
@@ -199,7 +214,7 @@ class MediaLibrary:
             logger.info('emby link_apply preview_id=%s linked=%d', key, len(rows))
             return preview['applied']
 
-    def commit_links(self, rows, *, automatic=False):
+    def commit_links(self, rows, *, matched_works=None):
         if not rows:
             return
         with self.database.sessions() as session:
@@ -208,13 +223,18 @@ class MediaLibrary:
                 snapshot = session.get(CollectionSnapshot, row.work_id)
                 if not snapshot or not snapshot.present or session.scalar(select(MediaBinding.id).where(MediaBinding.work_id == row.work_id)):
                     raise ApiError(409, 'PREVIEW_STALE', '作品收藏或关联已改变，已有关系已保留，请重新查找。')
-                if automatic:
+                if matched_works is not None:
+                    original = matched_works[row.work_id]
+                    work = session.get(Work, row.work_id)
+                    if (work_target(work), work.name, work.name_cn, work.air_date) != (
+                            work_target(original), original.name, original.name_cn, original.air_date):
+                        raise ApiError(409, 'PREVIEW_STALE', '作品资料或 TMDB 链接已经变化，请重新核对。')
                     others = session.scalars(select(MediaBinding).where(MediaBinding.emby_server_id == row.emby_server_id,
                         MediaBinding.emby_item_id == row.emby_item_id))
                     if any(ranges_overlap(b.episode_start, b.episode_end, row.episode_start, row.episode_end) for b in others):
                         raise ApiError(409, 'PREVIEW_STALE', '目标范围已有其他作品关联，请人工核对。')
             session.add_all(rows)
-            if automatic:
+            if matched_works is not None:
                 session.flush()
                 # Automatic links have just proved actual media in this exact
                 # range. Publish that observation atomically with the binding.
@@ -432,29 +452,10 @@ class MediaLibrary:
             logger.info('emby sync_finish operation_id=%s state=%s code=%s elapsed_ms=%d summary=%s',
                 key, 'failed' if error else 'succeeded', error.code if error else 'OK', int((time.monotonic() - started) * 1000), summary)
 
-    def start(self):
-        if not self.settings.auto_sync or not self.settings.emby_token or not self.database.is_ready():
-            return
-        def run():
-            while not self.stop.is_set():
-                try:
-                    with self.database.sessions() as session:
-                        state = session.get(ProviderState, 'emby')
-                        blocked = state.error_code == 'PROVIDER_AUTH_FAILED' and state.config_fingerprint == self.fingerprint
-                    if not blocked:
-                        self.enqueue_sync()
-                except Exception:
-                    logging.getLogger(__name__).error('emby background cycle failed')
-                self.stop.wait(self.settings.sync_interval_seconds)
-        self.worker = threading.Thread(target=run, name='anitrace-emby-scheduler', daemon=True)
-        self.worker.start()
-
     def close(self):
         self.stop.set()
         if self.provider and hasattr(self.provider, 'stop'):
             self.provider.stop.set()
-        if self.worker:
-            self.worker.join()
         self.executor.shutdown(wait=True)
         if self.provider:
             self.provider.close()

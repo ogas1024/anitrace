@@ -134,3 +134,39 @@ def test_single_episode_needs_exact_title_and_complete_single_actual_medium(medi
         fixture.rows['s5']['IndexNumber'] = 0
         fixture.rows['ep-300-0']['ParentIndexNumber'] = 0
     assert auto(media_app)['linked'] == 0
+
+
+def test_daily_discovery_links_only_the_cour_with_actual_media(media_app):
+    works, saved = multiseason(media_app)
+    fixture = media_app[2]
+    second_cour = fixture.rows['ep-121-0']
+    for key in list(fixture.rows):
+        if key.startswith('ep-') and key != 'ep-100-0':
+            del fixture.rows[key]
+    assert auto(media_app)['linked'] == 1
+    first = works['合成系列 第三季']
+    second = works['合成系列 第三季 Part.2']
+    def result(key):
+        return media_app[1].get(f'/api/v1/works/{key}').json()
+    assert result(first)['media']['state'] == 'present'
+    assert result(second)['bindings'] == []
+    assert result(works['合成系列 第二季'])['bindings'] == []
+    fixture.rows['ep-121-0'] = second_cour
+    assert auto(media_app)['linked'] == 1
+    assert result(second)['media']['state'] == 'present'
+    assert detail(media_app)['bindings'] == saved
+
+
+def test_shared_tmdb_id_survives_different_emby_translation_without_merging_seasons(media_app):
+    works, original = multiseason(media_app)
+    app, _, fixture, _ = media_app
+    fixture.rows['series']['Name'] = 'A different localized title'
+    with app.state.database.sessions.begin() as db:
+        for work_id in works.values():
+            db.get(Work, work_id).tmdb_override = 'https://www.themoviedb.org/tv/123'
+    result = auto(media_app)
+    assert result['linked'] == 4
+    for work_id, bounds in zip(works.values(), [(2,1,3), (3,1,3), (3,4,6), (4,1,3)]):
+        binding, = media_app[1].get(f'/api/v1/works/{work_id}').json()['bindings']
+        assert (binding['season_number'], binding['episode_start'], binding['episode_end']) == bounds
+    assert detail(media_app)['bindings'] == original

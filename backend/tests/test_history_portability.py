@@ -184,7 +184,7 @@ def test_0004_upgrade_backs_up_and_preserves_existing_business_rows(tmp_path):
     with sqlite3.connect(backup) as connection:
         assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0004_emby_media'
     with sqlite3.connect(settings.database_path) as connection:
-        assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0010_tmdb_override'
+        assert connection.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0011_association_jobs'
         assert {name:connection.execute(f'SELECT {columns[name]} FROM {name}').fetchall() for name in tables}==before
         assert connection.execute('PRAGMA foreign_key_check').fetchall()==[]
         for name in ('watch_baselines','watch_runs','watch_records','resume_points','history_mutations'):

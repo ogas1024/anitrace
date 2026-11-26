@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 from app.api.schemas import ResourceInput, TmdbLinkInput
-from app.db.models import (CollectionSnapshot, EpisodeSnapshot, HistoryImportPreview, LoginSession, MediaBinding,
+from app.db.models import (AssociationJob, CollectionSnapshot, EpisodeSnapshot, HistoryImportPreview, LoginSession, MediaBinding,
                            MediaObservation, Operation, Preference, ProviderState, ResourceNote, Work)
 from app.db.session import BACKEND_ROOT, Database, migration_config
 from app.services.resources import utc_now
@@ -137,6 +137,9 @@ def export_database(path: Path) -> dict:
                     'bangumi_user_id': int(identity) if identity else None,
                     'preferences': {'show_ratings': bool(connection.execute('SELECT show_ratings FROM preferences WHERE id=1').fetchone()[0])},
                     'works': []}
+        intervals = dict(connection.execute('SELECT kind, interval_days FROM association_jobs'))
+        if any(days != 1 for days in intervals.values()):
+            document['preferences']['association_intervals'] = intervals
         from app.services.history_portability import export_history
         document['history'] = export_history(connection)
         collections = {row['work_id']: dict(row) for row in connection.execute('SELECT * FROM collection_snapshots')}
@@ -211,6 +214,8 @@ def import_document(document: dict, target: Path, *, dry_run: bool = False) -> i
         try:
             with database.sessions.begin() as session:
                 session.get(Preference, 1).show_ratings = document['preferences']['show_ratings']
+                for kind, days in document['preferences'].get('association_intervals', {}).items():
+                    session.get(AssociationJob, kind).interval_days = days
                 provider = session.get(ProviderState, 'bangumi')
                 provider.identity = str(document['bangumi_user_id']) if document['bangumi_user_id'] else None
                 provider.error_code = 'SYNC_REQUIRED'
@@ -245,7 +250,7 @@ def backup_database(source: Path, output: Path, *, allow_older: bool = False) ->
         with readonly(source) as connection, sqlite3.connect(staged) as target:
             connection.backup(target)
             version = check_database(target, allow_older=allow_older)
-        manifest = {'backup_format_version': 1, 'application_version': '0.5.4',
+        manifest = {'backup_format_version': 1, 'application_version': '0.6.0',
                     'database_revision': version, 'created_at': utc_now(),
                     'sha256': file_hash(staged)}
         staged.chmod(0o600)

@@ -85,7 +85,7 @@ def activate(request, raw, kind, candidate, verified, changes):
         state.media.link_previews.clear()
         if previous:
             previous.close()
-    if service.worker is None:
+    if kind == 'bangumi' and service.worker is None:
         service.start()
 
 

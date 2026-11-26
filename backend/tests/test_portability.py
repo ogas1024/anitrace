@@ -36,6 +36,7 @@ def semantic(value):
 
 
 def test_roundtrip_preserves_identity_tags_bindings_preferences(tmp_path, document):
+    document['preferences']['association_intervals'] = {'emby': 3, 'tmdb': 7}
     first, second = tmp_path / 'first.sqlite3', tmp_path / 'second.sqlite3'
     assert import_document(document, first) == len(document['works'])
     exported = export_database(first)
@@ -122,7 +123,7 @@ def test_active_wal_backup_restore_revokes_sessions_never_replays(tmp_path, docu
     assert Path(str(source) + '-wal').stat().st_size > 0
     backup = tmp_path / 'backup.sqlite3'
     manifest = backup_database(source, backup)
-    assert manifest['database_revision'] == '0010_tmdb_override'
+    assert manifest['database_revision'] == '0011_association_jobs'
     restored = tmp_path / 'restored.sqlite3'; restore_database(backup, restored)
     assert semantic(export_database(restored)) == semantic(export_database(source))
     recovered = Database(restored)
