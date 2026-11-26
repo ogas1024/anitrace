@@ -24,6 +24,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "association_intervals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["emby", "tmdb"],
+          "properties": {
+            "emby": {"type": "integer", "minimum": 1, "maximum": 365},
+            "tmdb": {"type": "integer", "minimum": 1, "maximum": 365}
+          }
+        },
         "show_ratings": {
           "type": "boolean"
         }

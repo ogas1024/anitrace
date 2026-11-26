@@ -111,7 +111,7 @@ class TmdbLinkInput(BaseModel):
 
 
 class WorkLinks(BaseModel):
-    tmdb_source: Literal['manual', 'emby', 'wikidata'] | None = None
+    tmdb_source: Literal['manual', 'emby', 'wikidata', 'tmdb'] | None = None
     bangumi: str | None = None
     tmdb: list[ExternalLink] = Field(default_factory=list)
     emby: list[ExternalLink] = Field(default_factory=list)

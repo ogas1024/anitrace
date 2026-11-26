@@ -14,6 +14,10 @@ class Work(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     bangumi_subject_id: Mapped[int] = mapped_column(Integer, unique=True)
     tmdb_override: Mapped[str | None] = mapped_column(Text)
+    tmdb_mapping_target: Mapped[str | None] = mapped_column(Text)
+    tmdb_search_target: Mapped[str | None] = mapped_column(Text)
+    tmdb_suggestions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    tmdb_checked_at: Mapped[str | None] = mapped_column(String(40))
     name: Mapped[str] = mapped_column(Text)
     name_cn: Mapped[str] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)
@@ -83,6 +87,17 @@ class Preference(Base):
     __table_args__ = (CheckConstraint("id = 1"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     show_ratings: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AssociationJob(Base):
+    __tablename__ = "association_jobs"
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    interval_days: Mapped[int] = mapped_column(Integer, default=1)
+    search_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    state: Mapped[str] = mapped_column(String(12), default="idle")
+    attempted_at: Mapped[str | None] = mapped_column(String(40))
+    succeeded_at: Mapped[str | None] = mapped_column(String(40))
+    message: Mapped[str | None] = mapped_column(Text)
 
 
 class ProviderState(Base):

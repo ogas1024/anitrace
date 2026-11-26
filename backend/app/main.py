@@ -34,6 +34,9 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     emby_watching = EmbyWatching(database, settings, media, collections)
     database.sessions.configure(info={'emby_settings': settings})
 
+    from app.services.association_jobs import AssociationJobs
+    association_jobs = AssociationJobs(media)
+
     @asynccontextmanager
     async def lifespan(_app):
         try:
@@ -42,15 +45,18 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
                 recover_startup(database, settings)
                 emby_watching.recover()
                 collections.start()
-                media.start()
+                association_jobs.start()
             yield
         finally:
+            media.stop.set()
+            association_jobs.close()
             media.close()
             collections.close()
             database.engine.dispose()
 
-    app = FastAPI(title="AniTrace", version="0.5.4", lifespan=lifespan,
+    app = FastAPI(title="AniTrace", version="0.6.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.association_jobs = association_jobs
     app.state.media = media
     app.state.emby_watching = emby_watching
     app.state.collections = collections
@@ -129,6 +135,8 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
     app.include_router(foundation_router)
     from app.api.media import router as media_router
     app.include_router(media_router)
+    from app.api.association_jobs import router as association_router
+    app.include_router(association_router)
     from app.api.history import router as history_router
     app.include_router(history_router)
     from app.api.emby_watching import router as emby_watch_router, events

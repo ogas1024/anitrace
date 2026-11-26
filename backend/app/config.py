@@ -88,6 +88,7 @@ class Settings:
     # None inherits deployment settings, an empty string explicitly disables proxying.
     bangumi_proxy_url: str | None = field(default=None, repr=False)
     emby_base_url: str | None = None
+    tmdb_token: str | None = field(default=None, repr=False)
     emby_web_url: str | None = None
     emby_token: str | None = field(default=None, repr=False)
     emby_library_ids: tuple[str, ...] = ()
@@ -174,6 +175,7 @@ class Settings:
         return cls(data_dir=Path(env.get("ANITRACE_DATA_DIR", "/data")).resolve(), environment=mode,
                    public_origin=origin, admin_username=username, password_hash=password_hash,
                    agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent, bangumi_use_env_proxy=proxy_value == "true",
+                   tmdb_token=read_secret(env.get("ANITRACE_TMDB_TOKEN_FILE"), "ANITRACE_TMDB_TOKEN_FILE"),
                    emby_base_url=emby_base, emby_web_url=emby_web, emby_token=emby_token,
                    emby_library_ids=tuple(x.strip() for x in env.get("ANITRACE_EMBY_LIBRARY_IDS", "").split(",") if x.strip()),
                    emby_watch_server_id=watch_server, emby_watch_user_id=watch_user, emby_webhook_secret=webhook_secret,

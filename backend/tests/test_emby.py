@@ -228,7 +228,7 @@ def test_aggregation_expiry_and_filter_before_pagination(media_app):
     assert client.get('/api/v1/collections?status=watching&media=absent').json()['total'] == 0
     with app.state.database.sessions() as session:
         for row in session.scalars(select(MediaObservation)):
-            row.checked_at = (datetime.now(timezone.utc) - timedelta(minutes=31)).isoformat()
+            row.checked_at = (datetime.now(timezone.utc) - timedelta(days=1, hours=2)).isoformat()
         session.commit()
     current = detail(media_app)
     assert current['media']['state'] == 'unknown' and current['media']['stale'] is True
