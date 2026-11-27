@@ -7,7 +7,7 @@ services:
       ANITRACE_BANGUMI_USE_ENV_PROXY: ${ANITRACE_BANGUMI_USE_ENV_PROXY:-false}
       HTTPS_PROXY: ${HTTPS_PROXY:-}
       HTTP_PROXY: ${HTTP_PROXY:-}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1,10.1.1.10,emby}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1,emby,115lite,media-proxy}
       ANITRACE_EMBY_BASE_URL: ${ANITRACE_EMBY_BASE_URL:?Set the internal Emby API address}
       ANITRACE_EMBY_WEB_URL: ${ANITRACE_EMBY_WEB_URL:-}
       ANITRACE_EMBY_LIBRARY_IDS: ${ANITRACE_EMBY_LIBRARY_IDS:-}

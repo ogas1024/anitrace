@@ -1,5 +1,5 @@
 # Apply after compose.yaml; ANITRACE_IMAGE must be a verified GHCR digest.
-# Always use --no-build. This example does not replace the running NAS configuration.
+# Always use --no-build. This example does not replace the production configuration on Ten0.
 services:
   anitrace:
     image: ${ANITRACE_IMAGE:?Set ghcr.io/owner/anitrace@sha256:verified-digest}

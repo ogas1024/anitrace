@@ -95,7 +95,7 @@
 
 ### 2.1 连接范围
 
-从 NAS 内部访问配置的 Emby API 地址，不走公网播放 302 链路。使用专用 API key 放入 `X-Emby-Token` 请求头，禁止放查询参数。当前已实现只读入库与 H05 指定用户播放摘要／独立事件接收，详见[接入契约与未联调边界](emby-watching.md)。仍不写 Emby 已播放标记、不修改媒体库、不触发扫描。[官方认证说明](https://dev.emby.media/doc/restapi/API-Key-Authentication.html)
+AniTrace 后端通过 Ten0 的 `media-net` 访问 Emby API，不走公网播放 302 链路。使用专用 API key 放入 `X-Emby-Token` 请求头，禁止放查询参数。当前已实现只读入库与 H05 指定用户播放摘要／独立事件接收，详见[接入契约与未联调边界](emby-watching.md)。仍不写 Emby 已播放标记、不修改媒体库、不触发扫描。[官方认证说明](https://dev.emby.media/doc/restapi/API-Key-Authentication.html)
 
 可配置媒体库 ID 白名单，空值默认可见的所有媒体库。首次连接记录服务器 ID；地址改变但身份相同可以继续，服务器身份改变则旧绑定变为待重确认。Emby Item ID、TMDB ID、Bangumi ID 是不同命名空间。CollectionFolder 可为逻辑库，祖先接口则可能返回物理目录；ID 不相交时，用限定 ParentId 的库内查询并核对精确对象 ID/类型确认范围，不靠名称或文件路径猜测，也不取消白名单。
 

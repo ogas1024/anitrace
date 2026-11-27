@@ -31,7 +31,7 @@ TMDB 任务缺省使用本地公开映射，无需连接 Emby。部署可将 TMD
 
 | 项目 | AniTrace 的要求 |
 |---|---|
-| 地址 | `https://anitrace.ogas.work/api/v1/integrations/emby/events` |
+| 地址 | `https://anitrace.ogas.host/api/v1/integrations/emby/events` |
 | 方法／格式 | `POST`，`Content-Type: application/json` |
 | 鉴权 | `X-AniTrace-Emby-Secret` 请求头；使用另一个独立秘密，不能填 Emby key 或 Bangumi token |
 | 身份 | 发送的服务器和用户必须对应已配置的服务器与 `ogas` |

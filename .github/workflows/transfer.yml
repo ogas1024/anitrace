@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       arch:
-        description: NAS architecture
+        description: Target host architecture
         required: true
         type: choice
         default: amd64

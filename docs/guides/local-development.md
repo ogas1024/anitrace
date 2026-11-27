@@ -97,4 +97,4 @@ docker build -t anitrace:p4-local .
 (cd backend && uv run --frozen ../scripts/verify_container.py)
 ```
 
-该脚本只使用临时目录、合成凭据和回环端口；NAS/Caddy 与公网首次发布另有 [P5 实际证据](../reviews/p5-release-acceptance-2026-10-28.md)，本轮沿用现有 DNS。生产启动步骤与部署前输入见运行手册。
+该脚本只使用临时目录、合成凭据和回环端口。Ten0 的生产更新步骤见[发布手册](../maintainers/releases.md#更新现用服务)。早期 Home NAS 的首次公网上线见 [P5 验收记录](../reviews/p5-release-acceptance-2026-10-28.md)。
