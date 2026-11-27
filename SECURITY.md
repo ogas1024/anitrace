@@ -6,4 +6,4 @@
 
 已泄露的凭据需要通过原管理渠道撤销和轮换；删除帖子或 Git 提交不能撤销凭据。运行数据、秘密及备份不进入 Git、Actions artifacts 或镜像。
 
-本仓库的 GitHub 工作流只处理合成验收资料；没有 Bangumi／Emby／NAS／生产 SSH 凭据。运行服务的认证和部署规则见 [运维](docs/guides/operations.md)。
+本仓库的 GitHub 工作流只处理合成验收资料；没有 Bangumi／Emby 凭据及 Ten0 的 SSH 凭据。运行服务的认证和部署规则见 [运维](docs/guides/operations.md)。

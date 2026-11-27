@@ -26,9 +26,9 @@ docker compose --env-file config/docker.env up -d --no-build --wait
 docker compose --env-file config/docker.env ps
 ```
 
-不要使用 UID 0；入口会拒绝。NAS 如使用专用 UID/GID 10001，需先由部署渠道把新建的数据目录和秘密文件所有权设置给该身份。Compose 文件 secret 在本地是 bind 文件，不保证按 `uid/gid/mode` 重映射；不能将 chmod 777 当作解决办法。现有数据迁入、所有权变更和正式部署不由上述开发验收代办。
+不要使用 UID 0；入口会拒绝。宿主机如使用专用 UID/GID 10001，需先由部署渠道把新建的数据目录和秘密文件所有权设置给该身份。Compose 文件 secret 在本地是 bind 文件，不保证按 `uid/gid/mode` 重映射；不能将 chmod 777 当作解决办法。现有数据迁入、所有权变更和正式部署不由上述开发验收代办。
 
-默认仅发布 `127.0.0.1:18080`。Ali-0 在另一台服务器，无法直接访问 NAS 的回环端口；部署时明确 NAS 可达的监听地址、宿主端口、受限防火墙和可信代理 CIDR 后才改 `ANITRACE_BIND_ADDRESS`。不使用 host 网络或 Docker socket 挂载。`ANITRACE_PUBLIC_ORIGIN` 只接受一个 HTTPS Origin；普通浏览器直接访问 HTTP 端口不能替代正式 HTTPS 登录。
+默认仅发布 `127.0.0.1:18080`。Ten0 的 Caddy 在同机将 `anitrace.ogas.host` 转发到这个回环端口。生产 Compose 由 Homelab 的 `hosts/ten0/anitrace/` 维护。不使用 host 网络或 Docker socket 挂载。`ANITRACE_PUBLIC_ORIGIN` 只接受一个 HTTPS Origin；普通浏览器直接访问 HTTP 端口不能替代正式 HTTPS 登录。
 
 已有库升级：停止旧容器后再启动新版本；单实例拥有 `/data`。入口先校验配置，再对已有正式库备份、迁移，全部成功后 `exec` 单 worker。新目录显式初始化正式空库。未知/demo/损坏数据库拒绝启动；迁移失败保留原库及已生成备份，禁止删除重建。health 只检查本地迁移就绪，不检查远端在线状态。不要同时对同一卷启动两个实例或在线执行 migrate。
 
@@ -41,7 +41,7 @@ docker compose --env-file config/docker.env -f compose.yaml -f compose.providers
 docker compose --env-file config/docker.env -f compose.yaml -f compose.providers.yaml up -d --no-build --wait
 ```
 
-`/run/secrets/*` 对应用只读。宿主文件 0600、目录 0700，并确保运行 UID 可读。轮换秘密后重新创建容器；不要在镜像构建中传入凭据。NAS 的显式出站代理、NO_PROXY、Emby 内部地址和独立浏览器模板沿用 [运维](operations.md)。未核实的浏览器模板留空；未配置 provider 不回退到 demo。
+`/run/secrets/*` 对应用只读。宿主文件 0600、目录 0700，并确保运行 UID 可读。轮换秘密后重新创建容器；不要在镜像构建中传入凭据。Ten0 上 AniTrace 经 `media-net` 访问 `http://emby:8096`。出站代理、NO_PROXY 与 Emby 浏览器链接的配置见[运维手册](operations.md)。未核实的浏览器模板留空；未配置 provider 不回退到 demo。
 
 ## 数据命令与恢复
 

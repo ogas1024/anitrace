@@ -18,8 +18,8 @@
 
 ```mermaid
 flowchart LR
-    Browser[浏览器] --> Caddy[Ali-0 Caddy HTTPS]
-    Caddy --> App[NAS AniTrace 静态前端与 API]
+    Browser[浏览器] --> Caddy[Ten0 Caddy HTTPS]
+    Caddy --> App[Ten0 AniTrace 静态前端与 API]
     App --> DB[(SQLite 持久化卷)]
     App --> BGM[Bangumi API]
     App --> Emby[Emby 只读 API]

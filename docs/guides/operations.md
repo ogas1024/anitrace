@@ -26,7 +26,7 @@
 | `ANITRACE_BANGUMI_USER_AGENT` | 开发者个人标识＋应用名；分发时加版本号，开源时加真实项目主页；私有项目不要求主页，不使用库默认 UA |
 | `ANITRACE_BANGUMI_USE_ENV_PROXY` | 默认 false；true 时仅 Bangumi 客户端使用 HTTPX 标准代理环境变量；不开启则忽略代理环境 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 配合上述开关；HTTPS API 通常使用 `HTTPS_PROXY=http://代理主机:端口`，NO_PROXY 为绕过名单 |
-| `ANITRACE_EMBY_BASE_URL` | NAS 内部 API 地址，明确是否含 `/emby` 前缀，适配器统一处理 |
+| `ANITRACE_EMBY_BASE_URL` | AniTrace 后端可达的 Emby API 地址，明确是否含 `/emby` 前缀，适配器统一处理 |
 | `ANITRACE_EMBY_WEB_URL` | 可选，用户核对过的浏览器对象链接模板，必须含 `{item_id}` 与 `{server_id}` 才生成深链；普通地址仅保留配置，不自动猜路径。见下节 |
 | `ANITRACE_EMBY_TOKEN_FILE` | 专用 Emby API key |
 | `ANITRACE_EMBY_LIBRARY_IDS` | 可选库 ID 白名单 |
@@ -65,8 +65,8 @@ https://media.example/web/index.html#!/item?id={item_id}&serverId={server_id}
 ```bash
 ANITRACE_BANGUMI_TOKEN_FILE=../secrets/bangumi-access-token
 ANITRACE_BANGUMI_USER_AGENT='your-developer-identity/AniTrace/0.1.0'
-# 用户已提供 NAS/Emby 地址；本机已配置，尚未做连通性或 P3 验收：
-ANITRACE_EMBY_BASE_URL=http://10.1.1.10:8096
+# 本地开发示例，替换为开发机可达的 Emby 地址
+ANITRACE_EMBY_BASE_URL=http://emby.example:8096
 ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 ```
 
@@ -88,7 +88,7 @@ ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 2. 在本机将项目 `secrets/bangumi-access-token` 的全部内容替换为新 token（只有 token 本身，无变量名或引号），保持 0600；`config/development.env` 中的 `_FILE` 路径通常不需要改。不要提交或发到聊天。
 3. 重启正式后端，使它重新读取文件；仅修改文件不会让正在运行的进程自动换 token。换新后保留旧收藏，但连接显示 SYNC_REQUIRED，先在设置“刷新 Bangumi 收藏”。
 4. 身份一致且完整只读同步成功后才恢复收藏写入。若返回 IDENTITY_CHANGED，说明新 token 指向另一账号，应停止检查配置，不把两个账号合并。
-5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`；运行步骤已在 P4 用合成凭据验证，不代表真实 NAS 已部署。
+5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`。
 
 ### 出站代理与 Ten0 网络
 
@@ -161,7 +161,7 @@ Homelab 现有备份系统最终应收集一致性快照；新增周期任务按
 2. 由用户通过约定渠道配置 Bangumi token 和 UA；检查返回的账号身份，再完成首次完整只读同步。未建立同步基线前不能修改收藏。
 3. 配置 Emby 服务器、只读访问凭据与库范围；用少量已知条目核对电影/季候选，确认关联后检查资源存在状态。
 4. 需要 Agent 时再配置独立 token，先验证查询与 OpenAPI；不得把查询成功当成真实收藏写入已获授权。
-5. 完成一次导出与独立目录恢复演练，再按已授权部署任务接入 NAS/Caddy；记录实际域名、镜像版本、端口和备份位置。
+5. 完成一次导出与独立目录恢复演练，再按已授权部署任务接入 Ten0 同机 Caddy；记录实际域名、镜像版本、端口和备份位置。
 
 | 现象 | 排查与处理 |
 |---|---|
@@ -214,4 +214,4 @@ v2 新增可选 `history.imports`、`history.import_identities`、`history.impor
 
 在已有 Emby API 配置上，显式提供 `ANITRACE_EMBY_WATCH_SERVER_ID` 与 `ANITRACE_EMBY_WATCH_USER_ID`。接收通知还需独立 `ANITRACE_EMBY_WEBHOOK_SECRET_FILE`；示例见 [development.env.example](../../config/development.env.example)。不在浏览器输入或回显机密，不自动寻找现有凭据。准确接收适配契约、鉴权、开关和真实未联调限制见 [Emby 观看](../reference/emby-watching.md)。
 
-迁移 head 为 `0008_emby_watching`；升级前停应用并运行已有带备份 migrate 流程。只升级临时测试库，现用实例本轮未升级。恢复 JSON／SQLite 后采集开关关闭，未应用预览清除，来源证据、回执与抑制保留；重新核对配置、映射和用户后明确开启。真实服务器是否支持自定义安全 header、实际发送字段、代理注入及网络开放均须另行验证和授权，本文不是修改 Emby／NAS／Homelab 或部署的授权。
+观看联动由迁移 `0008_emby_watching` 引入，现行迁移版本见 [STATUS](../STATUS.md)。升级前停应用并运行带备份的迁移流程。恢复 JSON／SQLite 后采集开关关闭，未应用预览清除，来源证据、回执与抑制保留；重新核对配置、映射和用户后明确开启。真实服务器是否支持自定义安全 header、实际发送字段、代理注入及网络开放均须另行验证和授权，本文不是修改 Emby／Ten0／Homelab 或部署的授权。

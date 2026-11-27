@@ -72,23 +72,23 @@
 5. 源码检查通过后，在 GitHub 的两种原生 Linux runner 分别构建，只以 digest 上传候选；从 GHCR 拉取**同一个摘要**，运行既有合成容器验收（初始化、认证／HTTPS、重启、v2 资料、WAL 备份／恢复、旧库迁移与失败退出）。
 6. 只有两种架构都通过，才组合版本 manifest，生成 GitHub **draft release** 和 `release-manifest.json`。其中绑定源码 commit、各平台验过的 digest、总 digest、数据契约与 Actions 链接；生产部署固定记为 not_run。
 7. 核对生成的 manifest 与发布说明后，按发布授权发布已经生成的 draft；不要再次运行 Prepare release 来发布已有草稿。
-8. 正式发布触发 **Publish latest image tag**，核对 GitHub 最新正式版的镜像索引后更新 GHCR 的 `latest`。回读摘要应与该版 release manifest 一致。需要重试时从 main 手动运行 `latest.yml`。Ten0 使用 `docker compose pull && docker compose up -d` 更新。
+8. 正式发布触发 **Publish latest image tag**，核对 GitHub 最新正式版的镜像索引后更新 GHCR 的 `latest`。回读摘要应与该版 release manifest 一致。需要重试时从 main 手动运行 `latest.yml`。Ten0 在 `~/Services/anitrace` 通过 `sudo docker compose pull` 拉取正式镜像。核对摘要并完成下述备份和切换准备后，执行 `sudo docker compose up -d --pull never --wait`。
 
 原生构建节省仿真时间；日志／摘要回执短期保留，Release manifest 长期保存。buildx provenance／SBOM 随 OCI 镜像保存；这不代表开通了私有仓库受套餐限制的 GitHub artifact attestation 或漏洞扫描。
 
 两个架构都未通过前，GHCR 可能已有无版本标签的候选 digest；它们不是可部署正式版本。失败后先查看具体 job，修复后重新检查；不覆盖已发布 tag，不自动删除候选或历史镜像。版本镜像已生成而 draft 创建失败时，保留摘要并补建绑定同一 commit 的 draft，不把新构建覆盖同版本。
 
-## 私有镜像转运到 NAS
+## Ten0 无法直接拉取镜像时的转运
 
-发布机或 NAS 的现有 GitHub 登录可能没有 `read:packages`，不能把 Docker 登录成功当成可以读取私有镜像。此时由 Agent 运行 **Export tested release image**：`gh workflow run transfer.yml --ref main -f tag=vX.Y.Z -f arch=amd64`。
+Ten0 通常由 Compose 直接拉取 GHCR 的 `latest`。若 Ten0 无法读取私有包，在有仓库访问权限的发布机上运行 **Export tested release image** 工作流。Ten0 使用 amd64，命令为 `gh workflow run transfer.yml --ref main -f tag=vX.Y.Z -f arch=amd64`。
 
 该流程只下载既有 Release manifest，严格核对仓库、版本、两架构通过回执与源码一致，按平台摘要拉取；检查镜像源码／版本／架构标签后导出，不重建。权限仅为仓库 contents/read 与 packages/read，不持有生产秘密。生成私有 artifact `release-image-amd64`，含压缩镜像和 image ID／源码／原摘要／tar SHA-256 回执，三天后过期；长期依据仍是 Release manifest。
 
-下载后先验证压缩包 SHA-256，再传 NAS 加载，核对加载后的 image ID 与源码／版本；固定该 image ID 运行并在 Homelab 记录其对应的原平台摘要。此路径不要求给 NAS 新增 registry 凭据，也不允许拿本机另一次重建冒充 CI 验过的镜像。相同已验版本可重复导出，不能覆盖 Release 版本或绕过备份、隔离演练与线上回验。
+下载后按 `transfer-receipt.json` 校验压缩包 SHA-256，将同一包传至 Ten0 并用 `sudo docker load -i image.tar.gz` 加载。核对 image ID、源码版本和架构与回执一致后，为该镜像打上现有 Compose 使用的 `ghcr.io/ogas1024/anitrace:latest` 标签。按下节完成备份，在服务目录用 `sudo docker compose up -d --pull never --wait` 启动，记录运行 image ID 与原平台摘要。相同已验版本可重复导出，不能覆盖 Release 版本或绕过备份、隔离演练与线上回验。
 
 ## 更新现用服务
 
-镜像发布不持有 NAS／VPS 的 SSH、应用 token、数据库、备份或 Docker socket。没有自动生产部署、Watchtower 或自托管生产 runner。当前 Ten0 配置由 Homelab 管理，更新时先读其 AGENTS；每次生产更新均单独核对该仓库和实际运行状态。
+镜像发布不持有 Ten0 的 SSH、应用 token、数据库、备份或 Docker socket。没有自动生产部署、Watchtower 或自托管生产 runner。当前 Ten0 配置由 Homelab 管理，更新时先读其 AGENTS；每次生产更新均单独核对该仓库和实际运行状态。
 
 用户选定应用功能即包含常规更新授权，由 Agent 完成：
 
