@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.api.errors import ApiError
 from app.db.models import CollectionSnapshot, MediaBinding, Operation, Work
 from app.providers.emby import EmbyError
+from app.providers.tmdb import work_target
 from app.services.media_matching import normalized_name, search_names
 from app.services.resources import utc_now
 
@@ -36,6 +37,28 @@ class InventoryView:
         if season_id not in self.episode_rows:
             self.episode_rows[season_id] = self.provider.episodes(season_id)
         return self.episode_rows[season_id]
+
+
+class WorkIndex:
+    def __init__(self, works):
+        self.names = defaultdict(set)
+        self.identities = defaultdict(set)
+        for work in works:
+            target = work_target(work)
+            if target:
+                kind, tmdb, *_ = target.split('/')
+                self.identities[kind, tmdb].add(work.id)
+            else:
+                for name in search_names(work):
+                    self.names[normalized_name(name)].add(work.id)
+
+    def matches(self, item):
+        kind = 'movie' if item.Type == 'Movie' else 'tv'
+        works = self.identities[kind, item.tmdb].copy()
+        for name in (item.Name, item.OriginalTitle):
+            if name:
+                works.update(self.names[normalized_name(name)])
+        return works
 
 
 class LibraryLinker:
@@ -115,17 +138,15 @@ class LibraryLinker:
                 works = list(session.scalars(select(Work).join(CollectionSnapshot).where(
                     CollectionSnapshot.present.is_(True),
                     ~select(MediaBinding.id).where(MediaBinding.work_id == Work.id).exists()).order_by(Work.id)))
-            names, by_id = defaultdict(set), {work.id: work for work in works}
-            for work in works:
-                for name in search_names(work):
-                    names[normalized_name(name)].add(work.id)
+            by_id = {work.id: work for work in works}
+            index_by_work = WorkIndex(works)
             view = InventoryView(provider, inventory)
             candidates, failures, parents = defaultdict(dict), {}, defaultdict(set)
             # Drive all remote work from existing Emby items. No title
             # searches and no reads for collections absent from this list.
             for index, item in enumerate(inventory):
                 self.check(deadline)
-                matched = set().union(*(names[normalized_name(name)] for name in (item.Name, item.OriginalTitle) if name))
+                matched = index_by_work.matches(item)
                 if matched:
                     for work_id in matched:
                         parents[work_id].add(item.Id)
@@ -183,10 +204,8 @@ class LibraryLinker:
                     current = InventoryView(provider, provider.inventory(libraries))
                 current.chapter_rows = view.chapter_rows
                 for item in current.rows.values():
-                    for name in (item.Name, item.OriginalTitle):
-                        if name:
-                            for work_id in names[normalized_name(name)]:
-                                current_parents[work_id].add(item.Id)
+                    for work_id in index_by_work.matches(item):
+                        current_parents[work_id].add(item.Id)
             for row in items:
                 if not row['automatic']:
                     continue
@@ -197,11 +216,20 @@ class LibraryLinker:
                     with provider.budget():
                         if current_parents[row['work_id']] != parents[row['work_id']]:
                             raise ApiError(409, 'PREVIEW_STALE', '媒体候选已变化，请重新扫描。')
-                        if proposed['kind'] == 'season':
-                            current.seasons(proposed['series_item_id'])
-                        verified = self.media.automatic_target(by_id[row['work_id']], {chosen['item_id']: proposed},
+                        fresh = {}
+                        for parent_id in current_parents[row['work_id']]:
+                            parent = current.rows[parent_id]
+                            if parent.Type == 'Movie':
+                                fresh[parent.Id] = candidate(parent).model_dump()
+                            else:
+                                for season in current.seasons(parent.Id):
+                                    if season.IndexNumber is not None:
+                                        fresh[season.Id] = candidate(season, parent).model_dump()
+                        verified = self.media.automatic_target(by_id[row['work_id']], fresh,
                             provider, libraries, min(deadline, time.monotonic() + 45), inventory=current)
-                    if verified != chosen:
+                    fresh_target = fresh.get(chosen['item_id'])
+                    identity_fields = ('kind', 'tmdb_id', 'series_item_id', 'season_number')
+                    if verified != chosen or not fresh_target or any(fresh_target[k] != proposed[k] for k in identity_fields):
                         row['automatic'], row['error_code'] = None, 'PREVIEW_STALE'
                 except ApiError as failure:
                     if failure.code in {'PROVIDER_AUTH_FAILED', 'RATE_LIMITED', 'IDENTITY_CHANGED'}:
@@ -212,7 +240,7 @@ class LibraryLinker:
                     raise EmbyError('LIBRARY_UNAVAILABLE')
                 self.media.verify_server(provider, server)
             with self.media.lock:
-                preview = self.media.finish_preview(key, server, items)
+                preview = self.media.finish_preview(key, server, items, by_id)
             self.progress(key, phase='done', preview=preview)
         except ApiError as failure:
             error = failure

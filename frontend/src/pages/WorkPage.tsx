@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon'
 import { MediaEditor } from '../components/MediaEditor'
 import { EmbyWatchMapping } from '../components/EmbyWatching'
 import { ResourceEditor } from '../components/ResourceEditor'
+import { TmdbLinkEditor } from '../components/TmdbLinkEditor'
 import { WorkSummary } from '../components/WorkSummary'
 import { CollectionControl } from '../components/CollectionControl'
 import { useScores } from '../api/preferences'
@@ -91,6 +92,17 @@ export function WorkPage() {
       {query.isRefetchError && <p className="notice error" role="alert">刷新未完成，正在显示上次读取的内容；未保存的修改仍保留。</p>}
       {!isDemoMode && <WatchingPanel key={work.id} work={work} />}
       <div className="detail-grid">
+        <section className="tmdb-strip" aria-labelledby="tmdb-section-heading">
+          <h2 id="tmdb-section-heading">TMDB</h2>
+          {work.links.tmdb.length ? <ul className="tmdb-entries">
+            {work.links.tmdb.map(link => <li key={link.url}>
+              <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={link.label}>
+                {link.label.replace(/^TMDB · /, '')}<Icon name="external" size={13} />
+              </a>
+            </li>)}
+          </ul> : <span className="muted">暂无匹配条目</span>}
+          {!isDemoMode && <TmdbLinkEditor key={work.id} work={work} />}
+        </section>
         <ResourceEditor key={work.id} work={work} dialogRef={editor} />
         <section className="media-section" aria-labelledby="media-heading">
           <div className="section-heading"><h2 id="media-heading">媒体库</h2><Icon name="box" size={19} /></div>

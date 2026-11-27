@@ -75,12 +75,11 @@ def test_unique_full_episode_dates_link_specific_season_range_and_preserve_histo
     assert scan(media_app)['media_summary']['present_targets'] == 1
 
 
-@pytest.mark.parametrize('fault', ['date', 'missing_date', 'duplicate', 'special', 'merged', 'tmdb', 'name'])
+@pytest.mark.parametrize('fault', ['date', 'duplicate', 'special', 'merged', 'tmdb', 'name'])
 def test_weak_or_ambiguous_evidence_never_auto_links(media_app, fault):
     matching_case(media_app)
     fixture = media_app[2]
     if fault == 'date': fixture.rows['ep2']['PremiereDate'] = '2009-01-01T00:00:00Z'
-    elif fault == 'missing_date': fixture.rows['ep2'].pop('PremiereDate')
     elif fault == 'duplicate': fixture.rows['copy'] = dict(fixture.rows['ep2'], Id='copy')
     elif fault == 'special':
         fixture.rows['s1']['IndexNumber'] = 0
@@ -306,7 +305,7 @@ def test_provider_budget_stops_pagination_without_writes(media_app):
 def test_manual_batch_choices_are_revalidated_idempotent_and_never_overwrite(media_app):
     app, client, fixture, work = media_app
     matching_case(media_app)
-    fixture.rows['ep2'].pop('PremiereDate')
+    fixture.rows['ep2']['PremiereDate'] = '2009-01-01'
     preview = auto(media_app)
     assert preview['linked'] == 0
     path = f"/api/v1/media/link-previews/{preview['preview_id']}/apply"
@@ -324,7 +323,7 @@ def test_manual_batch_choices_are_revalidated_idempotent_and_never_overwrite(med
 def test_changed_preview_preserves_data(media_app, fault):
     app, client, fixture, work = media_app
     matching_case(media_app)
-    fixture.rows['ep2'].pop('PremiereDate')
+    fixture.rows['ep2']['PremiereDate'] = '2009-01-01'
     preview = auto(media_app)
     key = preview['preview_id']
     if fault == 'server': fixture.server_id = 'server-B'
@@ -377,3 +376,18 @@ def test_movie_cannot_use_tv_family_suffix_to_claim_another_movie(media_app):
     media_app[0].state.collections.provider.close()
     media_app[0].state.collections.provider = Bangumi('synthetic','fixture/AniTrace/0.3',transport=httpx.MockTransport(handle))
     assert auto(media_app)['linked'] == 0
+
+
+def test_confirmed_tmdb_movie_finds_different_translation_without_bangumi(media_app):
+    app, _, fixture, work_id = media_app
+    fixture.rows['movie'].update(Name='Unrelated translation', ProviderIds={'Tmdb': '884411'})
+    with app.state.database.sessions.begin() as session:
+        session.get(Work, work_id).tmdb_override = 'https://www.themoviedb.org/movie/884411'
+    assert auto(media_app)['linked'] == 1
+    assert detail(media_app)['bindings'][0]['emby_item_id'] == 'movie'
+
+
+def test_missing_date_does_not_hide_independently_identified_actual_media(media_app):
+    matching_case(media_app)
+    media_app[2].rows['ep2'].pop('PremiereDate')
+    assert auto(media_app)['linked'] == 1

@@ -45,7 +45,7 @@ def get_work(session: Session, work_id: str) -> WorkDetail:
         media=media,
         bindings=bindings, resource=resource_view(session.get(ResourceNote, work_id)),
         links=build_work_links(work.bangumi_subject_id, bindings, media, emby_item_urls=media_urls(session, rows, observations),
-                              tmdb_override=work.tmdb_override),
+                              tmdb_override=work.tmdb_override, search_target=work.tmdb_search_target, mapping_target=work.tmdb_mapping_target),
     )
 
 
@@ -62,12 +62,13 @@ def replace_resource(session: Session, work_id: str, value: ResourceInput) -> Re
 
 
 def media_urls(session, rows, observations):
-    from app.services.media_state import project
+    from app.services.media_state import project, freshness
     from app.db.models import ProviderState
     from app.services.work_links import emby_browser_url
     settings = session.info.get('emby_settings')
     if not settings or not settings.emby_web_url:
         return {}
     provider = session.get(ProviderState, 'emby')
+    max_age = freshness(session)
     return {row.id: emby_browser_url(settings.emby_web_url, row.emby_server_id, row.emby_item_id)
-            for row in rows if row.emby_item_id and project([row], observations, provider, settings).state == 'present'}
+            for row in rows if row.emby_item_id and project([row], observations, provider, settings, max_age).state == 'present'}

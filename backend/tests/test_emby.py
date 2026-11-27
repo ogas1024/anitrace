@@ -228,7 +228,7 @@ def test_aggregation_expiry_and_filter_before_pagination(media_app):
     assert client.get('/api/v1/collections?status=watching&media=absent').json()['total'] == 0
     with app.state.database.sessions() as session:
         for row in session.scalars(select(MediaObservation)):
-            row.checked_at = (datetime.now(timezone.utc) - timedelta(minutes=31)).isoformat()
+            row.checked_at = (datetime.now(timezone.utc) - timedelta(days=1, hours=2)).isoformat()
         session.commit()
     current = detail(media_app)
     assert current['media']['state'] == 'unknown' and current['media']['stale'] is True
@@ -514,6 +514,11 @@ def test_rotated_credentials_resume_automatic_check_after_auth_failure(media_app
     bind(media_app, ('movie', None, None)); scan(media_app)
     fixture.failure = 401
     assert scan(media_app)['state'] == 'failed'
+    # A recent attempt with the old credential must not postpone recovery for a day.
+    from app.db.models import AssociationJob
+    from app.services.resources import utc_now
+    with app.state.database.sessions.begin() as db:
+        db.get(AssociationJob, 'emby').attempted_at = utc_now()
     event = threading.Event()
     fixture.failure = None
     def handle(request):

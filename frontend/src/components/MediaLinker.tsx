@@ -2,10 +2,12 @@ import { DisclosureSummary } from './ui/DisclosureSummary'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { applyLinks, previewLinks, latestLinkJob } from '../api/media'
+import { applyLinks, latestLinkJob } from '../api/media'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { Icon } from './Icon'
+
+import { useAssociationJobs, Schedule, runTask } from './AssociationTask'
 
 const errors: Record<string, string> = {
   RANGE_CONFLICT: '与其它作品的关联范围重叠，需要人工核对',
@@ -16,15 +18,17 @@ const errors: Record<string, string> = {
 export function MediaLinker({configured}: {configured: boolean}) {
   const cache = useQueryClient()
   const [open, setOpen] = useState(false)
+  const jobs = useAssociationJobs()
+  const schedule = jobs.data?.find(row => row.kind === 'emby')
   const latest = useQuery({queryKey: ['media-link-job'], queryFn: ({signal}) => latestLinkJob(signal),
     enabled: open && configured, retry: false,
-    refetchInterval: query => ['queued', 'running'].includes(query.state.data?.state ?? '') ? 1000 : false})
+    refetchInterval: query => schedule?.state === 'running' || ['queued', 'running'].includes(query.state.data?.state ?? '') ? 1000 : false})
   const job = latest.data
   const preview = job?.preview
-  const active = job?.state === 'queued' || job?.state === 'running'
+  const active = schedule?.state === 'running' || job?.state === 'queued' || job?.state === 'running'
   const [choices, setChoices] = useState<Record<string, string>>({})
-  const load = useMutation({mutationFn: previewLinks, retry: false, onSuccess: value => {
-    cache.setQueryData(['media-link-job'], value); setChoices({}); save.reset()
+  const load = useMutation({mutationFn: () => runTask('emby'), retry: false, onSuccess: () => {
+    void cache.invalidateQueries({queryKey: ['association-jobs']}); setChoices({}); save.reset()
     for (const key of ['work', 'catalog', 'recommendations', 'emby-watch-items', 'integrations', 'media-link-job']) void cache.invalidateQueries({queryKey: [key]})
   }})
   const save = useMutation({mutationFn: () => applyLinks(preview!.preview_id,
@@ -36,14 +40,18 @@ export function MediaLinker({configured}: {configured: boolean}) {
     if (job?.state === 'succeeded') for (const key of ['work', 'catalog', 'recommendations', 'emby-watch-items', 'integrations'])
       void cache.invalidateQueries({queryKey: [key]})
   }, [cache, job?.id, job?.state])
+  useEffect(() => {
+    if (schedule?.succeeded_at) void cache.invalidateQueries({queryKey: ['media-link-job']})
+  }, [cache, schedule?.succeeded_at])
   const count = Object.values(choices).filter(Boolean).length
   const busy = load.isPending || save.isPending || active
   return <details className="emby-disclosure media-linker" onToggle={event => setOpen(event.currentTarget.open)}>
-    <DisclosureSummary><Icon name="link" /><span><strong>自动关联媒体</strong><small>从媒体库匹配收藏，一次扫描完成，歧义再确认</small></span></DisclosureSummary>
+    <DisclosureSummary><Icon name="link" /><span><strong>自动关联媒体</strong><small>按天发现入库资源，优先使用 TMDB 身份</small></span></DisclosureSummary>
     {open && <div className="emby-disclosure-body">
-      <p className="subtle">从 Emby 现有电影与系列匹配已收藏的 Bangumi 条目。明确的自动关联，歧义留待确认；已有关系保持不变，观看历史不会自动导入。</p>
+      {schedule && <Schedule job={schedule} />}
+      {jobs.error && <p role="alert">{jobs.error.message}</p>}
       <div className="emby-actions"><Button variant="secondary" disabled={!configured || busy} onClick={() => load.mutate()}>{active || load.isPending ? '正在扫描并关联…' : job ? '重新扫描媒体库' : '扫描媒体库并自动关联'}</Button></div>
-      {active && <p role="status">{job.phase === 'inventory' ? '正在读取 Emby 媒体清单…' : job.phase === 'matching' ? `正在匹配媒体库：${job.media_scanned} / ${job.media_total ?? '…'} 项` : job.phase === 'confirming' ? '正在完成关联…' : `正在核验收藏对应：${job.works_checked} / ${job.works_total} 部`}。离开或刷新页面不影响任务。</p>}
+      {active && job && <p role="status">{job.phase === 'inventory' ? '正在读取 Emby 媒体清单…' : job.phase === 'matching' ? `正在匹配媒体库：${job.media_scanned} / ${job.media_total ?? '…'} 项` : job.phase === 'confirming' ? '正在完成关联…' : `正在核验收藏对应：${job.works_checked} / ${job.works_total} 部`}。离开或刷新页面不影响任务。</p>}
       {job?.error && <p className="notice error" role="alert">{job.error.message} 已有关系保留；可重新扫描。</p>}
       {latest.error && <p className="notice error" role="alert">任务状态暂时无法读取，请刷新后确认。</p>}
       {!configured && <p className="subtle">先配置 Emby 连接，再查找媒体。</p>}

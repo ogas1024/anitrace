@@ -29,13 +29,16 @@ export function TmdbLinkEditor({work}: {work: WorkDetail}) {
     dialog.current?.showModal()
   }
   return <>
-    <Button variant="link" className="text-button" onClick={open}>编辑 TMDB 链接</Button>
+    <Button variant="ghost" className="edit-link" aria-label="编辑 TMDB 链接" onClick={open}>
+      <Icon data-icon="inline-start" name="edit" size={15} />编辑
+    </Button>
     <dialog ref={dialog} className="resource-dialog" aria-labelledby="tmdb-heading" onKeyDown={trapDialogFocus}
       onCancel={event => { if (save.isPending) event.preventDefault() }}>
       <div className="dialog-heading">
         <div><h2 id="tmdb-heading">编辑 TMDB 链接</h2>
           <p className="muted">{source === 'manual' ? '当前使用你保存的链接。' :
             source === 'emby' ? '当前链接来自已关联的 Emby 媒体。' :
+            source === 'tmdb' ? '当前链接来自 TMDB 官方搜索。' :
             source === 'wikidata' ? '当前链接由 Bangumi 条目自动匹配。' : '暂未找到对应的 TMDB 条目。'}</p>
         </div>
         <Button variant="ghost" size="icon" aria-label="关闭" disabled={save.isPending} onClick={() => dialog.current?.close()}><Icon name="close" /></Button>

@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from argon2 import extract_parameters, Type
+import httpx
 
 
 class ConfigurationError(ValueError):
@@ -58,6 +59,18 @@ def service_url(value: str | None, key: str) -> str | None:
     return value.rstrip("/")
 
 
+def validate_proxy_url(value: str) -> str:
+    try:
+        url = httpx.URL(value)
+        if (url.scheme not in {"http", "https"} or not url.host or url.path != "/"
+                or any(c in value for c in "?#\\") or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value)
+                or (url.port is not None and not 1 <= url.port <= 65535)):
+            raise ValueError
+    except (ValueError, httpx.InvalidURL):
+        raise ConfigurationError("请输入有效的 HTTP 或 HTTPS 代理地址，可包含认证信息。") from None
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = Path("/data")
@@ -67,11 +80,15 @@ class Settings:
     password_hash: str = field(default="", repr=False)
     agent_token: str | None = field(default=None, repr=False)
     bangumi_token: str | None = field(default=None, repr=False)
+    bangumi_token_in_settings: bool = False
     bangumi_account_id: str | None = None
     emby_server_id: str | None = None
     bangumi_user_agent: str | None = None
     bangumi_use_env_proxy: bool = False
+    # None inherits deployment settings, an empty string explicitly disables proxying.
+    bangumi_proxy_url: str | None = field(default=None, repr=False)
     emby_base_url: str | None = None
+    tmdb_token: str | None = field(default=None, repr=False)
     emby_web_url: str | None = None
     emby_token: str | None = field(default=None, repr=False)
     emby_library_ids: tuple[str, ...] = ()
@@ -158,6 +175,7 @@ class Settings:
         return cls(data_dir=Path(env.get("ANITRACE_DATA_DIR", "/data")).resolve(), environment=mode,
                    public_origin=origin, admin_username=username, password_hash=password_hash,
                    agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent, bangumi_use_env_proxy=proxy_value == "true",
+                   tmdb_token=read_secret(env.get("ANITRACE_TMDB_TOKEN_FILE"), "ANITRACE_TMDB_TOKEN_FILE"),
                    emby_base_url=emby_base, emby_web_url=emby_web, emby_token=emby_token,
                    emby_library_ids=tuple(x.strip() for x in env.get("ANITRACE_EMBY_LIBRARY_IDS", "").split(",") if x.strip()),
                    emby_watch_server_id=watch_server, emby_watch_user_id=watch_user, emby_webhook_secret=webhook_secret,

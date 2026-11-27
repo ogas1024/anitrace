@@ -90,38 +90,11 @@ ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 4. 身份一致且完整只读同步成功后才恢复收藏写入。若返回 IDENTITY_CHANGED，说明新 token 指向另一账号，应停止检查配置，不把两个账号合并。
 5. Docker 部署时更新 Compose secret 对应的宿主机凭据文件，并重新创建服务，使文件重新挂载且进程重读。容器配置用 `ANITRACE_BANGUMI_TOKEN_FILE=/run/secrets/bangumi_access_token`；运行步骤已在 P4 用合成凭据验证，不代表真实 NAS 已部署。
 
-### 出站代理与 NAS 网络
+### 出站代理与 Ten0 网络
 
-**本机调试使用 Mihomo TUN，不再配置额外的应用层代理。** 当前 `config/development.env` 设置为：
+生产实例部署在 Ten0 的 `~/Services/anitrace`。在「设置 → 服务连接 → 配置 Bangumi 连接」选择「自定义代理」，填写容器可达的 HTTP(S) 代理地址，点击「验证并保存」。已有令牌可留空沿用。选择「关闭代理」并验证可切回直连；选择「跟随部署设置」恢复环境变量控制。默认部署关闭环境代理。带认证信息的地址只写入实例私有连接配置。
 
-```bash
-ANITRACE_BANGUMI_USE_ENV_PROXY=false
-```
-
-本机 HTTP_PROXY/HTTPS_PROXY/ALL_PROXY 示例保持注释。false 只表示 Bangumi HTTPX 不使用环境代理，不代表流量绕过操作系统的 TUN 路由；不要把它写成“已验证直连”。本轮没有更改 Mihomo/TUN 配置，也没有为这个配置更正重新发送真实账户请求。
-
-**将来在 NAS Docker 实际部署时再启用显式代理**，环境值与本机配置分开。根据 [HTTPX 官方环境变量说明](https://www.python-httpx.org/environment_variables/)和[代理说明](https://www.python-httpx.org/advanced/proxies/)，候选容器配置为：
-
-```bash
-ANITRACE_BANGUMI_USE_ENV_PROXY=true
-HTTPS_PROXY=http://10.1.1.20:7890
-HTTP_PROXY=http://10.1.1.20:7890
-NO_PROXY=localhost,127.0.0.1,::1,10.1.1.10,emby
-```
-
-HTTPS 目标通常仍通过 `http://` HTTP CONNECT 代理；代理 URL 协议不是目标站点协议。该开关只应用于 Bangumi provider；没有把来源抓取或 Emby 客户端改成全局代理，也不关闭 TLS 验证、不跟随重定向、不把 token 放到代理 URL。启用 HTTPX 环境配置时也会接受它支持的证书环境配置；不要设置不可信的 SSL_CERT_FILE/SSL_CERT_DIR。当前没有安装 SOCKS 依赖，示例使用 HTTP 代理。
-
-用户确认 NAS 为 `10.1.1.10`，Emby API 地址为 `http://10.1.1.10:8096`；代理主机是另一个地址 `10.1.1.20:7890`。本机当前使用 TUN，不显式使用 `127.0.0.1:7890`。未来 NAS 容器需用可从容器访问的局域网代理，例如 `HTTPS_PROXY=http://10.1.1.20:7890`；要求代理允许来自 NAS 的局域网连接、主机在线且防火墙允许。当前没有更改代理软件、监听或防火墙，也没有验证 NAS 到该代理的链路。容器中的 127.0.0.1 指容器本身，不能直接复用 Mac 本机地址。
-
-Emby 同在 NAS 时，地址选择取决于部署网络：
-
-- `http://emby:8096`：AniTrace 与 Emby 加入同一个自定义 Docker 网络，并且 `emby` 是有效服务名或网络别名时可用；同 NAS 本身不保证此名称能解析。
-- `http://127.0.0.1:8096`：NAS 主机进程或采用 host 网络的 AniTrace 才可能指向 NAS 主机上的 Emby；普通桥接容器里指向自身。
-- `http://10.1.1.10:8096`：用户已确认的 NAS/Emby 地址；Emby 端口已发布且允许访问时，可供桥接容器或 Mac 使用，部署时仍需验证连通性。不要与代理主机 `10.1.1.20` 混淆。
-
-将内部 Emby 主机名/IP 加入 NO_PROXY 方便后续采用标准代理环境的工具；AniTrace 当前只为 Bangumi 启用该开关。`ANITRACE_TRUSTED_PROXY_CIDRS` 则用于入站 Caddy/XFF，与出站 HTTP 代理无关。
-
-Docker 阶段按 [Compose secrets 官方约定](https://docs.docker.com/compose/how-tos/use-secrets/)把秘密以文件挂到 `/run/secrets/`，环境只放路径与普通配置。不能在 Dockerfile、镜像层或 Compose environment 中内嵌真实 token。正式镜像/Compose 已提供并在本机验证；真实秘密部署和 NAS 连通性仍未验收。
+Emby 与 AniTrace 同处 Ten0 的 `media-net`，后端使用 `http://emby:8096`。Caddy 从宿主机连接 `127.0.0.1:18080`。可信反代 CIDR 用于识别入站来源。容器本身的回环地址只指向该容器。
 
 ## 3. 公网登录
 

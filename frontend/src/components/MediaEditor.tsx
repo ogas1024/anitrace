@@ -8,7 +8,6 @@ import { getCandidates, getSeasons, mediaSummary, replaceBindings, syncEmby } fr
 import type { BindingInput, MediaCandidate, WorkDetail } from '../api/types'
 import { workKey } from '../api/works'
 import { Icon } from './Icon'
-import { TmdbLinkEditor } from './TmdbLinkEditor'
 import { trapDialogFocus } from './dialogFocus'
 
 type Target = BindingInput & {label: string}
@@ -77,7 +76,6 @@ export function MediaEditor({work}: {work: WorkDetail}) {
   return <>
     <div className="media-actions">
       <Button variant="secondary" className="button secondary" onClick={() => {setOpen(true); dialog.current?.showModal()}}>关联媒体</Button>
-      <TmdbLinkEditor work={work} />
       <Button variant="link" className="text-button" disabled={refreshing || !work.bindings.length} onClick={() => refresh.mutate()}>{refreshing ? '正在检查…' : '刷新入库状态'}</Button>
     </div>
     {work.bindings.length > 0 && <ul className="binding-summary">{work.bindings.map(binding => <li key={binding.id}>

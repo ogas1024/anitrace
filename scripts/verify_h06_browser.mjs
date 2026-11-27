@@ -18,7 +18,7 @@ const uiPort = Number(process.env.ANITRACE_H06_UI_PORT || 18004)
 if (!Number.isInteger(uiPort) || uiPort < 1024 || uiPort > 65535) throw new Error('Invalid synthetic UI port')
 const suites = [
   ['settings', 'ui_history_fixture', 18004, ['verify_settings_browser.js']],
-  ['resource-summary', 'ui_history_fixture', 18004, ['verify_resource_summary_browser.js']],
+  ['resource-summary', 'ui_history_fixture', 18004, ['verify_resource_summary_browser.js', 'verify_work_sections_browser.js']],
   ['collection-sort', 'ui_history_fixture', 18004, ['verify_collection_sort_browser.js']],
   ['dialogs', 'ui_history_fixture', 18004, ['verify_dialog_position_browser.js']],
   ['cumulative-time', 'ui_history_fixture', 18004, ['verify_cumulative_time_browser.js']],
@@ -52,7 +52,7 @@ try {
     const factories = {ui_history_fixture: `create_fixture(port=${port})`, ui_h04_fixture: 'create_h04_fixture()',
       ui_h05_fixture: 'create_h05_fixture()', ui_emby_acceptance_fixture: 'create_emby_acceptance_fixture()',
       ui_p5_fixture: 'create_p5_fixture()', ui_media_link_fixture: 'create_media_link_fixture()'}
-    const factory = factories[module]
+    const factory = name === 'settings' ? `create_settings_fixture(port=${port})` : factories[module]
     // The old UI fixture's relative artwork is useful for local display but is
     // deliberately outside the production export contract. Serve an HTTPS fake
     // URL from a local file through Playwright, without weakening that contract.
