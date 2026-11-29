@@ -54,7 +54,7 @@ def create_app(database_path: Path | None = None, *, settings: Settings | None =
             collections.close()
             database.engine.dispose()
 
-    app = FastAPI(title="AniTrace", version="0.6.2", lifespan=lifespan,
+    app = FastAPI(title="AniTrace", version="0.6.3", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.association_jobs = association_jobs
     app.state.media = media

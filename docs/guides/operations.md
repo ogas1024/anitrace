@@ -24,6 +24,7 @@
 | `ANITRACE_AGENT_TOKEN_FILE` | 可选，独立的高熵 AniTrace Agent token 文件；启动读取，缺省关闭 Bearer 访问；轮换后重启使旧值失效 |
 | `ANITRACE_BANGUMI_TOKEN_FILE` | 用户从官方入口提供的个人 Access Token；未配置时只显示连接提示；到期/撤销后手工更新，不假设存在 refresh token |
 | `ANITRACE_BANGUMI_USER_AGENT` | 开发者个人标识＋应用名；分发时加版本号，开源时加真实项目主页；私有项目不要求主页，不使用库默认 UA |
+| `ANITRACE_RESOURCE_PROXY_URL` | 资源标题读取专用的 HTTP(S) 代理地址。留空直连，独立于 Bangumi 出站。 |
 | `ANITRACE_BANGUMI_USE_ENV_PROXY` | 默认 false；true 时仅 Bangumi 客户端使用 HTTPX 标准代理环境变量；不开启则忽略代理环境 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 配合上述开关；HTTPS API 通常使用 `HTTPS_PROXY=http://代理主机:端口`，NO_PROXY 为绕过名单 |
 | `ANITRACE_EMBY_BASE_URL` | AniTrace 后端可达的 Emby API 地址，明确是否含 `/emby` 前缀，适配器统一处理 |

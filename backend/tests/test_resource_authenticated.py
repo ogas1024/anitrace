@@ -1,4 +1,7 @@
 """P2 resource flows against the formal app, never the demo boundary."""
+from dataclasses import replace
+
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,7 +32,7 @@ def formal(production):
 
 def test_inspect_and_replace_reject_unauthenticated_and_cross_site_before_read(formal, monkeypatch):
     calls = []
-    async def fetch(url):
+    async def fetch(url, *, proxy_url):
         calls.append(url)
         return TITLE
     monkeypatch.setattr("app.api.routes.fetch_title", fetch)
@@ -47,7 +50,7 @@ def test_inspect_and_replace_reject_unauthenticated_and_cross_site_before_read(f
 @pytest.mark.parametrize("auth", ["session", "bearer"])
 def test_formal_inspect_correct_save_restart_and_replace(formal, production, monkeypatch, auth):
     calls = []
-    async def fetch(url):
+    async def fetch(url, *, proxy_url):
         calls.append(url)
         return TITLE
     monkeypatch.setattr("app.api.routes.fetch_title", fetch)
@@ -86,7 +89,7 @@ def test_failure_then_paste_preserves_resource_without_provider_baseline(formal,
     csrf = login(formal).json()["csrf_token"]
     headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
     saved = formal.put(PATH + "/resource", json={"source_url": URL, "note": "keep"}, headers=headers).json()
-    async def unavailable(url):
+    async def unavailable(url, *, proxy_url):
         raise ApiError(502, "SOURCE_UNAVAILABLE", "请粘贴标题。")
     monkeypatch.setattr("app.api.routes.fetch_title", unavailable)
     assert formal.post("/api/v1/resources/inspect", json={"source_url": URL}, headers=headers).status_code == 502
@@ -110,3 +113,38 @@ def test_status_writes_and_sync_never_overwrite_corrected_resource(app):
     assert sync(app)["state"] == "succeeded"
     assert client.get(path).json()["resource"] == saved
     assert client.get(path).json()["collection"]["status"] == "watching"
+
+
+@pytest.mark.parametrize(("source_url", "target", "html"), [
+    (URL, URL, f'<div class="topic-title"><h3>{TITLE}</h3></div>'),
+    ("https://mikanime.tv/Home/Episode/" + "a" * 40,
+     "https://mikanani.me/Home/Episode/" + "a" * 40,
+     f'<title>{TITLE} - Mikan Project</title><p class="episode-title">{TITLE} [10MB]</p>'),
+])
+def test_public_readers_use_only_the_configured_resource_proxy(production, monkeypatch, source_url, target, html):
+    proxy = "http://resource-proxy.example:8888"
+    calls = []
+    original_client = httpx.AsyncClient
+
+    def reader_client(**kwargs):
+        assert kwargs["proxy"] == proxy
+        assert kwargs["trust_env"] is False
+        assert kwargs["follow_redirects"] is False
+
+        def upstream(request):
+            assert str(request.url) == target
+            assert "authorization" not in request.headers and "cookie" not in request.headers
+            calls.append(target)
+            return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+        return original_client(transport=httpx.MockTransport(upstream), trust_env=False)
+
+    monkeypatch.setattr("app.providers.resource_http.httpx.AsyncClient", reader_client)
+    settings = replace(production, resource_proxy_url=proxy, bangumi_proxy_url="http://bangumi-proxy.example:8888")
+    with TestClient(create_app(settings=settings), base_url=ORIGIN,
+                    headers={"Authorization": f"Bearer {production.agent_token}"}) as client:
+        response = client.post("/api/v1/resources/inspect", json={"source_url": source_url})
+        assert response.status_code == 200
+        assert response.json()["source_title"] == TITLE
+        assert response.json()["tags"]["resolution"] == "1080p"
+    assert calls == [target]

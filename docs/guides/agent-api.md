@@ -77,7 +77,7 @@ Content-Type: application/json
 {"source_url":"https://example.com/release/123","note":"当前版本说明","source_title":null,"tags":{}}
 ```
 
-可在提交前调用 `POST /api/v1/resources/inspect`，传入资源页 `source_url` 或任意来源的手动 `title`（当前 URL 自动读取仅 dmhy；其它站点返回 SOURCE_UNSUPPORTED，且不联网）。它仅返回 `{source_title,tags,warnings}`，不会保存来源或证明文件入库；确认建议后再提交资源 PUT。PUT 是完整替换，缺省新增字段会清空标题/标签；只改备注时也应传回想保留的标题与标签。人工修正不会在读取/保存时重解析，详见 [资源标签](../reference/resource-tags.md)。
+可在提交前调用 `POST /api/v1/resources/inspect`，传入资源页 `source_url` 或任意来源的手动 `title`（URL 自动读取支持 dmhy 帖子和蜜柑单集资源页；其它站点返回 SOURCE_UNSUPPORTED，且不联网）。它仅返回 `{source_title,tags,warnings}`，不会保存来源或证明文件入库；确认建议后再提交资源 PUT。PUT 是完整替换，缺省新增字段会清空标题/标签；只改备注时也应传回想保留的标题与标签。人工修正不会在读取/保存时重解析，详见 [资源标签](../reference/resource-tags.md)。
 
 设置对应电影/季后刷新观察：
 

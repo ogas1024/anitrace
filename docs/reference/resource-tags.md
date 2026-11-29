@@ -11,7 +11,7 @@
 | 来源 | 保存 URL、原始标题和人工标签 | 粘贴标题解析 | 自动读取网页标题 |
 |---|---|---|---|
 | dmhy | 已支持 | 已支持 | 已实现，已做真实只读验证 |
-| 蜜柑 / mikanani | 已支持 | 已支持，具体识别结果取决于标题内容 | 后续优先增加，尚未实现或联调 |
+| 蜜柑 / Mikan | 已支持 | 已支持，具体识别结果取决于标题内容 | 支持公开单集资源页 |
 | Nyaa | 已支持 | 已支持，具体识别结果取决于标题内容 | 后续优先增加，尚未实现或联调 |
 | 其它来源 | 已支持 HTTP(S) 链接 | 已支持，不要求来自已知站点 | 未支持时不联网，提示粘贴标题 |
 
@@ -19,7 +19,7 @@
 
 当前 `providers/resource_pages.py` 用一个显式域名到读取函数的表分发；每个读取器负责自己的 URL 路径校验、固定请求主机和 HTML 标题提取。API 路由不直接导入 dmhy，前端不维护站点白名单，未知站点返回 `SOURCE_UNSUPPORTED` 提示，且不发任何外网请求。不要建设插件发现、动态执行用户抓取脚本、任意 URL 抓取或站点管理后台。
 
-增加蜜柑、Nyaa 或其它站点时，先核实真实公开资源页，添加独立读取函数和域名登记，复用 `POST /resources/inspect` 与 `parse_title(title)`；无需新增 API、站点专属 UI、数据表或数据库迁移。添加合法页、缺失标题/挑战页、非法路径、跳转与超时样本，分别记录 fixture 测试和真实只读验证。不能只加域名就声称已经支持。
+增加 Nyaa 或其它站点时，先核实真实公开资源页，添加独立读取函数和域名登记，复用 `POST /resources/inspect` 与 `parse_title(title)`；无需新增 API、站点专属 UI、数据表或数据库迁移。添加合法页、缺失标题/挑战页、非法路径、跳转与超时样本，分别记录 fixture 测试和真实只读验证。不能只加域名就声称已经支持。
 
 解析规则按命名特征与发布组扩充，不按网站复制多套解析器。新发现的标签先保留在原始标题/备注；只有确有展示或筛选需求时才增加结构化字段，并同步模型、API、导出与迁移验证。保留少量公共字段，不为每个网站预建任意键值包；也不冻结现有枚举。如果以后改用现成解析库或 Agent 提供元数据，它们仍只产出相同的建议/确认字段，不能覆盖已保存的人工修正。
 
@@ -54,7 +54,7 @@
 
 ## 解析规则
 
-- 网络读取与纯文本解析分离。`providers/resource_pages.py` 分发已支持站点的读取器，当前为 `providers/dmhy.py`；`resources/parser.py` 接收任何来源的标题，返回结构化建议；资源保存函数只保存确认值。第一版使用小型显式规则，不新增 LLM 调用或通用解析平台。
+- 网络读取与纯文本解析分离。`providers/resource_pages.py` 分发已支持站点的读取器，当前为 `providers/dmhy.py` 和 `providers/mikan.py`；`resources/parser.py` 接收任何来源的标题，返回结构化建议；资源保存函数只保存确认值。第一版使用小型显式规则，不新增 LLM 调用或通用解析平台。
 - 匹配时统一大小写、全半角和常见括号；保存原始标题。`x265/H.265 → HEVC`、`x264/H.264 → AVC` 等别名集中维护。
 - 单值字段命中多个不同候选时留空并提示确认，例如同一标题同时含 720p 与 1080p。多音轨/多字幕允许数组，不推测每项之间的配对关系。
 - 仅识别明确的语言标记。“双语”不等于中日；日语音轨不代表日语字幕；未写位深不推测位深；没有字幕标记不等于无字幕。
@@ -64,15 +64,15 @@
 
 ## 网页读取边界
 
-当前 dmhy 读取器接受 `dmhy.org`、`www.dmhy.org`、`share.dmhy.org` 的 `/topics/view/<正整数>[_ASCII标题].html`，统一请求固定 `https://dmhy.org`；拒绝账号密码、额外端口、查询参数、fragment、路径绕行。这是 dmhy 的具体规则，不是所有站点的永久路径格式。未来读取器各自声明精确域名和合法资源页格式，不将用户输入作为任意请求主机；未登记站点在分发阶段返回 `422 SOURCE_UNSUPPORTED`，零外网请求。
+dmhy 读取器接受 `dmhy.org`、`www.dmhy.org`、`share.dmhy.org` 的 `/topics/view/<正整数>[_ASCII标题].html`，统一请求固定 `https://dmhy.org`；拒绝账号密码、额外端口、查询参数、fragment、路径绕行。蜜柑读取器接受 `mikanani.me`、`mikanime.tv` 下的 `/Home/Episode/<40 位十六进制 ID>`（路径大小写均可），统一请求 `https://mikanani.me` 的单集页，使用同样的 URL 限制。未登记站点在分发阶段返回 `422 SOURCE_UNSUPPORTED`，零外网请求。
 
-仅一次公开 GET，独立无凭据客户端，不跟随重定向、不使用环境代理、不携带 Bangumi/Emby/浏览器凭据。只提取 `.topic-title` 内的 `h3`，不解析正文、文件列表或下载地址，不执行脚本或下载页面资产。缺失标题或挑战页视为失败，不拿站点通用标题冒充资源标题。
+独立 HTTP 客户端只发送一次公开 GET，可通过 `ANITRACE_RESOURCE_PROXY_URL` 指定资源读取专用的 HTTP(S) 代理，留空时直连。忽略通用代理环境变量与 Bangumi 代理设置，不跟随重定向，不携带 Bangumi、Emby 或浏览器凭据。dmhy 读取 `.topic-title h3`。蜜柑确认页面包含 `p.episode-title`，从页面标题中去掉站点后缀以保留原始发布标题。缺少资源标题或遇到挑战页时返回失败。只提取标题，不读取下载地址或加载页面资产。
 
 请求总预算 10 秒，单项 httpx 超时 8 秒；最多读取 1 MiB，要求 HTML 且不接受压缩响应。客户端另有 15 秒截止时间和取消逻辑；不自动重试、不定时刷新、不遍历站点。失败返回 `502 SOURCE_UNAVAILABLE`，不回显上游 HTML。解析端点与业务数据一样需要认证；正式 session/CSRF 或 Bearer 已在 P2 回归验收，独立示范仍仅本机使用。
 
 ## 数据与 API
 
-- `POST /api/v1/resources/inspect`：二选一 `{source_url}` 或 `{title}`，返回 `{source_title,tags,warnings}`。URL 模式分发已支持的站点读取器（当前只有 dmhy）；title 模式对任何来源都不联网。没有 work ID，没有数据写入，没有 Operation 或队列。
+- `POST /api/v1/resources/inspect`：二选一 `{source_url}` 或 `{title}`，返回 `{source_title,tags,warnings}`。URL 模式分发已支持的站点读取器（dmhy、蜜柑）；title 模式对任何来源都不联网。没有 work ID，没有数据写入，没有 Operation 或队列。
 - `PUT /api/v1/works/{id}/resource`：保存 `{source_url,note,source_title,tags}`。原有 URL/note 两项仍必填；新增项可省略，分别默认为 null/空标签。**全量替换语义：省略不是保留旧标题/标签。** Agent 若只改备注，应先读再提交希望保留的其余字段。
 - GET 详情返回全部字段。输出不含解析警告、网页 HTML、下载地址或凭据。自动生成的 OpenAPI 是当前代码的机器契约。
 - `0002_resource_tags` 为现有资源表增加原始标题与 JSON 标签；旧 URL/note/时间不变，旧记录标题为空、标签为空。读旧行时补齐空字段，不重解析。
