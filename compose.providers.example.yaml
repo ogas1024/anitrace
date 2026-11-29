@@ -4,6 +4,7 @@ services:
     environment:
       ANITRACE_BANGUMI_TOKEN_FILE: /run/secrets/bangumi_access_token
       ANITRACE_BANGUMI_USER_AGENT: ${ANITRACE_BANGUMI_USER_AGENT:?Set your developer identity/AniTrace/version}
+      ANITRACE_RESOURCE_PROXY_URL: ${ANITRACE_RESOURCE_PROXY_URL:-}
       ANITRACE_BANGUMI_USE_ENV_PROXY: ${ANITRACE_BANGUMI_USE_ENV_PROXY:-false}
       HTTPS_PROXY: ${HTTPS_PROXY:-}
       HTTP_PROXY: ${HTTP_PROXY:-}

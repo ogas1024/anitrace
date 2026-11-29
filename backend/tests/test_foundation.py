@@ -304,3 +304,15 @@ def test_bangumi_environment_proxy_is_explicit_opt_in(configured_env, monkeypatc
     monkeypatch.setenv('ANITRACE_BANGUMI_USE_ENV_PROXY', 'invalid')
     with pytest.raises(ConfigurationError, match='ANITRACE_BANGUMI_USE_ENV_PROXY'):
         Settings.from_env()
+
+
+def test_resource_proxy_is_explicit_and_independent(configured_env, monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "http://environment.example:8888")
+    assert Settings.from_env().resource_proxy_url is None
+    monkeypatch.setenv("ANITRACE_RESOURCE_PROXY_URL", "http://resource.example:8888")
+    settings = Settings.from_env()
+    assert settings.resource_proxy_url == "http://resource.example:8888"
+    assert settings.bangumi_use_env_proxy is False
+    monkeypatch.setenv("ANITRACE_RESOURCE_PROXY_URL", "socks5://unsupported.example:1080")
+    with pytest.raises(ConfigurationError, match="ANITRACE_RESOURCE_PROXY_URL"):
+        Settings.from_env()

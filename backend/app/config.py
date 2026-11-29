@@ -87,6 +87,7 @@ class Settings:
     bangumi_use_env_proxy: bool = False
     # None inherits deployment settings, an empty string explicitly disables proxying.
     bangumi_proxy_url: str | None = field(default=None, repr=False)
+    resource_proxy_url: str | None = field(default=None, repr=False)
     emby_base_url: str | None = None
     tmdb_token: str | None = field(default=None, repr=False)
     emby_web_url: str | None = None
@@ -139,6 +140,12 @@ class Settings:
         proxy_value = env.get("ANITRACE_BANGUMI_USE_ENV_PROXY", "false").lower()
         if proxy_value not in {"true", "false"}:
             raise ConfigurationError("ANITRACE_BANGUMI_USE_ENV_PROXY 须为 true 或 false。")
+        resource_proxy_url = env.get("ANITRACE_RESOURCE_PROXY_URL") or None
+        if resource_proxy_url:
+            try:
+                resource_proxy_url = validate_proxy_url(resource_proxy_url)
+            except ConfigurationError as error:
+                raise ConfigurationError(f"ANITRACE_RESOURCE_PROXY_URL：{error}") from None
         emby_base = service_url(env.get("ANITRACE_EMBY_BASE_URL"), "ANITRACE_EMBY_BASE_URL")
         emby_web = env.get("ANITRACE_EMBY_WEB_URL") or None
         if emby_web:
@@ -175,6 +182,7 @@ class Settings:
         return cls(data_dir=Path(env.get("ANITRACE_DATA_DIR", "/data")).resolve(), environment=mode,
                    public_origin=origin, admin_username=username, password_hash=password_hash,
                    agent_token=agent, bangumi_token=bangumi, bangumi_user_agent=user_agent, bangumi_use_env_proxy=proxy_value == "true",
+                   resource_proxy_url=resource_proxy_url,
                    tmdb_token=read_secret(env.get("ANITRACE_TMDB_TOKEN_FILE"), "ANITRACE_TMDB_TOKEN_FILE"),
                    emby_base_url=emby_base, emby_web_url=emby_web, emby_token=emby_token,
                    emby_library_ids=tuple(x.strip() for x in env.get("ANITRACE_EMBY_LIBRARY_IDS", "").split(",") if x.strip()),

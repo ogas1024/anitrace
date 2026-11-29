@@ -1,0 +1,12 @@
+{
+  "tag": "v0.6.3",
+  "base_tag": "v0.6.2",
+  "change_type": "fix",
+  "version_reason": "相对 v0.6.2，恢复现有资源编辑功能的 DMHY 自动读取，并让蜜柑单集页进入同一流程。API、资料及原有部署兼容，升 patch。",
+  "database_revision": "0011_association_jobs",
+  "export_format": 2,
+  "data_change": "none",
+  "notes": ".github/releases/v0.6.3.md",
+  "migration": "沿用 0011 与导出 v2。Ten0 使用 ANITRACE_RESOURCE_PROXY_URL 指向现有媒体代理。",
+  "rollback": "切换前保留一致性备份、Compose 配置与 v0.6.2 镜像。原镜像可以读取现用数据库。"
+}

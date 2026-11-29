@@ -10,7 +10,8 @@ from app.api.errors import ApiError
 from app.db.session import Database, migration_config
 from app.demo import create_demo_app
 from app.main import create_app
-from app.providers.dmhy import MAX_BYTES, extract_title, fetch_title, topic_url
+from app.providers.dmhy import extract_title, fetch_title, topic_url
+from app.providers.resource_http import MAX_BYTES
 from app.resources.parser import parse_title
 from app.resources.tags import ResourceTags
 from app.providers.demo import DEMO_WORK_ID
@@ -126,7 +127,7 @@ def test_inspection_no_write_and_manual_correction_survives_restart(client, data
     assert client.get(WORK).json() == before
 
     calls = []
-    async def fake_fetch(url):
+    async def fake_fetch(url, *, proxy_url):
         calls.append(url)
         return TITLE
     monkeypatch.setattr("app.api.routes.fetch_title", fake_fetch)

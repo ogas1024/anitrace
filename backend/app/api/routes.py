@@ -63,7 +63,9 @@ def replace_resource(work_id: UUID, value: ResourceInput, session: DbSession):
 
 
 @private.post("/resources/inspect", response_model=ResourceInspection, operation_id="inspectResourceTitle")
-async def inspect_resource(value: ResourceInspectInput):
+async def inspect_resource(value: ResourceInspectInput, request: Request):
     """解析任意来源的标题，或由已支持的站点读取器取标题；只返回建议，不保存。"""
-    title = value.title if value.title is not None else await fetch_title(value.source_url)
+    if value.title is not None:
+        return parse_title(value.title)
+    title = await fetch_title(value.source_url, proxy_url=request.app.state.settings.resource_proxy_url)
     return parse_title(title)
