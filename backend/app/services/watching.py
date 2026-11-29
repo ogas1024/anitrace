@@ -61,7 +61,7 @@ class WatchingActions:
 
     def idle(self, session, work_id):
         if session.scalar(select(Operation.id).where(Operation.state.in_(PENDING),
-                (Operation.work_id == work_id) | (Operation.kind == 'bangumi_sync'))):
+                Operation.work_id == work_id)):
             raise ApiError(409, 'BUSY', '作品有未决修改，请先刷新确认。')
 
     def replay(self, session, key, digest):
@@ -112,7 +112,7 @@ class WatchingActions:
     def set_state(self, work_id, status, revision, key, digest):
         from app.services import watching_state
         self.collections.require_provider()
-        if not self.collections.lock.acquire(blocking=False):
+        if not self.collections.lock.acquire(timeout=2):
             raise ApiError(409, 'BUSY', '正在同步或确认状态，请稍后再试。')
         try:
             with self.database.sessions() as session:
@@ -144,7 +144,7 @@ class WatchingActions:
             previous = self.replay(session, key, digest)
             if previous:
                 return previous
-        if not self.collections.lock.acquire(blocking=False):
+        if not self.collections.lock.acquire(timeout=2):
             raise ApiError(409, 'BUSY', '正在同步或修改作品，请稍后再试。')
         try:
             with self.database.sessions() as session:
@@ -222,6 +222,7 @@ class WatchingActions:
         return provider, identity, subject_id, remote
 
     def execute(self, intent_id):
+        self.collections.collection_generation += 1
         transmitted = False
         try:
             with self.database.sessions() as session:
@@ -264,7 +265,7 @@ class WatchingActions:
 
     def idle_except(self, session, work_id, intent_id):
         if session.scalar(select(Operation.id).where(Operation.id != intent_id, Operation.state.in_(PENDING),
-                (Operation.work_id == work_id) | (Operation.kind == 'bangumi_sync'))):
+                Operation.work_id == work_id)):
             raise ApiError(409, 'BUSY', '作品有其他未决修改，本地记录已保留。')
 
     def record_and_sync(self, work_id, value, key, *, action='record'):
@@ -364,8 +365,11 @@ class WatchingActions:
     def publish_episodes(self, work_id, rows, collected):
         with self.database.sessions() as session:
             session.execute(text('BEGIN IMMEDIATE'))
+            ids = [item['episode_id'] for item in rows]
+            existing = {ep.episode_id: ep for ep in session.scalars(select(WatchEpisode).where(
+                WatchEpisode.episode_id.in_(ids)))}
             for item in rows:
-                episode = session.get(WatchEpisode, item['episode_id'])
+                episode = existing.get(item['episode_id'])
                 if episode and episode.work_id != work_id:
                     raise ApiError(422, 'EPISODE_MISMATCH', '章节身份与作品不匹配。')
                 if episode is None:
@@ -456,7 +460,7 @@ class WatchingActions:
             previous = self.replay(session, key, digest)
             if previous:
                 return previous
-        if not self.collections.lock.acquire(blocking=False):
+        if not self.collections.lock.acquire(timeout=2):
             raise ApiError(409, 'BUSY', '正在同步或修改作品。')
         try:
             with self.database.sessions() as session:
@@ -479,6 +483,27 @@ class WatchingActions:
         finally:
             self.collections.lock.release()
 
+    def read_target_episodes(self, intent, provider, subject_id, deadline):
+        ids = intent.payload['episode_ids']
+        if len(ids) == 1:
+            ep = ids[0]
+            with self.database.sessions() as session:
+                snapshot = session.get(EpisodeSnapshot, intent.work_id)
+                usable = (not self.stale(snapshot, True) and not snapshot.refresh_error and
+                          any(row['episode_id'] == ep for row in snapshot.items))
+            if usable:
+                facts = provider.episode_collection(subject_id, ep, deadline=deadline)
+                if facts is not None:
+                    with self.database.sessions.begin() as session:
+                        snapshot = session.get(EpisodeSnapshot, intent.work_id)
+                        items = [row | facts if row['episode_id'] == ep else row for row in snapshot.items]
+                        if items != snapshot.items:
+                            snapshot.items = items
+                            snapshot.revision += 1
+                        # A single read does not renew the full snapshot's TTL.
+                    return [dict(episode_id=ep, **facts)]
+        return self.refresh_locked(intent.work_id, deadline=deadline, verify_identity=False)
+
     def execute_episodes(self, intent, provider, identity, subject_id, remote, deadline):
         if remote is None:
             raise ApiError(409, 'SYNC_REQUIRED', '作品尚未收藏，章节写回不可用。')
@@ -487,7 +512,7 @@ class WatchingActions:
                 raise ApiError(502, 'EPISODE_SIDE_EFFECT', '章节写入曾意外改变条目状态，已停用此路径。')
             snapshot = session.get(EpisodeSnapshot, intent.work_id)
             previous = {row['episode_id']: row['episode_status'] for row in snapshot.items} if snapshot else {}
-        rows = self.refresh_locked(intent.work_id, deadline=deadline, verify_identity=False)
+        rows = self.read_target_episodes(intent, provider, subject_id, deadline)
         by_id = {row['episode_id']: row for row in rows}
         ids, status = intent.payload['episode_ids'], intent.payload['status']
         if not set(ids) <= by_id.keys():
@@ -532,7 +557,7 @@ class WatchingActions:
                 session.get(ProviderState, 'bangumi').episode_writes_blocked = True
                 session.get(WatchIntent, intent.id).episode_side_effect = True
                 apply_snapshot(session.get(CollectionSnapshot, intent.work_id), remote.status, updated_at=remote.updated_at)
-        rows = self.refresh_locked(intent.work_id, deadline=deadline, verify_identity=False)
+        rows = self.read_target_episodes(intent, provider, subject_id, deadline)
         by_id = {row['episode_id']: row for row in rows}
         with self.database.sessions() as session:
             latest = session.get(WatchIntent, intent.id)
@@ -566,6 +591,7 @@ class WatchingActions:
             if automatic and (self.collections.confirm_attempts.get(intent.id, 0) >= 3 or
                               now < self.collections.confirm_due.get(intent.id, 0)):
                 continue
+            self.collections.collection_generation += 1
             self.collections.confirm_attempts[intent.id] = self.collections.confirm_attempts.get(intent.id, 0) + 1
             self.collections.confirm_due[intent.id] = now + 30
             try:
@@ -595,7 +621,7 @@ class WatchingActions:
             except ApiError:
                 continue
 
-    def refresh_active_locked(self):
+    def refresh_active(self):
         """Bounded optional chapter polling, sharing the existing scheduler/lock."""
         with self.database.sessions() as session:
             works = list(session.scalars(select(WatchRun.work_id).join(CollectionSnapshot,
@@ -606,6 +632,8 @@ class WatchingActions:
             return
         with self.budget(45, 30):
             for work_id in works:
+                if not self.collections.lock.acquire(blocking=False):
+                    return
                 try:
                     with self.budget(15, 24) as deadline:
                         self.refresh_locked(work_id, deadline=deadline)
@@ -614,3 +642,5 @@ class WatchingActions:
                         snapshot = session.get(EpisodeSnapshot, work_id)
                         if snapshot:
                             snapshot.refresh_error = error.code
+                finally:
+                    self.collections.lock.release()

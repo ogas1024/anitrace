@@ -221,20 +221,39 @@ def test_identity_change_never_overwrites_or_writes(app):
     assert client.get('/api/v1/preferences').status_code == 200
 
 
-def test_merge_sync_tasks_and_deny_writes_while_scan_active(app):
+def test_foreground_writes_finish_during_scan_and_stale_pages_are_discarded(app, monkeypatch):
     application, client, fake = app
     sync(app)
     old = work(client)
-    fake.block, fake.release = threading.Event(), threading.Event()
+    searched = client.get('/api/v1/search', params={'q': 'fixture'}).json()['items'][0]
+    captured, release = threading.Event(), threading.Event()
+    scan = fake.collections
+    pages = []
+
+    def delayed_page(username, offset):
+        page = scan(username, offset)
+        pages.append(page)
+        if len(pages) == 1:
+            captured.set()
+            assert release.wait(5)
+        return page
+
+    monkeypatch.setattr(fake, 'collections', delayed_page)
     try:
         one = client.post('/api/v1/sync/bangumi', json={}).json()
-        assert fake.block.wait(2)
+        assert captured.wait(2)
         two = client.post('/api/v1/sync/bangumi', json={}).json()
         assert one['id'] == two['id']
-        assert put(client, old).json()['error']['code'] == 'BUSY'
+        assert put(client, searched, 'wish').status_code == 200
+        changed = put(client, old, 'watching').json()['work']
     finally:
-        fake.release.set()
+        release.set()
     application.state.collections.executor.submit(lambda: None).result(5)
+    assert client.get(f"/api/v1/operations/{one['id']}").json()['state'] == 'succeeded'
+    assert len(pages) == 2 and len(fake.writes) == 2
+    assert work(client)['collection'] == changed['collection']
+    with application.state.database.sessions() as session:
+        assert session.get(CollectionSnapshot, searched['id']).missing_runs == 0
 
 
 def test_list_pagination_filter_recommendations_and_validation(app):

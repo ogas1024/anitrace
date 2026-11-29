@@ -45,7 +45,20 @@ async page => {
     }
     await page.waitForFunction(target => document.querySelector('.collection-picker [role=combobox]')?.dataset.value === target, target)
   }
-  await change('watching')
+  let finishWrite
+  const receipt = new Promise(resolve => {finishWrite = resolve})
+  await page.route('**/works/*/collection', async route => {
+    const response = await route.fetch()
+    await receipt
+    await route.fulfill({response})
+  }, {times: 1})
+  await choose(state, 'watching')
+  await dialog().getByRole('button', {name: '确认在看', exact: true}).click()
+  await dialog().waitFor({state: 'hidden'})
+  await page.getByText('正在向 Bangumi 确认…', {exact: true}).waitFor()
+  assert(await state.isDisabled() && await state.getAttribute('data-value') === 'completed', 'Pending state stays visible and cannot be sent twice')
+  finishWrite()
+  await page.waitForFunction(() => document.querySelector('.collection-picker [role=combobox]')?.dataset.value === 'watching')
   const run = (await summary()).current_run.id
   assert((await viewings()).total === 1, 'First state transition creates one local viewing')
   assert(await page.locator('.watching-more').count() === 0, 'No duplicated watching menu')

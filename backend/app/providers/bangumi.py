@@ -173,6 +173,7 @@ class Bangumi:
                                    trust_env=use_env_proxy and proxy_url is None)
         self.sleep, self.clock = sleep, clock
         self.cooldown_until = 0.0
+        self.cooldown_lock = threading.Lock()
         self.auth_failed = False
         self.cache: dict[tuple, tuple[float, object]] = {}
         # One read lock coalesces identical reads; credentials never enter cache keys.
@@ -212,7 +213,9 @@ class Bangumi:
                                 pass
                         if not math.isfinite(delay):
                             delay = 60
-                        self.cooldown_until = self.clock() + max(1, delay) + random.uniform(0, 1)
+                        until = self.clock() + max(1, delay) + random.uniform(0, 1)
+                        with self.cooldown_lock:
+                            self.cooldown_until = max(self.cooldown_until, until)
                         error = ProviderError(429, 'RATE_LIMITED', 'Bangumi 请求过于频繁，请稍后刷新。')
                         error.retry_after = max(1, math.ceil(delay + 1))
                         raise error
@@ -256,23 +259,26 @@ class Bangumi:
         raise ProviderError()
 
     def _read(self, model, method, path, *, params=None, body=None, ttl=0, deadline=None):
-        key = (method, path, json.dumps(params, sort_keys=True), json.dumps(body, sort_keys=True))
         deadline = deadline or self.clock() + 15
+        def fetch():
+            try:
+                return model.model_validate(self._request(method, path, params=params, body=body, deadline=deadline))
+            except ValidationError:
+                raise ProviderError() from None
+
+        if not ttl:
+            return fetch()
+        key = (method, path, json.dumps(params, sort_keys=True), json.dumps(body, sort_keys=True))
         if not self.read_lock.acquire(timeout=max(0, deadline - self.clock())):
             raise ProviderError()
         try:
             cached = self.cache.get(key)
             if cached and cached[0] > self.clock():
                 return cached[1]
-            try:
-                result = model.model_validate(self._request(method, path, params=params, body=body, deadline=deadline))
-            except ValidationError:
-                raise ProviderError() from None
-            if ttl:
-                # Bounded process cache; persistence is managed by the service layer.
-                if len(self.cache) >= 128:
-                    self.cache.pop(next(iter(self.cache)))
-                self.cache[key] = (self.clock() + ttl, result)
+            result = fetch()
+            if len(self.cache) >= 128:
+                self.cache.pop(next(iter(self.cache)))
+            self.cache[key] = (self.clock() + ttl, result)
             return result
         finally:
             self.read_lock.release()
@@ -331,20 +337,31 @@ class Bangumi:
                 if episode.id in seen or episode.subject_id not in (None, subject_id):
                     raise ProviderError(502, 'INCONSISTENT_SCAN', '章节身份重复或归属不符。')
                 seen.add(episode.id)
-                try:
-                    updated = (datetime.fromtimestamp(item.updated_at, timezone.utc).isoformat().replace('+00:00', 'Z')
-                               if collected and item.updated_at else None)
-                except (ValueError, OverflowError, OSError):
-                    raise ProviderError() from None
                 rows.append(dict(episode_id=episode.id, episode_type=episode.type, sort=episode.sort,
                     name=episode.name, name_cn=episode.name_cn,
-                    episode_status=EPISODE_STATES[item.type] if collected else None, provider_updated_at=updated))
+                    episode_status=EPISODE_STATES[item.type] if collected else None, provider_updated_at=self.episode_updated_at(item) if collected else None))
                 if include_dates:
                     rows[-1]['air_date'] = episode.airdate
             offset += len(page.data)
             if offset == total:
                 return rows
         raise ProviderError(502, 'INCONSISTENT_SCAN', '章节分页超过本次读取上限。')
+
+    @staticmethod
+    def episode_updated_at(item):
+        try:
+            return (datetime.fromtimestamp(item.updated_at, timezone.utc).isoformat().replace('+00:00', 'Z')
+                    if item.updated_at else None)
+        except (ValueError, OverflowError, OSError):
+            raise ProviderError() from None
+
+    def episode_collection(self, subject_id, episode_id, *, deadline):
+        item = self._read(EpisodeCollection, 'GET', f'/v0/users/-/collections/-/episodes/{episode_id}', deadline=deadline)
+        if item.episode.id != episode_id or item.episode.subject_id not in (None, subject_id):
+            raise ProviderError(502, 'EPISODE_MISMATCH', 'Bangumi 章节与所选作品不符。')
+        if item.episode.subject_id is None:
+            return None  # Verify membership through the subject-scoped list instead.
+        return dict(episode_status=EPISODE_STATES[item.type], provider_updated_at=self.episode_updated_at(item))
 
     def write_episodes(self, subject_id, episode_ids, status, *, deadline=None):
         if len(episode_ids) == 1:

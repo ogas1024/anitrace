@@ -33,7 +33,7 @@ async page => {
   }, firstLabel)
   await page.keyboard.press('Escape'); await closed()
   await tile('02').focus(); await page.keyboard.press('Enter')
-  assert(await panel().evaluate(el => el.contains(document.activeElement)), 'Keyboard opening focuses the panel')
+  await page.waitForFunction(() => document.querySelector('.quick-watch-popover[data-open]')?.contains(document.activeElement))
   await panel().locator('.quick-options > summary').click()
   await panel().locator('.watch-time-field > summary').click()
   const precision = panel().getByRole('combobox', {name: '时间精度', exact: true})
@@ -62,8 +62,17 @@ async page => {
   await panel().getByRole('alert').waitFor()
   assert(await panel().getByRole('textbox', {name: '观看日期', exact: true}).inputValue() === '2019', 'A rejected save preserves the input')
   await page.unroute('**/watch-records')
+  // A slow unrelated settings refresh must not keep the episode controls busy.
+  let releaseSettings
+  const settingsGate = new Promise(resolve => {releaseSettings = resolve})
+  await page.route('**/api/v1/integrations', async route => {
+    const response = await route.fetch()
+    await settingsGate
+    await route.fulfill({response}).catch(() => {})
+  }, {times: 1})
   await panel().getByRole('button', {name: '看完这集', exact: true}).click()
   await closed()
+  releaseSettings()
   assert((await page.locator('.collection-toast').textContent()).includes('已记下这集'), 'Success remains visible after the panel closes')
   assert(await tile('02').getAttribute('aria-label').then(text => text.includes('看过')), 'Success refreshes the episode state')
   assert(await tile('02').evaluate(el => el === document.activeElement), 'Success returns focus to the same episode')

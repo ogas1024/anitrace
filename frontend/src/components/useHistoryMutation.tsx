@@ -31,7 +31,15 @@ export function useHistoryMutation(workId: string) {
   const mutationKey = ['history-write', workId]
   const busy = useMutationState({filters: {mutationKey, status: 'pending'}}).length > 0
   async function refresh() {
-    await Promise.all(['history-calendar', 'timeline', 'watching', 'viewings', 'episodes', 'work', 'catalog', 'recommendations', 'integrations'].map(key => cache.invalidateQueries({queryKey: [key]})))
+    // Keep actionable chapter revisions and the current run in step with the
+    // receipt. Reading the library and timeline must not hold the panel open.
+    for (const key of ['history-calendar', 'timeline', 'catalog', 'recommendations', 'integrations']) {
+      void cache.invalidateQueries({queryKey: [key]})
+    }
+    for (const key of ['viewings', 'work']) {
+      void cache.invalidateQueries({queryKey: [key, workId]})
+    }
+    await Promise.all(['episodes', 'watching'].map(key => cache.invalidateQueries({queryKey: [key, workId]})))
   }
   async function recover() {
     const current = historyPendingFor(workId)
@@ -39,13 +47,16 @@ export function useHistoryMutation(workId: string) {
     ownKey.current = current.key
     const result = await recoverHistory(current)
     setFeedback(historyMessage(result))
-    await refresh()
     return result
   }
   const recovery = useQuery({
     queryKey: ['history-recovery', workId, pending?.key],
     enabled: Boolean(pending?.remote) && !busy,
-    queryFn: recover,
+    queryFn: async () => {
+      const result = await recover()
+      if (result) await refresh()
+      return result ?? null
+    },
     retry: false, refetchOnWindowFocus: false,
     refetchInterval: query => query.state.dataUpdateCount + query.state.errorUpdateCount < 3 ? 5000 : false,
   })

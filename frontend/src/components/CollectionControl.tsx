@@ -38,7 +38,8 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
   async function refresh(searchUpdated = false) {
     await Promise.all([
       cache.invalidateQueries({queryKey: searchUpdated ? [catalog, 'library'] : [catalog]}),
-      ...['timeline', 'watching', 'viewings', 'episodes', 'work', 'recommendations', 'integrations', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})),
+      ...['watching', 'viewings', 'episodes', 'work'].map(key => cache.invalidateQueries({queryKey: [key, work.id]})),
+      ...['history-calendar', 'timeline', 'recommendations', 'integrations', 'demo-recommendations'].map(key => cache.invalidateQueries({queryKey: [key]})),
     ])
   }
   function confirmed(result: WorkCard) {
@@ -143,6 +144,10 @@ export function CollectionControl({work, compact = false, hideQuick = false}: {w
     {!unresolved && (save.isError || failedFeedback) && <div className="collection-error" role="alert"><span>{save.error?.message ?? failedFeedback}</span>
       <Button variant="link" className="text-button" onClick={async () => {await refresh(); save.reset(); setFailedFeedback('')}}>刷新状态</Button></div>}
     {!compact && <p className="collection-feedback" role="status">{feedback || (submitting ? '正在向 Bangumi 确认…' : !baseline ? '请先在设置完成收藏同步。' : isDemoMode ? '仅修改本地示范，不同步到 Bangumi。' : '')}</p>}
-    {confirmation && <StateConfirmation returnFocus={confirmation.returnFocus} work={confirmation.work} status={confirmation.status} busy={submitting} onClose={() => {if (!submitting) setConfirmation(null)}} onConfirm={() => {if (!pending) void save.mutateAsync({work: confirmation.work, status: confirmation.status}).then(() => setConfirmation(null)).catch(() => setConfirmation(null))}} />}
+    {confirmation && <StateConfirmation returnFocus={confirmation.returnFocus} work={confirmation.work} status={confirmation.status} busy={submitting} onClose={() => {if (!submitting) setConfirmation(null)}} onConfirm={() => {
+      if (pending) return
+      save.mutate({work: confirmation.work, status: confirmation.status})
+      setConfirmation(null)
+    }} />}
   </div>
 }
