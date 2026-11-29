@@ -111,6 +111,7 @@ class Collections:
         self.database, self.settings = database, settings
         self.provider = provider
         self.lock = threading.Lock()
+        self.collection_generation = 0
         self.metadata_lock = threading.Lock()
         self.queue_lock = threading.Lock()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='anitrace-bangumi')
@@ -193,71 +194,89 @@ class Collections:
             self.executor.submit(self.sync, key, manual=manual)
             return key
 
+    def scan_rows(self, provider, username):
+        rows, total, offset = {}, None, 0
+        while True:
+            if self.stop.is_set():
+                raise ApiError(503, 'SYNC_INTERRUPTED', '同步中断，保留上次完整收藏。')
+            result = provider.collections(username, offset)
+            if total is None:
+                total = result.total
+            if (result.total != total or result.offset != offset or not 1 <= result.limit <= 50 or
+                    len(result.data) > result.limit or offset + len(result.data) > total or
+                    (offset < total and not result.data)):
+                raise ProviderError(502, 'INCONSISTENT_SCAN', 'Bangumi 分页发生变化，保留上次完整收藏。')
+            for item in result.data:
+                if item.subject is None or item.subject.id != item.subject_id or item.subject.type != 2 or item.subject_id in rows:
+                    raise ProviderError(502, 'INCONSISTENT_SCAN', 'Bangumi 分页重复或不完整，保留上次完整收藏。')
+                rows[item.subject_id] = item
+            offset += len(result.data)
+            if offset == total:
+                break
+        return rows
+
+    def publish_scan(self, rows, operation_id):
+        with self.metadata_lock, self.database.sessions() as session:
+            found = set()
+            for item in rows.values():
+                work = cache_subject(session, item.subject)
+                found.add(work.id)
+                apply_snapshot(session.get(CollectionSnapshot, work.id), item.status, updated_at=item.updated_at)
+            for row in session.scalars(select(CollectionSnapshot).where(CollectionSnapshot.present.is_(True))):
+                if row.work_id not in found:
+                    row.missing_runs += 1
+                    if row.missing_runs >= 2:
+                        apply_snapshot(row, None)
+            state = session.get(ProviderState, 'bangumi')
+            state.last_success_at, state.error_code = utc_now(), None
+            state.config_fingerprint = self.fingerprint
+            operation = session.get(Operation, operation_id)
+            operation.state, operation.finished_at = 'succeeded', utc_now()
+            session.commit()
+
     def sync(self, operation_id, *, manual=True):
-        # Serialize scans and writes; lock wait happens before any DB transaction.
-        with self.lock:
-            try:
-                with self.database.sessions() as session:
-                    operation = session.get(Operation, operation_id)
-                    operation.state = 'running'
-                    session.get(ProviderState, 'bangumi').last_attempt_at = utc_now()
-                    session.commit()
+        try:
+            with self.database.sessions.begin() as session:
+                session.get(Operation, operation_id).state = 'running'
+                session.get(ProviderState, 'bangumi').last_attempt_at = utc_now()
+            # Stage pages without excluding foreground actions. A write or recovery
+            # invalidates the whole scan, including negative (missing work) evidence.
+            for _ in range(2):
                 identity = self.identity()
                 provider = self.require_provider()
-                rows, total, offset = {}, None, 0
-                while True:
-                    if self.stop.is_set():
-                        raise ApiError(503, 'SYNC_INTERRUPTED', '同步中断，保留上次完整收藏。')
-                    result = provider.collections(identity.username, offset)
-                    if total is None:
-                        total = result.total
-                    if (result.total != total or result.offset != offset or not 1 <= result.limit <= 50 or
-                            len(result.data) > result.limit or offset + len(result.data) > total or
-                            (offset < total and not result.data)):
-                        raise ProviderError(502, 'INCONSISTENT_SCAN', 'Bangumi 分页发生变化，保留上次完整收藏。')
-                    for item in result.data:
-                        if item.subject is None or item.subject.id != item.subject_id or item.subject.type != 2 or item.subject_id in rows:
-                            raise ProviderError(502, 'INCONSISTENT_SCAN', 'Bangumi 分页重复或不完整，保留上次完整收藏。')
-                        rows[item.subject_id] = item
-                    offset += len(result.data)
-                    if offset == total:
+                with self.lock:
+                    generation = self.collection_generation
+                try:
+                    rows = self.scan_rows(provider, identity.username)
+                except ApiError as error:
+                    with self.lock:
+                        if error.code != 'INCONSISTENT_SCAN' or generation == self.collection_generation:
+                            raise
+                    continue
+                with self.lock:
+                    if generation == self.collection_generation:
+                        self.publish_scan(rows, operation_id)
                         break
-                # Atomic publication of the complete staged scan.
-                with self.metadata_lock, self.database.sessions() as session:
-                    found = set()
-                    for item in rows.values():
-                        work = cache_subject(session, item.subject)
-                        found.add(work.id)
-                        apply_snapshot(session.get(CollectionSnapshot, work.id), item.status, updated_at=item.updated_at)
-                    for row in session.scalars(select(CollectionSnapshot).where(CollectionSnapshot.present.is_(True))):
-                        if row.work_id not in found:
-                            row.missing_runs += 1
-                            if row.missing_runs >= 2:
-                                apply_snapshot(row, None)
-                    state = session.get(ProviderState, 'bangumi')
-                    state.last_success_at, state.error_code = utc_now(), None
-                    state.config_fingerprint = self.fingerprint
-                    operation = session.get(Operation, operation_id)
-                    operation.state, operation.finished_at = 'succeeded', utc_now()
-                    session.commit()
-            except Exception as error:
-                code = error.code if isinstance(error, ApiError) else 'SYNC_FAILED'
-                message = error.message if isinstance(error, ApiError) else '同步未完成，保留上次完整收藏。'
-                with self.database.sessions() as session:
-                    operation = session.get(Operation, operation_id)
-                    operation.state, operation.finished_at = 'failed', utc_now()
-                    operation.error_code, operation.error_message = code, message
-                    session.get(ProviderState, 'bangumi').error_code = code
-                    session.commit()
-                return
-            try:
+            else:
+                raise ApiError(409, 'INCONSISTENT_SCAN', '扫描期间收藏有变化，已保留上次完整收藏。')
+        except Exception as error:
+            code = error.code if isinstance(error, ApiError) else 'SYNC_FAILED'
+            message = error.message if isinstance(error, ApiError) else '同步未完成，保留上次完整收藏。'
+            with self.database.sessions() as session:
+                operation = session.get(Operation, operation_id)
+                operation.state, operation.finished_at = 'failed', utc_now()
+                operation.error_code, operation.error_message = code, message
+                session.get(ProviderState, 'bangumi').error_code = code
+                session.commit()
+            return
+        try:
+            with self.lock:
                 self._confirm_pending_locked(automatic=not manual)
                 self.watching.confirm_locked(automatic=not manual)
-                if not manual:
-                    self.watching.refresh_active_locked()
-            except Exception:
-                # Confirmation failure cannot turn a published complete scan into a failed scan.
-                logging.getLogger(__name__).error('bangumi read confirmation failed')
+            if not manual:
+                self.watching.refresh_active()
+        except Exception:
+            logging.getLogger(__name__).error('bangumi read confirmation failed')
 
     def work_by_subject(self, subject_id):
         with self.database.sessions() as session:
@@ -267,12 +286,11 @@ class Collections:
         return self.fetch_detail(subject_id)
 
     def fetch_detail(self, subject_id):
-        with self.metadata_lock:
-            subject = self.require_provider().subject(subject_id)
-            with self.database.sessions() as session:
-                work = cache_subject(session, subject, full=True)
-                session.commit()
-                return get_work(session, work.id)
+        subject = self.require_provider().subject(subject_id)
+        with self.metadata_lock, self.database.sessions() as session:
+            work = cache_subject(session, subject, full=True)
+            session.commit()
+            return get_work(session, work.id)
 
     def search(self, q, limit, offset):
         result = self.require_provider().search(q, limit, offset)
@@ -381,6 +399,7 @@ class Collections:
         for op in operations:
             self.confirm_attempts[op.id] = self.confirm_attempts.get(op.id, 0) + 1
             self.confirm_due[op.id] = time.monotonic() + 30
+        self.collection_generation += 1
         identity = self.identity()
         for operation in operations:
             try:

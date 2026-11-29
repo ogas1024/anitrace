@@ -66,6 +66,14 @@ class Upstream:
         if path.endswith(f'/collections/{self.subject}'):
             return httpx.Response(404) if self.status is None else httpx.Response(200,json={
                 'subject_id':self.subject,'subject_type':2,'type':self.status})
+        if path.startswith('/v0/users/-/collections/-/episodes/'):
+            if self.read_failure:
+                return httpx.Response(502)
+            ep = int(path.rsplit('/', 1)[-1])
+            for row in self.episodes:
+                if row['episode']['id'] == ep:
+                    return httpx.Response(200, json=row | {'episode': {'subject_id': self.subject} | row['episode']})
+            return httpx.Response(404)
         if path == '/v0/episodes' or path.endswith('/episodes'):
             if self.read_failure: return httpx.Response(502)
             offset = int(request.url.params.get('offset',0))
@@ -701,11 +709,11 @@ def test_cache_coalesces_parallel_reads_and_background_budget_has_no_old_complet
     assert {r.status_code for r in responses}=={200}
     assert len([r for r in up.requests if r.url.path.endswith('/episodes')])==1
     count=len(up.requests)
-    app.state.collections.watching.refresh_active_locked()
+    app.state.collections.watching.refresh_active()
     assert len(up.requests)==count # completed collections are not polled
     assert action(client,work_id,'rewatch').status_code==200
     count=len(up.requests)
-    app.state.collections.watching.refresh_active_locked()
+    app.state.collections.watching.refresh_active()
     assert len(up.requests)>count and len(up.writes)==1
 
 
@@ -842,3 +850,21 @@ def test_detected_side_effect_survives_json_even_if_chapter_readback_fails(watch
         assert session.get(ProviderState,'bangumi').episode_writes_blocked
     restored.engine.dispose()
     assert len(up.writes)==2 # rewatch, one chapter write; zero corrective write
+
+
+def test_single_episode_uses_two_target_reads_and_preserves_full_scan_age(watching):
+    app, client, work_id, up = watching
+    up.page_size = 1
+    before = chapters(client, work_id).json()
+    up.requests.clear()
+    result = set_chapters(client, work_id, [102], revision=before['episode_revision'])
+    assert result.status_code == 200
+    after = chapters(client, work_id).json()
+    assert [r.method for r in up.requests if r.url.path.endswith('/episodes/102')] == ['GET', 'PUT', 'GET']
+    assert not any(r.url.path.endswith('/episodes') for r in up.requests)
+    assert after['checked_at'] == before['checked_at']
+    assert after['items'][1]['episode_status'] == 'completed'
+    assert after['items'][::2] == before['items'][::2]
+    up.episodes[2]['episode']['subject_id'] = up.subject + 1
+    assert set_chapters(client, work_id, [103]).json()['error']['code'] == 'EPISODE_MISMATCH'
+    assert len(up.writes) == 1

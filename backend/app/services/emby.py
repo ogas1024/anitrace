@@ -78,67 +78,63 @@ class MediaLibrary:
             return None
         if not candidates or not self.collections or not self.settings.bangumi_token:
             return None
-        # Shared Bangumi coordinator and request budget; only official public GETs.
-        if not self.collections.lock.acquire(timeout=max(0, min(5, deadline - time.monotonic()))):
-            raise ApiError(409, 'BUSY', 'Bangumi 正在同步，本批保留待确认。')
-        try:
-            with self.collections.watching.budget(min(15, max(0, deadline - time.monotonic())), 24):
-                bangumi = self.collections.require_provider()
-                subject = bangumi.subject(work.bangumi_subject_id)
-                chapters = None
-                matches = []
-                for proposed in candidates.values():
-                    if time.monotonic() >= deadline:
-                        raise EmbyError('BUDGET_EXCEEDED')
-                    if not proposed['tmdb_id']:
+        # The running media operation pins the provider configuration. Public
+        # metadata reads do not observe or change the user's collection.
+        with self.collections.watching.budget(min(15, max(0, deadline - time.monotonic())), 24):
+            bangumi = self.collections.require_provider()
+            subject = bangumi.subject(work.bangumi_subject_id)
+            chapters = None
+            matches = []
+            for proposed in candidates.values():
+                if time.monotonic() >= deadline:
+                    raise EmbyError('BUDGET_EXCEEDED')
+                if not proposed['tmdb_id']:
+                    continue
+                if inventory is None:
+                    item, tmdb = self.target(provider, libraries, proposed['item_id'], proposed['kind'])
+                else:
+                    item = inventory.rows.get(proposed['item_id'])
+                    identity = inventory.rows.get(item.SeriesId) if item and item.Type == 'Season' else item
+                    tmdb = identity.tmdb if identity else None
+                if item is None or tmdb != proposed['tmdb_id']:
+                    continue
+                # Recheck names against current Bangumi metadata, not stale local search labels.
+                accepted_names = {normalized_name(n) for n in (
+                    (subject.name, subject.name_cn) if item.Type == 'Movie' else search_names(subject)) if n}
+                identity = item if item.Type == 'Movie' else (inventory.rows.get(item.SeriesId) if inventory else provider.item(item.SeriesId, libraries))
+                if target:
+                    parts = target.split('/')
+                    if not identity or identity.tmdb != parts[1] or parts[0] != 'tv' or item.Type != 'Season':
                         continue
-                    if inventory is None:
-                        item, tmdb = self.target(provider, libraries, proposed['item_id'], proposed['kind'])
-                    else:
-                        item = inventory.rows.get(proposed['item_id'])
-                        identity = inventory.rows.get(item.SeriesId) if item and item.Type == 'Season' else item
-                        tmdb = identity.tmdb if identity else None
-                    if item is None or tmdb != proposed['tmdb_id']:
+                    if len(parts) == 4 and item.IndexNumber != int(parts[3]):
                         continue
-                    # Recheck names against current Bangumi metadata, not stale local search labels.
-                    accepted_names = {normalized_name(n) for n in (
-                        (subject.name, subject.name_cn) if item.Type == 'Movie' else search_names(subject)) if n}
-                    identity = item if item.Type == 'Movie' else (inventory.rows.get(item.SeriesId) if inventory else provider.item(item.SeriesId, libraries))
-                    if target:
-                        parts = target.split('/')
-                        if not identity or identity.tmdb != parts[1] or parts[0] != 'tv' or item.Type != 'Season':
-                            continue
-                        if len(parts) == 4 and item.IndexNumber != int(parts[3]):
-                            continue
-                    elif not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
+                elif not identity or not any(normalized_name(n) in accepted_names for n in (identity.Name, identity.OriginalTitle) if n):
+                    continue
+                if item.Type == 'Movie':
+                    if item.actual is not True or subject.platform != '剧场版' or not same_day(subject.date, item.PremiereDate):
                         continue
-                    if item.Type == 'Movie':
-                        if item.actual is not True or subject.platform != '剧场版' or not same_day(subject.date, item.PremiereDate):
-                            continue
-                        bounds = (None, None)
-                    else:
-                        if subject.platform not in {'TV', 'WEB'} or not item.IndexNumber or item.IndexNumber != proposed['season_number']:
-                            continue
-                        if chapters is None:
-                            if inventory is not None and subject.id in inventory.chapter_rows:
-                                chapters = inventory.chapter_rows[subject.id]
-                            else:
-                                chapters = bangumi.episodes(subject.id, collected=False, include_dates=True)
-                                if inventory is not None:
-                                    inventory.chapter_rows[subject.id] = chapters
-                        exact_name = any(normalized_name(n) == normalized_name(title)
-                            for n in (identity.Name, identity.OriginalTitle) if n
-                            for title in (subject.name, subject.name_cn) if title)
-                        regular = [c for c in chapters if c['episode_type'] == 0]
-                        allow_single = exact_name and len(regular) == 1 and same_day(subject.date, regular[0].get('air_date'))
-                        bounds = episode_range(chapters, (inventory or provider).episodes(item.Id),
-                            item.IndexNumber, allow_single=allow_single)
-                        if bounds is None:
-                            continue
-                    matches.append(dict(item_id=item.Id, episode_start=bounds[0], episode_end=bounds[1]))
-                return matches[0] if len(matches) == 1 else None
-        finally:
-            self.collections.lock.release()
+                    bounds = (None, None)
+                else:
+                    if subject.platform not in {'TV', 'WEB'} or not item.IndexNumber or item.IndexNumber != proposed['season_number']:
+                        continue
+                    if chapters is None:
+                        if inventory is not None and subject.id in inventory.chapter_rows:
+                            chapters = inventory.chapter_rows[subject.id]
+                        else:
+                            chapters = bangumi.episodes(subject.id, collected=False, include_dates=True)
+                            if inventory is not None:
+                                inventory.chapter_rows[subject.id] = chapters
+                    exact_name = any(normalized_name(n) == normalized_name(title)
+                        for n in (identity.Name, identity.OriginalTitle) if n
+                        for title in (subject.name, subject.name_cn) if title)
+                    regular = [c for c in chapters if c['episode_type'] == 0]
+                    allow_single = exact_name and len(regular) == 1 and same_day(subject.date, regular[0].get('air_date'))
+                    bounds = episode_range(chapters, (inventory or provider).episodes(item.Id),
+                        item.IndexNumber, allow_single=allow_single)
+                    if bounds is None:
+                        continue
+                matches.append(dict(item_id=item.Id, episode_start=bounds[0], episode_end=bounds[1]))
+            return matches[0] if len(matches) == 1 else None
 
     def finish_preview(self, key, server, items, works):
         # Distinct Bangumi entries must not automatically claim the same movie/range.
