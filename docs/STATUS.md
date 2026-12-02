@@ -1,6 +1,6 @@
 # 当前状态
 
-当前资源标题读取在 Ten0 的上线验收更新于 2026-11-29。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
+条目资源搜索在 Ten0 的上线验收更新于 2026-12-02。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
 
 ## 能力与证据
 
@@ -12,7 +12,7 @@
 | Emby | 「自动关联媒体」按天运行，按 Bangumi 条目分别判定季和分部。生产首次扫描 244 个媒体条目，原有 98 个关系均确认有资源，新增 5 个关联。[上线回验](https://github.com/ogas1024/AniTrace/issues/64#issuecomment-7212431382) | 本轮另有 50 个候选上游不可读、2 个并发忙、2 个分页不一致，保留待下轮重查。两个失败样本随后只读重算能确认具体季。 |
 | TMDB 链接 | 在设置中独立运行「补全 TMDB 链接」，可设置 1–365 天间隔。沿用人工修正和已确认媒体身份，也按 Bangumi ID 查公开映射。生产首轮核对 615 部有效收藏，331 部有链接，284 部待补全。 | 快照随版本更新；官方搜索可选，生产保持关闭。 |
 | 数据 | 现用迁移为 `0011_association_jobs`，沿用 export v2 和 v1 导入。升级前一致性备份做过隔离恢复，上线后核对 SQLite 完整性及外键，v0.6.2 切换前后 926 部作品、121 个媒体关系、66 条观看记录和 7 条资源备注数量一致。 | 异机 restic 恢复未在本次重测。 |
-| 来源 | v0.6.3 支持 DMHY 帖子、蜜柑两域名单集页的标题读取及标签建议。Ten0 的正式容器经媒体代理读取实际样本，DMHY 得到 720p、蜜柑两域名均得到 1080p。[上线回验](https://github.com/ogas1024/AniTrace/pull/73#issuecomment-7256110176)。已保存的来源显示标题和域名，缺标题回退到域名。[资源摘要](https://github.com/ogas1024/AniTrace/issues/16#issuecomment-7079446031) | Nyaa 和其它来源可粘贴标题。资源编辑的[合成浏览器回归](../scripts/verify_dialog_position_browser.js)覆盖桌面和手机尺寸，真实 Safari／iOS 未验。 |
+| 来源 | v0.6.4 可从「当前资源」按条目名直达动漫花园、蜜柑计划搜索。[上线回验](https://github.com/ogas1024/AniTrace/pull/76#issuecomment-7333373525)。v0.6.3 支持 DMHY 帖子、蜜柑两域名单集页的标题读取及标签建议。Ten0 的正式容器经媒体代理读取实际样本，DMHY 得到 720p、蜜柑两域名均得到 1080p。[上线回验](https://github.com/ogas1024/AniTrace/pull/73#issuecomment-7256110176)。已保存的来源显示标题和域名，缺标题回退到域名。[资源摘要](https://github.com/ogas1024/AniTrace/issues/16#issuecomment-7079446031) | Nyaa 和其它来源可粘贴标题。资源编辑的[合成浏览器回归](../scripts/verify_dialog_position_browser.js)覆盖桌面和手机尺寸，真实 Safari／iOS 未验。 |
 
 2026-10-30 的 Emby 扫描和新增关系见[逐项验收](reviews/emby-seasons-2026-10-30.md)。
 
@@ -21,13 +21,13 @@
 | 对象 | 最近核对的事实 |
 |---|---|
 | 共享源码 | [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace) 的 main 经 PR 整合，线上版本固定至发布源码 |
-| GitHub CI 与 main | [资源来源代理 #73](https://github.com/ogas1024/AniTrace/pull/73) 通过 CI 并合并。 |
-| 正式发布 | [v0.6.3](https://github.com/ogas1024/AniTrace/releases/tag/v0.6.3)，源码 `38ce74dec5da3025c7614c9a4dce55b7970125f8`。[双架构容器验收](https://github.com/ogas1024/AniTrace/actions/runs/46263442426) |
-| 正式镜像 | [latest 回读](https://github.com/ogas1024/AniTrace/actions/runs/46264077628)的索引为 `sha256:87466bb28c33186d4ecc038fb0a5ca07cbd8f4c80273acb7cf70357fba141089`。Ten0 通过 Compose 拉取，运行镜像 ID 为 `sha256:863443a56d7dae51f49564b63347793720c50cc3fb9910faec69dddf871e5e4e`。 |
-| 线上 | [正式站](https://anitrace.ogas.host/search)健康检查和搜索返回 200，匿名资源读取返回 401。正式容器使用隔离认证通过两个来源的真实只读检查，切换后生产库完整性和外键检查通过。 |
+| GitHub CI 与 main | [资源搜索 #76](https://github.com/ogas1024/AniTrace/pull/76) 通过 CI 并合并。 |
+| 正式发布 | [v0.6.4](https://github.com/ogas1024/AniTrace/releases/tag/v0.6.4)，源码 `9d36a99982183bf3cd2f3ab5acc9265e7af24573`。[双架构容器验收](https://github.com/ogas1024/AniTrace/actions/runs/46797435399) |
+| 正式镜像 | [latest 回读](https://github.com/ogas1024/AniTrace/actions/runs/46798444520)的索引为 `sha256:04e40ebe60088eccdd716883b691f1cfe425ad556b76ece8090ea424a3e3e984`。Ten0 通过 Compose 拉取，运行镜像 ID 为 `sha256:cfeebb634fc4fbc54bc87f256db7edd32a6f838f405725bfc68957adf1f41f13`。 |
+| 线上 | [正式站](https://anitrace.ogas.host/search)健康检查通过，匿名条目 API 返回 401。正式域提供的前端脚本与容器摘要一致，包含两个站点的搜索入口。 |
 | GitHub Projects | [#64](https://github.com/ogas1024/AniTrace/issues/64#issuecomment-7212431382) 已关闭并回读 Done。 |
 
-生产配置由 Homelab 的 `hosts/ten0/anitrace/` 维护。资源读取经 `media-proxy:8888` 和 Mac Mihomo 出站，Emby 通过同机 `media-net` 连接。保留 `anitrace-rollback:v0.6.2-resource-20261129T124751Z`、原 Compose 和一致性快照 `/data/backups/pre-v063-resource-20261129T125005Z.sqlite3`。快照已在无网络的新镜像中恢复，五张关键业务表逐行一致。
+生产配置由 Homelab 的 `hosts/ten0/anitrace/` 维护。资源读取经 `media-proxy:8888` 和 Mac Mihomo 出站，Emby 通过同机 `media-net` 连接。保留 `anitrace-rollback:v0.6.3-search-20261202T025409Z`、原 Compose 和一致性快照 `/data/backups/pre-v064-search-20261202T025409Z.sqlite3`。快照已在无网络的新镜像中恢复，恢复副本与上线后的生产库均通过完整性和外键检查，五张关键业务表与快照逐行一致。
 
 ## 当前维护工作
 
