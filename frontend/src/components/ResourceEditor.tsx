@@ -51,6 +51,7 @@ export function ResourceEditor({ work, dialogRef }: {
   const savedUrl = work.resource.source_url
   const savedTitle = work.resource.source_title?.trim()
   const domain = savedUrl ? new URL(savedUrl).hostname : null
+  const searchTitle = work.title.trim() || work.original_title.trim()
 
   function close() {
     if (!save.isPending) { cancelInspection(); dialogRef.current?.close() }
@@ -120,7 +121,15 @@ export function ResourceEditor({ work, dialogRef }: {
             </a>
           : <h3>还没有记录来源</h3>}
         {savedUrl && savedTitle && <p className="muted source-domain">{domain}</p>}
-        {!savedUrl && <p className="muted">把选中的版本留在这里，下次就不用重新找。</p>}
+        {searchTitle && <nav className="resource-search" aria-label="搜索条目资源">
+          <span>搜索资源</span>
+          <a href={`https://dmhy.org/topics/list?${new URLSearchParams({keyword: searchTitle})}`} target="_blank" rel="noopener noreferrer">
+            动漫花园<Icon name="external" size={13} />
+          </a>
+          <a href={`https://mikanani.me/Home/Search?${new URLSearchParams({searchstr: searchTitle})}`} target="_blank" rel="noopener noreferrer">
+            蜜柑计划<Icon name="external" size={13} />
+          </a>
+        </nav>}
       </div>
     </div>
     <TagChips tags={work.resource.tags} />
