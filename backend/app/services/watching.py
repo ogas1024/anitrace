@@ -36,11 +36,11 @@ class WatchingActions:
         self.database = collections.database
 
     @contextmanager
-    def budget(self, seconds=30, attempts=24):
+    def budget(self, seconds=30, attempts=24, *, read_timeout=None, operation_id=None):
         provider = self.collections.require_provider()
         if isinstance(provider, Bangumi):
             previous = getattr(provider.budgets, 'current', None)
-            budget = RequestBudget(provider, seconds, attempts)
+            budget = RequestBudget(provider, seconds, attempts, read_timeout=read_timeout, operation_id=operation_id)
             if previous:
                 budget.deadline = min(previous.deadline, budget.deadline)
                 budget.remaining = min(previous.remaining, budget.remaining)
@@ -231,7 +231,12 @@ class WatchingActions:
                     self.idle_except(session, intent.work_id, intent.id)
                     history.revision(session.get(EpisodeSnapshot, intent.work_id),
                         intent.payload['expected_episode_revision'])
-            with self.budget() as deadline:
+            # Five-state changes need at most three reads and one write. Share
+            # a shorter foreground budget without reducing chapter budgets.
+            budget = (self.budget(seconds=12, attempts=10, read_timeout=4, operation_id=intent_id)
+                      if intent.kind == 'watch_action' and intent.payload['action'] == 'set_state'
+                      else self.budget())
+            with budget as deadline:
                 provider, identity, subject_id, remote = self.preflight(intent, deadline)
                 actual = remote.status if remote else None
                 if intent.kind == 'episode_write':
