@@ -3,6 +3,7 @@ import secrets
 import threading
 from uuid import uuid4
 
+import httpx
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 import pytest
@@ -10,10 +11,10 @@ from sqlalchemy import select
 
 from app.cli import initialize_production
 from app.config import Settings
-from app.db.models import CollectionSnapshot, Operation, ProviderState, ResourceNote, Work
+from app.db.models import CollectionSnapshot, Operation, ProviderState, ResourceNote, WatchRecord, Work
 from app.main import create_app
 from app.providers.bangumi import CollectionPage, Identity, ProviderError, RemoteCollection, SearchPage, Subject
-from test_bangumi_provider import collection, slim
+from test_bangumi_provider import collection, make, slim
 
 
 class Fake:
@@ -190,6 +191,75 @@ def test_uncertain_recovery_no_replay_and_original_result_snapshot(app):
     assert put(client, old, key=key).json() == original
     assert client.get(f'/api/v1/operations/{operation_id}').json()['work'] == original['work']
     assert len(fake.writes) == 2
+
+
+@pytest.mark.parametrize('stall,expected', [('first_read', 200), ('preflight', 502), ('readback', 202)])
+def test_collection_foreground_budget_recovers_or_returns_without_replaying(app, caplog, stall, expected):
+    application, client, fake = app
+    fake.rows[101] = collection(101, 3)
+    sync(app)
+    old = work(client)
+    key = str(uuid4())
+    clock = 0.0
+    reads = []
+    writes = []
+    allow_readback = False
+
+    def advance(seconds):
+        nonlocal clock
+        clock += seconds
+
+    def handler(request):
+        if request.url.path == '/v0/me':
+            advance(0.4)
+            return httpx.Response(200, json={'id': 7, 'username': 'fixture'})
+        if request.method == 'PATCH':
+            assert request.content == b'{"type":2}'
+            advance(0.6)
+            writes.append(request)
+            return httpx.Response(204)
+        timeout = request.extensions['timeout']['read']
+        reads.append(timeout)
+        if stall == 'preflight' or (stall == 'first_read' and len(reads) == 1) or (
+                stall == 'readback' and writes and not allow_readback):
+            advance(timeout)
+            raise httpx.ReadTimeout('synthetic stall')
+        advance(0.4)
+        return httpx.Response(200, json=collection(101, 2 if writes else 3))
+
+    service = application.state.collections
+    service.provider = make(handler, clock=lambda: clock, sleep=advance)
+    try:
+        with caplog.at_level('INFO', logger='uvicorn.error'):
+            response = put(client, old, 'completed', key)
+        assert response.status_code == expected
+        assert reads[0] == 4.0
+        assert clock <= 12
+        assert 'transport_error=ReadTimeout' in caplog.text
+        assert 'endpoint=identity method=GET' in caplog.text
+        assert 'synthetic-secret' not in caplog.text
+        assert '/v0/users/fixture/' not in caplog.text
+        if expected == 200:
+            assert clock == pytest.approx(6.05)
+        else:
+            assert clock == pytest.approx(12)
+            assert work(client)['collection']['status'] == 'watching'
+        if expected == 202:
+            allow_readback = True
+            operation_id = response.json()['id']
+            settled = client.post(f'/api/v1/operations/{operation_id}/confirm-collection')
+            assert settled.json()['state'] == 'succeeded'
+            assert settled.json()['work']['collection']['status'] == 'completed'
+        final = put(client, old, 'completed', key)
+        assert final.status_code == (502 if expected == 502 else 200)
+        assert len(writes) == (0 if expected == 502 else 1)
+        with service.database.sessions() as session:
+            records = list(session.scalars(select(WatchRecord).where(
+                WatchRecord.work_id == old['id'], WatchRecord.kind == 'work_completed')))
+        assert len(records) == len(writes)
+    finally:
+        service.provider.close()
+        service.provider = fake
 
 
 def test_definite_rejection_no_retry_and_conservative_existing_404(app):

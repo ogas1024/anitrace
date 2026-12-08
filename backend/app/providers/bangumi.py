@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
+import logging
 import math
 import random
 import re
@@ -18,6 +19,7 @@ from app.api.schemas import CollectionStatus
 
 STATES: dict[int, CollectionStatus] = {1: 'wish', 2: 'completed', 3: 'watching', 4: 'on_hold', 5: 'dropped'}
 TYPES = {value: key for key, value in STATES.items()}
+logger = logging.getLogger('uvicorn.error')
 
 
 class ProviderError(ApiError):
@@ -148,9 +150,11 @@ class EpisodePage(DTO):
 
 
 class RequestBudget:
-    def __init__(self, provider, seconds, attempts):
+    def __init__(self, provider, seconds, attempts, *, read_timeout=None, operation_id=None):
         self.deadline = provider.clock() + seconds
         self.remaining = attempts
+        self.read_timeout = read_timeout
+        self.operation_id = operation_id
 
     def consume(self):
         if self.remaining <= 0:
@@ -185,18 +189,26 @@ class Bangumi:
 
     def _request(self, method, path, *, params=None, body=None, write=False, deadline=None):
         deadline = min(deadline or self.clock() + 15, self.clock() + 15)
+        budget = getattr(self.budgets, 'current', None)
+        if budget is not None:
+            deadline = min(deadline, budget.deadline)
         for attempt in range(1 if write else 3):
-            budget = getattr(self.budgets, 'current', None)
             if budget is not None:
-                deadline = min(deadline, budget.deadline)
                 budget.consume()
             if self.clock() < self.cooldown_until:
                 error = ProviderError(429, 'RATE_LIMITED', 'Bangumi 请求过于频繁，请稍后刷新。')
                 error.retry_after = max(1, math.ceil(self.cooldown_until - self.clock()))
                 raise error
-            remaining = deadline - self.clock()
+            started = self.clock()
+            attempt_deadline = deadline
+            if not write and budget is not None and budget.read_timeout is not None:
+                # Leave room for a fresh connection if a foreground read stalls.
+                attempt_deadline = min(deadline, started + budget.read_timeout)
+            remaining = attempt_deadline - started
             if remaining <= 0:
                 raise ProviderError()
+            status = None
+            transport_error = None
             try:
                 with self.client.stream(method, path, params=params, json=body,
                         timeout=httpx.Timeout(remaining, connect=min(5, remaining))) as response:
@@ -241,17 +253,29 @@ class Bangumi:
                     content = bytearray()
                     for chunk in response.iter_bytes():
                         content.extend(chunk)
-                        if len(content) > 2_000_000 or self.clock() >= deadline:
+                        if len(content) > 2_000_000:
+                            raise ProviderError()
+                        if self.clock() >= attempt_deadline:
+                            if attempt_deadline < deadline:
+                                raise httpx.ReadTimeout('Foreground read exceeded its attempt budget')
                             raise ProviderError()
                     return json.loads(content)
-            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
+                transport_error = type(error).__name__
                 if write:
                     raise ProviderError() from None  # No request was transmitted.
-            except (httpx.HTTPError, OSError):
+            except (httpx.HTTPError, OSError) as error:
+                transport_error = type(error).__name__
                 if write:
                     raise ProviderError(uncertain=True) from None
             except (ValueError, UnicodeError):
                 raise ProviderError(uncertain=write) from None
+            finally:
+                if budget is not None and budget.operation_id:
+                    endpoint = 'identity' if path == '/v0/me' else 'collection'
+                    logger.info('bangumi collection_request operation_id=%s endpoint=%s method=%s attempt=%d '
+                        'http_status=%s transport_error=%s elapsed_ms=%d', budget.operation_id, endpoint, method,
+                        attempt + 1, status, transport_error, (self.clock() - started) * 1000)
             if attempt < 2 and self.clock() + 0.25 * (2 ** attempt) < deadline:
                 self.sleep(0.25 * (2 ** attempt))
             else:
