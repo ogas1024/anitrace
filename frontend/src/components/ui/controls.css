@@ -92,7 +92,7 @@ a.button:active { transform: scale(.96); }
 @media (max-width: 760px) {
   .mobile-nav { left: 14px; right: 14px; bottom: max(10px, env(safe-area-inset-bottom)); padding: 7px; border: 1px solid var(--line); border-radius: 30px; background: color-mix(in srgb, var(--panel) 76%, transparent); box-shadow: 0 6px 30px #0002, inset 0 1px 0 #ffffff08; backdrop-filter: blur(32px) saturate(1.25); }
   .mobile-nav a { flex: 1; min-width: 0; min-height: 52px; gap: 5px; }
-  .search-fab { bottom: calc(94px + env(safe-area-inset-bottom)); }
+  .search-fab { bottom: max(calc(94px + env(safe-area-inset-bottom)), calc(var(--search-viewport-inset, 0px) + 12px)); }
   .library-tools { gap: 4px; }
   .library-tools .ui-select-quiet > svg { display: none; }
   .resource-dialog { width: 100%; max-height: calc(100dvh - 16px); margin: auto 0 0; padding: 28px 22px max(26px, env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; transform: translateY(36px); }
