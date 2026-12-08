@@ -1,0 +1,12 @@
+{
+  "tag": "v0.6.6",
+  "base_tag": "v0.6.5",
+  "change_type": "fix",
+  "version_reason": "修复手机软键盘遮住搜索输入栏的问题，沿用现有 API、配置和资料格式，升 patch。",
+  "database_revision": "0011_association_jobs",
+  "export_format": 2,
+  "data_change": "none",
+  "notes": ".github/releases/v0.6.6.md",
+  "migration": "沿用 0011 与导出 v2，无需额外配置。",
+  "rollback": "保留一致性备份、Compose 配置与 v0.6.5 镜像。原镜像可读取现有资料。"
+}
