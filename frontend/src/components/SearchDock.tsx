@@ -1,7 +1,7 @@
 import { Input } from './ui/Input'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon } from './Icon'
 import { searchPath } from './libraryPresentation'
@@ -16,25 +16,41 @@ export function SearchDock() {
   const [open, setOpen] = useState(false)
   const headerInput = useRef<HTMLInputElement>(null)
   const mobileInput = useRef<HTMLInputElement>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
   const expanded = open || searching
 
   useEffect(() => { setDraft(q) }, [q])
   useEffect(() => { if (!searching) setOpen(false) }, [searching])
   useEffect(() => {
-    if (open && !searching) mobileInput.current?.focus()
-  }, [open, searching])
-  useEffect(() => {
-    if (!searching || q) return
-    const mobile = window.matchMedia('(max-width: 760px)').matches
-    ;(mobile ? mobileInput : headerInput).current?.focus()
+    if (searching && !q && !window.matchMedia('(max-width: 760px)').matches) headerInput.current?.focus()
   }, [searching, q])
+  useLayoutEffect(() => {
+    const dock = dockRef.current
+    const viewport = window.visualViewport
+    if (!expanded || !dock || !viewport) return
+
+    const syncViewport = () => {
+      // The keyboard can shrink and pan the visual viewport without resizing the fixed layout.
+      const inset = viewport.scale === 1
+        ? Math.max(0, document.documentElement.clientHeight - viewport.height - viewport.offsetTop)
+        : 0
+      dock.style.setProperty('--search-viewport-inset', `${inset}px`)
+    }
+    syncViewport()
+    viewport.addEventListener('resize', syncViewport)
+    viewport.addEventListener('scroll', syncViewport)
+    return () => {
+      viewport.removeEventListener('resize', syncViewport)
+      viewport.removeEventListener('scroll', syncViewport)
+      dock.style.removeProperty('--search-viewport-inset')
+    }
+  }, [expanded])
   useEffect(() => {
     if (!expanded || searching) return
     function onPointer(event: PointerEvent) {
       const target = event.target
       if (!(target instanceof Node)) return
-      const fab = document.querySelector('.search-fab')
-      if (fab && !fab.contains(target)) setOpen(false)
+      if (!dockRef.current?.contains(target)) setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     return () => document.removeEventListener('pointerdown', onPointer)
@@ -48,17 +64,22 @@ export function SearchDock() {
       if (target.closest('input, textarea, select') || target.isContentEditable) return
       event.preventDefault()
       const mobile = window.matchMedia('(max-width: 760px)').matches
-      if (mobile) {
-        setOpen(true)
-        queueMicrotask(() => mobileInput.current?.focus())
-      } else headerInput.current?.focus()
+      if (mobile) openMobileSearch()
+      else headerInput.current?.focus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  function openMobileSearch() {
+    // Remove inert before focusing, within the tap that can open the native keyboard.
+    flushSync(() => setOpen(true))
+    mobileInput.current?.focus({preventScroll: true})
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
+    mobileInput.current?.blur()
     navigate(searchPath(draft))
   }
 
@@ -77,9 +98,9 @@ export function SearchDock() {
         onChange={event => setDraft(event.target.value)} onKeyDown={onEscape} />
       <button type="submit" className="sr-only">搜索</button>
     </form>
-    {createPortal(<div className={`search-fab ${expanded ? 'is-open' : ''} ${searching ? 'is-active' : ''}`}>
+    {createPortal(<div ref={dockRef} className={`search-fab ${expanded ? 'is-open' : ''} ${searching ? 'is-active' : ''}`}>
       <button type="button" className="search-fab-toggle" aria-label="搜索作品" aria-expanded={expanded}
-        tabIndex={expanded ? -1 : 0} onClick={() => setOpen(true)}>
+        tabIndex={expanded ? -1 : 0} onClick={openMobileSearch}>
         <Icon name="search" size={22} />
       </button>
       <form className="search-fab-form" role="search" onSubmit={submit} aria-hidden={!expanded} inert={!expanded || undefined}>
