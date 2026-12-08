@@ -1,13 +1,13 @@
 # 当前状态
 
-条目资源搜索在 Ten0 的上线验收更新于 2026-12-02。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
+收藏状态切换的超时优化已于 2026-12-08 在 Ten0 上线。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
 
 ## 能力与证据
 
 | 范围 | 已有证据 | 仍未证明／启用 |
 |---|---|---|
 | 设置 | v0.5.4 可验证并保存、替换或关闭 Bangumi 代理。已有令牌可留空沿用，验证失败保留旧连接与草稿。[代理验收](https://github.com/ogas1024/AniTrace/issues/61#issuecomment-7161659294)。桌面大纲与手机目录分区显示；每个服务集中展示连接、刷新与配置，分区切换保留草稿。[界面约定](reference/ui.md#8-共享控件与图标2026-10-27) · [上线验收](https://github.com/ogas1024/AniTrace/issues/15#issuecomment-7101955116) | 交互在合成账号的 Chromium 中验证；未做真机 Safari 验收或更换生产凭据 |
-| Bangumi 前端 | v0.4.0 支持站点评分、收藏更新、名称升降序。已在生产库核对三个主分类各六种排序，612 条有效收藏均有更新时间。[排序验收](https://github.com/ogas1024/AniTrace/issues/10#issuecomment-7079446616)。v0.6.2 支持在全量扫描读取分页时加入想看和切换状态。搜索卡片在收到确认回执后更新，未决可只读核对。合成手机测试中收到回执后 27 毫秒显示新状态。[并发和浏览器验收](https://github.com/ogas1024/AniTrace/pull/70) | 手机尺寸触屏 Chrome 使用合成服务验证，尚无新版真实账号从点击到确认的计时 |
+| Bangumi 前端 | v0.4.0 支持站点评分、收藏更新、名称升降序。已在生产库核对三个主分类各六种排序，612 条有效收藏均有更新时间。[排序验收](https://github.com/ogas1024/AniTrace/issues/10#issuecomment-7079446616)。v0.6.2 支持在全量扫描读取分页时加入想看和切换状态。搜索卡片在收到确认回执后更新，未决可只读核对。合成手机测试中收到回执后 27 毫秒显示新状态。[并发和浏览器验收](https://github.com/ogas1024/AniTrace/pull/70)ãv0.6.5 给五态修改分配 12 秒上游预算，单次只读尝试最多 4 秒，增加按操作记录的上游耗时。合成超时场景覆盖零写失败与写后未决只读确认。[收藏超时修复](https://github.com/ogas1024/AniTrace/pull/79) | 手机尺寸触屏 Chrome 使用合成服务验证，尚无新版真实账号从点击到确认的计时 |
 | 观看记录 | 页面补录、重看、集记录、两层时间线、v2 导出恢复；[H06](reviews/h06-core-acceptance-2026-10-28.md)；无 Emby 也完整可用。集操作轻量浮层、执行反馈与成功收起已有[本地合成浏览器回归](../scripts/verify_episode_feedback_browser.js)；“看到这里”将漏记集统一记为所选时间，保留已有明确日期，见[批量时间回归](../scripts/verify_cumulative_time_browser.js) | v0.6.2 新鲜快照优先核对单集。Ten0 用已有连接实测真实目标集 GET 为 449 毫秒（单次）；真实账号写入耗时与可选播放器通知 W16 未验 |
 | Emby | 「自动关联媒体」按天运行，按 Bangumi 条目分别判定季和分部。生产首次扫描 244 个媒体条目，原有 98 个关系均确认有资源，新增 5 个关联。[上线回验](https://github.com/ogas1024/AniTrace/issues/64#issuecomment-7212431382) | 本轮另有 50 个候选上游不可读、2 个并发忙、2 个分页不一致，保留待下轮重查。两个失败样本随后只读重算能确认具体季。 |
 | TMDB 链接 | 在设置中独立运行「补全 TMDB 链接」，可设置 1–365 天间隔。沿用人工修正和已确认媒体身份，也按 Bangumi ID 查公开映射。生产首轮核对 615 部有效收藏，331 部有链接，284 部待补全。 | 快照随版本更新；官方搜索可选，生产保持关闭。 |
@@ -21,13 +21,13 @@
 | 对象 | 最近核对的事实 |
 |---|---|
 | 共享源码 | [ogas1024/AniTrace](https://github.com/ogas1024/AniTrace) 的 main 经 PR 整合，线上版本固定至发布源码 |
-| GitHub CI 与 main | [资源搜索 #76](https://github.com/ogas1024/AniTrace/pull/76) 通过 CI 并合并。 |
-| 正式发布 | [v0.6.4](https://github.com/ogas1024/AniTrace/releases/tag/v0.6.4)，源码 `9d36a99982183bf3cd2f3ab5acc9265e7af24573`。[双架构容器验收](https://github.com/ogas1024/AniTrace/actions/runs/46797435399) |
-| 正式镜像 | [latest 回读](https://github.com/ogas1024/AniTrace/actions/runs/46798444520)的索引为 `sha256:04e40ebe60088eccdd716883b691f1cfe425ad556b76ece8090ea424a3e3e984`。Ten0 通过 Compose 拉取，运行镜像 ID 为 `sha256:cfeebb634fc4fbc54bc87f256db7edd32a6f838f405725bfc68957adf1f41f13`。 |
-| 线上 | [正式站](https://anitrace.ogas.host/search)健康检查通过，匿名条目 API 返回 401。正式域提供的前端脚本与容器摘要一致，包含两个站点的搜索入口。 |
+| GitHub CI 与 main | [收藏状态超时修复 #79](https://github.com/ogas1024/AniTrace/pull/79) 通过 CI 并合并。 |
+| 正式发布 | [v0.6.5](https://github.com/ogas1024/AniTrace/releases/tag/v0.6.5)，源码 `8cb0a0551fb839c59bb2ea6f7b3f22a78b6c5568`。[双架构容器验收](https://github.com/ogas1024/AniTrace/actions/runs/47975446739) |
+| 正式镜像 | [latest 回读](https://github.com/ogas1024/AniTrace/actions/runs/47976517452)的索引为 `sha256:6c22cc59b3174c4b03112b4b7f65cc491a1ca86eaa5b2bb66ece44b09f477155`。Ten0 运行镜像 ID 为 `sha256:45d8d34b14a0442885bcc464d0c704a60900a50fd12a63cd59c18227aa872d35`。 |
+| 线上 | [正式站](https://anitrace.ogas.host/search)健康检查通过，匿名收藏 API 返回 401。新版容器经已配置代理实际读回一个已完成条目，身份 GET 667 毫秒、收藏 GET 360 毫秒，均为单次只读。线上切换未执行真实收藏写入。 |
 | GitHub Projects | [#64](https://github.com/ogas1024/AniTrace/issues/64#issuecomment-7212431382) 已关闭并回读 Done。 |
 
-生产配置由 Homelab 的 `hosts/ten0/anitrace/` 维护。资源读取经 `media-proxy:8888` 和 Mac Mihomo 出站，Emby 通过同机 `media-net` 连接。保留 `anitrace-rollback:v0.6.3-search-20261202T025409Z`、原 Compose 和一致性快照 `/data/backups/pre-v064-search-20261202T025409Z.sqlite3`。快照已在无网络的新镜像中恢复，恢复副本与上线后的生产库均通过完整性和外键检查，五张关键业务表与快照逐行一致。
+生产配置由 Homelab 的 `hosts/ten0/anitrace/` 维护。资源读取经 `media-proxy:8888` 和 Mac Mihomo 出站，Emby 通过同机 `media-net` 连接。保留 `anitrace-rollback:v0.6.4-collection-20261208T031819Z`、原 Compose 和一致性快照 `/data/backups/pre-v065-collection-20261208T031819Z.sqlite3`。新版镜像在无网络环境完成恢复，六张业务表与快照逐行一致。切换后生产库通过完整性和外键检查，复核了已有观看与来源记录。
 
 ## 当前维护工作
 
