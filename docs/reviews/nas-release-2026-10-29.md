@@ -1,16 +1,16 @@
 # v0.2.0 NAS 发布与上线回验
 
-2026-10-29，用户授权“跑通整个流程，并确立工作流”；跟踪 [#27](https://github.com/ogas1024/AniTrace/issues/27)。原运行 c17bba4，当前运行 **v0.2.0 / 07e44af0fda9d52747353b8983bdf6a3520b6ea2**。当前 Agent 自审，没有独立审查。[部署机器回执](nas-v0.2.0-deployment-2026-10-29.json)保留运行身份与检查结果。
+2026-10-29，用户授权“跑通整个流程，并确立工作流”；跟踪 [#27](https://github.com/ogas1024/anitrace/issues/27)。原运行 c17bba4，当前运行 **v0.2.0 / 07e44af0fda9d52747353b8983bdf6a3520b6ea2**。当前 Agent 自审，没有独立审查。[部署机器回执](nas-v0.2.0-deployment-2026-10-29.json)保留运行身份与检查结果。
 
 ## 源码、发布与镜像
 
-[PR #28](https://github.com/ogas1024/AniTrace/pull/28) 确立默认按批次上线与版本输入，当前 CI 通过后合并。发布[40865885410](https://github.com/ogas1024/AniTrace/actions/runs/40865885410) 源检查、两种原生架构、各自推送后同摘要容器验收及 manifest 均通过，[v0.2.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.2.0) 已正式发布；原 v0.1.0 草稿保留。
+[PR #28](https://github.com/ogas1024/anitrace/pull/28) 确立默认按批次上线与版本输入，当前 CI 通过后合并。发布[40865885410](https://github.com/ogas1024/anitrace/actions/runs/40865885410) 源检查、两种原生架构、各自推送后同摘要容器验收及 manifest 均通过，[v0.2.0](https://github.com/ogas1024/anitrace/releases/tag/v0.2.0) 已正式发布；原 v0.1.0 草稿保留。
 
 - 总摘要：`sha256:8f88634b1eb0d9ec45d022577989bbd585385d40e5c4e006bbb1ca4f5ef671ff`。
 - amd64 已验摘要：`sha256:055b085b3e64fb5eb069ce1743369f82136d40a92c862bfe0283f4b4c0e86d7f`。
 - NAS 实际 image ID：`sha256:b9077e5ee520ca744888d9c94a65b97a870ec4120095fc290635e92bbf68827a`，源码、版本、架构逐值核对一致；Compose 固定该 ID、pull_policy never。
 
-本机 gh 登录缺 read:packages，Docker 登录成功仍无法拉取。通过 [PR #29](https://github.com/ogas1024/AniTrace/pull/29) 补足受控转运；校验器及维护测试16项通过，PR当前CI通过合并。[转运40868104921](https://github.com/ogas1024/AniTrace/actions/runs/40868104921) 使用仓库内最小读取权限，将上述既有精确镜像导出为三天私有artifact，没有重建或向NAS供应registry凭据。包 SHA-256 `6c54c1d8fdc5bab5ab326f44709ca17beeb223b4c161baabfcbbbbec04443213`，下载校验及NAS加载后image ID一致。
+本机 gh 登录缺 read:packages，Docker 登录成功仍无法拉取。通过 [PR #29](https://github.com/ogas1024/anitrace/pull/29) 补足受控转运；校验器及维护测试16项通过，PR当前CI通过合并。[转运40868104921](https://github.com/ogas1024/anitrace/actions/runs/40868104921) 使用仓库内最小读取权限，将上述既有精确镜像导出为三天私有artifact，没有重建或向NAS供应registry凭据。包 SHA-256 `6c54c1d8fdc5bab5ab326f44709ca17beeb223b4c161baabfcbbbbec04443213`，下载校验及NAS加载后image ID一致。
 
 ## 资料保留、演练与切换
 

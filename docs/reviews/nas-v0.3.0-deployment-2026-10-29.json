@@ -1,9 +1,9 @@
 {
   "version": "0.3.0",
   "source_revision": "efa52a33ee58590b02cc8f474dbdf9cc8b6552ea",
-  "release": "https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0",
-  "build_run": "https://github.com/ogas1024/AniTrace/actions/runs/40878085769",
-  "transfer_run": "https://github.com/ogas1024/AniTrace/actions/runs/40879879019",
+  "release": "https://github.com/ogas1024/anitrace/releases/tag/v0.3.0",
+  "build_run": "https://github.com/ogas1024/anitrace/actions/runs/40878085769",
+  "transfer_run": "https://github.com/ogas1024/anitrace/actions/runs/40879879019",
   "manifest_digest": "sha256:d41bf37faeb47f5690125a4cb25b09f73a345db8a5a4c4f8fae291ee6b5a8f62",
   "image": "ghcr.io/ogas1024/anitrace@sha256:27a56e3305dd6232b4b5d1a5be7bc421803a46c3732015ccc9e9c84b2ff3786f",
   "image_id": "sha256:68fe1c96b27bb80e26d4b62984da9d80ddd6c553865c34a1cf109512f8df0c5d",

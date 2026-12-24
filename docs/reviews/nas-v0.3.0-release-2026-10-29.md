@@ -1,10 +1,10 @@
 # v0.3.0 NAS 上线与完整自动关联回验
 
-2026-10-29，纠正用户指出的收藏驱动与手动分批问题；[#9](https://github.com/ogas1024/AniTrace/issues/9)。[PR #31](https://github.com/ogas1024/AniTrace/pull/31) 已通过当前提交 CI 并合入；[实现与规模验收](emby-library-linking-2026-10-29.md)、[部署机器回执](nas-v0.3.0-deployment-2026-10-29.json) 分别保留离线、临时真实副本和生产证据。当前 Agent 自审，无独立审查。
+2026-10-29，纠正用户指出的收藏驱动与手动分批问题；[#9](https://github.com/ogas1024/anitrace/issues/9)。[PR #31](https://github.com/ogas1024/anitrace/pull/31) 已通过当前提交 CI 并合入；[实现与规模验收](emby-library-linking-2026-10-29.md)、[部署机器回执](nas-v0.3.0-deployment-2026-10-29.json) 分别保留离线、临时真实副本和生产证据。当前 Agent 自审，无独立审查。
 
 ## 发布与切换
 
-[v0.3.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0)，实际运行源码 `efa52a33ee58590b02cc8f474dbdf9cc8b6552ea`。[发布40878085769](https://github.com/ogas1024/AniTrace/actions/runs/40878085769) 源码、双原生架构及各自同摘要容器验收全部通过；[转运40879879019](https://github.com/ogas1024/AniTrace/actions/runs/40879879019) 只导出既有已验 amd64 镜像，无重新构建。
+[v0.3.0](https://github.com/ogas1024/anitrace/releases/tag/v0.3.0)，实际运行源码 `efa52a33ee58590b02cc8f474dbdf9cc8b6552ea`。[发布40878085769](https://github.com/ogas1024/anitrace/actions/runs/40878085769) 源码、双原生架构及各自同摘要容器验收全部通过；[转运40879879019](https://github.com/ogas1024/anitrace/actions/runs/40879879019) 只导出既有已验 amd64 镜像，无重新构建。
 
 - 总摘要 `sha256:d41bf37faeb47f5690125a4cb25b09f73a345db8a5a4c4f8fae291ee6b5a8f62`。
 - 已验 amd64 摘要 `sha256:27a56e3305dd6232b4b5d1a5be7bc421803a46c3732015ccc9e9c84b2ff3786f`。

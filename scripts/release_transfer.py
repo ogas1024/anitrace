@@ -10,7 +10,10 @@ def select_image(manifest, repository, tag, platform):
     require(TAG.fullmatch(tag) is not None, 'Invalid release tag')
     require(platform in PLATFORMS, 'Invalid platform')
     image = 'ghcr.io/' + repository.lower()
-    require(manifest.get('tag') == tag and manifest.get('repository') == repository, 'Release identity mismatch')
+    # Published manifests retain the repository spelling used at release time.
+    source = manifest.get('repository')
+    require(manifest.get('tag') == tag and isinstance(source, str) and source.isascii()
+            and source.lower() == repository.lower(), 'Release identity mismatch')
     require(manifest.get('image') == image, 'Unexpected image repository')
     revision = manifest.get('source_revision', '')
     require(REVISION.fullmatch(revision) is not None, 'Invalid source revision')

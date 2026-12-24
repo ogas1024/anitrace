@@ -18,7 +18,7 @@ RUN --mount=type=cache,id=anitrace-uv,target=/root/.cache/uv uv sync --locked --
 FROM python:3.13.12-slim-bookworm@sha256:a58daefb915e1e03ad48f3ca4df8832065412c5c35cacb9d39f4229184de12b6 AS runtime
 ARG VERSION=0.1.0
 ARG REVISION=unknown
-ARG SOURCE=https://github.com/ogas1024/AniTrace
+ARG SOURCE=https://github.com/ogas1024/anitrace
 LABEL org.opencontainers.image.title="AniTrace" org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.revision="${REVISION}" org.opencontainers.image.source="${SOURCE}"
 ENV PATH="/app/backend/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \

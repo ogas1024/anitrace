@@ -29,11 +29,11 @@
 
 ## 版本与交付
 
-核对最近正式Release为v0.3.0；本批补齐已承诺能力，API/数据库/export兼容，用patch v0.3.1。发布输入记录base_tag/change_type/version_reason，脚本验证增量、最近输入及理由；已发布版本和镜像不改写。[PR #33](https://github.com/ogas1024/AniTrace/pull/33)当前CI通过并合入49f277b；[v0.3.1](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.1)已部署NAS并完成生产回验，见下节。
+核对最近正式Release为v0.3.0；本批补齐已承诺能力，API/数据库/export兼容，用patch v0.3.1。发布输入记录base_tag/change_type/version_reason，脚本验证增量、最近输入及理由；已发布版本和镜像不改写。[PR #33](https://github.com/ogas1024/anitrace/pull/33)当前CI通过并合入49f277b；[v0.3.1](https://github.com/ogas1024/anitrace/releases/tag/v0.3.1)已部署NAS并完成生产回验，见下节。
 
 ## 实际生产回验
 
-[部署机器回执](nas-v0.3.1-deployment-2026-10-30.json)。发布[40981920283](https://github.com/ogas1024/AniTrace/actions/runs/40981920283)源码、双架构原生构建及同摘要容器验收全部成功；转运[40982588870](https://github.com/ogas1024/AniTrace/actions/runs/40982588870)只导出同一已验amd64产物。NAS实际运行0.3.1/49f277b，image ID `sha256:16631be2ead4595faada242f5925385b254c9c137641579fb3acbfcdd0937ca8`；原平台摘要、总摘要与包SHA见回执，无本地重新构建。
+[部署机器回执](nas-v0.3.1-deployment-2026-10-30.json)。发布[40981920283](https://github.com/ogas1024/anitrace/actions/runs/40981920283)源码、双架构原生构建及同摘要容器验收全部成功；转运[40982588870](https://github.com/ogas1024/anitrace/actions/runs/40982588870)只导出同一已验amd64产物。NAS实际运行0.3.1/49f277b，image ID `sha256:16631be2ead4595faada242f5925385b254c9c137641579fb3acbfcdd0937ca8`；原平台摘要、总摘要与包SHA见回执，无本地重新构建。
 
 Homelab隔离分支release/anitrace-031签名提交2ad8a52/6e991ac，主目录已有改动未动，配置受管回读一致，仅更新镜像/UA。预备备份在精确新镜像内无网络恢复：642作品/90绑定、全部导出资料相等、完整性与外键通过，恢复session撤销。停旧实例后创建最终备份 `data/backups/pre-031-final-20261030.sqlite3`及manifest，SHA-256 `95ea0b4f0a33f7576f91ea14cb35e5825c97f337095845237ac94c8cdf6cacf8`，旧配置恢复点 `.deploy-backup/20261030-085647`，旧v0.3.0镜像保留。00:57:00 UTC正式切换，数据库仍0008/export v2；同结构回退优先切旧镜像保留现用库，不用旧备份覆盖新增资料。
 

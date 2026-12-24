@@ -82,7 +82,7 @@
 
 Ten0 通常由 Compose 直接拉取 GHCR 的 `latest`。若 Ten0 无法读取私有包，在有仓库访问权限的发布机上运行 **Export tested release image** 工作流。Ten0 使用 amd64，命令为 `gh workflow run transfer.yml --ref main -f tag=vX.Y.Z -f arch=amd64`。
 
-该流程只下载既有 Release manifest，严格核对仓库、版本、两架构通过回执与源码一致，按平台摘要拉取；检查镜像源码／版本／架构标签后导出，不重建。权限仅为仓库 contents/read 与 packages/read，不持有生产秘密。生成私有 artifact `release-image-amd64`，含压缩镜像和 image ID／源码／原摘要／tar SHA-256 回执，三天后过期；长期依据仍是 Release manifest。
+该流程只下载既有 Release manifest，核对 GitHub 仓库全名（忽略大小写，兼容改名前的清单），严格核对版本、两架构通过回执与源码一致，按平台摘要拉取；检查镜像源码／版本／架构标签后导出，不重建。权限仅为仓库 contents/read 与 packages/read，不持有生产秘密。生成私有 artifact `release-image-amd64`，含压缩镜像和 image ID／源码／原摘要／tar SHA-256 回执，三天后过期；长期依据仍是 Release manifest。
 
 下载后按 `transfer-receipt.json` 校验压缩包 SHA-256，将同一包传至 Ten0 并用 `sudo docker load -i image.tar.gz` 加载。核对 image ID、源码版本和架构与回执一致后，为该镜像打上现有 Compose 使用的 `ghcr.io/ogas1024/anitrace:latest` 标签。按下节完成备份，在服务目录用 `sudo docker compose up -d --pull never --wait` 启动，记录运行 image ID 与原平台摘要。相同已验版本可重复导出，不能覆盖 Release 版本或绕过备份、隔离演练与线上回验。
 

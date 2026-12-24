@@ -21,6 +21,6 @@
   "installed_code_real_readonly_autolink": "passed",
   "external_business_writes_by_acceptance": 0,
   "public_dns_or_credentials_changed": false,
-  "build_run": "https://github.com/ogas1024/AniTrace/actions/runs/40865885410",
-  "transfer_run": "https://github.com/ogas1024/AniTrace/actions/runs/40868104921"
+  "build_run": "https://github.com/ogas1024/anitrace/actions/runs/40865885410",
+  "transfer_run": "https://github.com/ogas1024/anitrace/actions/runs/40868104921"
 }

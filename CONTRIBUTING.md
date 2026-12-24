@@ -6,7 +6,7 @@
 
 可以先记录、隔一段时间批量整理，再根据 AI 订阅额度选择实施。整理包括提炼、合并／拆分与编排建议，是独立工作，不要求当场开发。具体做法见 [从原话到可实施的 Issue](docs/maintainers/github.md#从原话到可实施的-issue)。
 
-1. **收下反馈**：一句原话即可保存到 [Issue](https://github.com/ogas1024/AniTrace/issues/new/choose)。保留原意，观察与猜测分开；记录不自动开发。
+1. **收下反馈**：一句原话即可保存到 [Issue](https://github.com/ogas1024/anitrace/issues/new/choose)。保留原意，观察与猜测分开；记录不自动开发。
 2. **整理与选择**：Agent 按需把反馈整理成目标、建议验收、范围／依赖和工作大小；同步到 GitHub 时，将已可选择的 Issue 放 Ready，回读确认。用户再决定这次做哪项或哪一组。推荐顺序和 Ready 都不构成开工授权。
 3. **实现闭环**：开工先核对当前版本、代码和选定范围，将已选 Issue 放 Doing 并回读，再实现必要的 UI、API、持久化、测试与契约。小修复无需先建 Issue 或等计划审批；复杂重构才写[工作计划](docs/maintainers/templates/work-plan.md)。
 4. **验证与自审**：按[风险选择检查](docs/maintainers/verification.md)，看实际输出和 UI。通过后签名提交；说明证据、数据影响和限制。

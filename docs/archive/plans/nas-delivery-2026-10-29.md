@@ -2,7 +2,7 @@
 
 ## 目标与授权
 
-用户明确要求跑通整个发布／部署／回验流程并确立工作流；跟踪 [#27](https://github.com/ogas1024/AniTrace/issues/27)，上线完成前 Doing。基线 f5482cc，NAS c17bba4、0008，当前源码与新版本无结构迁移。范围为当前 main 已选功能，不扩展 Ready 队列、DNS、秘密轮换或真实外部业务写入。
+用户明确要求跑通整个发布／部署／回验流程并确立工作流；跟踪 [#27](https://github.com/ogas1024/anitrace/issues/27)，上线完成前 Doing。基线 f5482cc，NAS c17bba4、0008，当前源码与新版本无结构迁移。范围为当前 main 已选功能，不扩展 Ready 队列、DNS、秘密轮换或真实外部业务写入。
 
 ## 执行
 
