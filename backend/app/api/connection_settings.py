@@ -110,7 +110,7 @@ async def save(request, raw, kind, candidate, probe, changes):
 @router.put("/bangumi/credentials", response_model=VerifiedConnection, operation_id="configureBangumi")
 async def configure_bangumi(value: BangumiInput, raw: Annotated[str, Depends(require_browser_session)], request: Request):
     settings = request.app.state.settings
-    ua = settings.bangumi_user_agent or "ogas/AniTrace (https://github.com/ogas1024/AniTrace)"
+    ua = settings.bangumi_user_agent or "ogas/AniTrace (https://github.com/ogas1024/anitrace)"
     if not validate_ua(ua):
         raise ApiError(422, "INVALID_UA", "部署中的 Bangumi User-Agent 格式不正确。")
     token = value.token or settings.bangumi_token

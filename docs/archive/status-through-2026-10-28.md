@@ -6,9 +6,9 @@
 
 - 用户要求建立适合个人长期维护、频繁更新、手机反馈的 GitHub 示范仓库，并选择私有仓库与私有镜像。本轮不更改现用服务、真实 Bangumi／Emby 数据或 Homelab。
 - 已实现一段原话即可提交的 Issue 表单、Inbox 标签工作流、分组 Dependabot、共享源码 CI、双架构候选镜像的实际验收与 draft release 工作流；版本／迁移／导出／恢复计划绑定 commit 和 digest，发布不自动部署。详细流程见 [24](../maintainers/github.md)，证据见[本轮验收](../reviews/github-maintenance-2026-10-28.md)。
-- 本地后端 471、前端 53、build、CI／发布／文档边界 8 项、actionlint、ShellCheck、文档／Schema 与 arm64 合成容器／恢复通过；私有远端已创建并上传、标签与 Dependabot 设置已应用，手机入口反馈 [#1](https://github.com/ogas1024/AniTrace/issues/1) 的纯 Inbox 工作流实际通过。[PR #4](https://github.com/ogas1024/AniTrace/pull/4) 全量云端 CI 成功并合并；main 规则集已启用，要求 PR／实际 CI，禁止强推／删除，审批人数 0。
+- 本地后端 471、前端 53、build、CI／发布／文档边界 8 项、actionlint、ShellCheck、文档／Schema 与 arm64 合成容器／恢复通过；私有远端已创建并上传、标签与 Dependabot 设置已应用，手机入口反馈 [#1](https://github.com/ogas1024/anitrace/issues/1) 的纯 Inbox 工作流实际通过。[PR #4](https://github.com/ogas1024/anitrace/pull/4) 全量云端 CI 成功并合并；main 规则集已启用，要求 PR／实际 CI，禁止强推／删除，审批人数 0。
 - 当前 GitHub 登录缺少 Projects 权限，未自动扩大凭据范围；看板待具备权限后配置。桌面连接插件在新仓库刚建立时返回 404，稍后已完成仓库／Issue 读取和正文更新；手机聊天链路仍未验收。使用 Issues 阶段标签不受影响。
-- 首个 [v0.1.0 发布流程](https://github.com/ogas1024/AniTrace/actions/runs/40662169243) 全部通过：源码检查、amd64／arm64 原生镜像的精确摘要容器验收、合并 manifest 和草稿 Release。私有镜像 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`；空凭据匿名拉取实测拒绝。绑定源码 `e3974a7`、数据库 0008／export v2；仅准备 [GitHub draft](https://github.com/ogas1024/AniTrace/releases)，没有发布为正式 Release 或更新现用服务。
+- 首个 [v0.1.0 发布流程](https://github.com/ogas1024/anitrace/actions/runs/40662169243) 全部通过：源码检查、amd64／arm64 原生镜像的精确摘要容器验收、合并 manifest 和草稿 Release。私有镜像 `ghcr.io/ogas1024/anitrace@sha256:3f571e6771745053de1dc9e9fa31b0bd52505533f3fe7ec52d661bf9e7d56748`；空凭据匿名拉取实测拒绝。绑定源码 `e3974a7`、数据库 0008／export v2；仅准备 [GitHub draft](https://github.com/ogas1024/anitrace/releases)，没有发布为正式 Release 或更新现用服务。
 
 新增范围：[观看记录与时间线](../product/watching-history.md) 的 H00 开发准备已于 2026-10-27 完成，见[准备记录](../reviews/h00-history-preparation-2026-10-27.md)；H01 历史后端、迁移与 v2 导出恢复已完成本地验收，见[自审](../reviews/h01-history-foundation-2026-10-27.md)；H02 章节快照／写回、观看动作与只读恢复已完成后端本地验收，见[自审](../reviews/h02-watching-actions-2026-10-27.md)；H03 页面与两层时间线已完成本地验收，见[自审](../reviews/h03-history-ui-2026-10-27.md)；H04 本地基线预览／应用与导出恢复也已完成，见[自审](../reviews/h04-bangumi-baseline-2026-10-27.md)；H05 已完成本地实现与合成验收，见[接入边界](../reference/emby-watching.md)；H06 核心 W 矩阵与可选辅助合成回归已于 2026-10-28 通过，见[H06 核心验收](../reviews/h06-core-acceptance-2026-10-28.md)；真实章节写入与 Webhook 仍未验。H06 不依赖 Emby 辅助。正式 `/history` 已接通本地记录，demo 不生成个人经历。P5/T18 当前本地整体验收已完成，见[逐项证据](../reviews/p5-release-acceptance-2026-10-28.md)；T19 已授权的首次正式发布与真实只读验收通过；真实写入仍未执行。
 
@@ -30,7 +30,7 @@
 | 观看记录 H | H00–H06 核心本地完成：历史 API／粗时间、明确观看动作、章节快照／专用写回、持久意图／只读恢复、0008 迁移与 v2／v1 读取器；H03 两层时间线与观看页面、H04 本地基线预览／应用完成；H05 可选 Emby 映射／采集／导入已本地完成；H06 核心与辅助合成回归通过；真实章节读写和 Webhook 未验；Emby 指定用户摘要／映射预览已真实只读通过 |
 | 真实 Bangumi/Emby/115 | Bangumi 历史全量只读扫描通过（12 页、570 条）；当前在看核实为 1 条，见[单条目联调](../reviews/p3-real-readonly-2026-10-26.md)。另完成《进击的巨人》11 条目的正式 API 分段绑定/观察与公开 TMDB 季号核对，见[多季联调](../reviews/p3-multiseason-readonly-2026-10-26.md)。仅写临时验收库，未写远端；外部 Codex 已配置 115-lite-Web MCP，握手/52 工具发现/配额只读查询通过，AniTrace 未接入 115 provider，真实写入未执行 |
 | Docker/NAS/Caddy、公网 | P5 当前 0008 镜像已重建并在 arm64 原生／amd64 仿真通过，含旧 P4 备份升级与隔离恢复；NAS amd64 原机、Ali0 Caddy 和公网 HTTPS 已通过，入口 anitrace.ogas.work，沿用现有 DNS；仅私有 overlay 监听，已受控供应秘密且没有输出值 |
-| Git | 历史本地签名提交已首次上传私有仓库 ogas1024/AniTrace；本轮 GitHub 流程已通过 PR #4 合并至共享 main。main 受 PR／CI 规则保护，后续维护按具体授权提交远端；Homelab 不在本轮推送范围 |
+| Git | 历史本地签名提交已首次上传私有仓库 ogas1024/anitrace；本轮 GitHub 流程已通过 PR #4 合并至共享 main。main 受 PR／CI 规则保护，后续维护按具体授权提交远端；Homelab 不在本轮推送范围 |
 
 ## 下一步
 

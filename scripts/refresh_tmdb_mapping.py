@@ -43,7 +43,7 @@ if __name__ == '__main__':
     else:
         query = urlencode({'query': QUERY, 'format': 'json'})
         request = Request(f'https://query.wikidata.org/sparql?{query}', headers={
-            'User-Agent': 'AniTrace mapping refresh (https://github.com/ogas1024/AniTrace)'})
+            'User-Agent': 'AniTrace mapping refresh (https://github.com/ogas1024/anitrace)'})
         with urlopen(request, timeout=90) as response:
             data = json.load(response)
     OUTPUT.write_text(render(data))

@@ -108,7 +108,7 @@ Done 表示所选任务的适用验收已结束；应用功能／修复默认包
 
 原生自动化设置：
 
-1. Auto-add 选择 `ogas1024/AniTrace`，过滤 `is:issue is:open`；新项默认 Inbox。启用不会回填历史项，要手动补入现有 open Issue。
+1. Auto-add 选择 `ogas1024/anitrace`，过滤 `is:issue is:open`；新项默认 Inbox。启用不会回填历史项，要手动补入现有 open Issue。
 2. Issue 关闭 → Done；由解决该问题的 PR 使用 `Closes` 关闭普通开发任务。保留“拖到 Done 就关闭 Issue”为关闭，避免仅整理看板时改变任务结论。
 3. Ready／Doing 由 Agent 按上述执行步骤及时更新；原生关联 PR → Doing 可以作为补充，但不能代替开工时更新。当前视图只展示 Issue，PR 合并 → PR 卡片 Done 对这个视图没有必要。重开 Issue 后核对 Status，不为这些转换引入自定义同步脚本或高权限 PAT。
 
@@ -129,7 +129,7 @@ main 当前 active ruleset 要求 PR 与实际 CI、禁止强推／删除，审�
 配置预览：
 
 ```bash
-uv run --project backend --frozen python scripts/configure_github.py --repository ogas1024/AniTrace
+uv run --project backend --frozen python scripts/configure_github.py --repository ogas1024/anitrace
 ```
 
 默认不联网、不写远端；明确授权配置后才使用 `--apply`。修改必需检查时先确认实际成功的 check 名称，避免误设导致无法合并。未授权时把具体差异放在 [接入清单](github-rollout.md)。

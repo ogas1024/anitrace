@@ -19,6 +19,6 @@ POST一次202，服务端同一媒体worker继续整项任务，重复启动复�
 
 ## 发布与上线
 
-[PR #31](https://github.com/ogas1024/AniTrace/pull/31) 当前提交CI通过并合入 `efa52a3`；[v0.3.0](https://github.com/ogas1024/AniTrace/releases/tag/v0.3.0) 双架构精确摘要验收通过。NAS已于13:15:55 UTC切换，完整实际扫描及资料保留结果见[上线回验](nas-v0.3.0-release-2026-10-29.md)。
+[PR #31](https://github.com/ogas1024/anitrace/pull/31) 当前提交CI通过并合入 `efa52a3`；[v0.3.0](https://github.com/ogas1024/anitrace/releases/tag/v0.3.0) 双架构精确摘要验收通过。NAS已于13:15:55 UTC切换，完整实际扫描及资料保留结果见[上线回验](nas-v0.3.0-release-2026-10-29.md)。
 
 本轮为自审，无独立审查；不写Bangumi收藏/章节、Emby已播，不改变采集开关。16项返回资料不一致明确保留，不能宣称所有媒体均已可靠落定。
