@@ -1,0 +1,11 @@
+name: Structural Refactor
+description: Propose an architectural or data-model refactor
+labels: ["refactor"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & Data Preservation
+      placeholder: "What is being reshaped and what user data must stay preserved?"
+    validations:
+      required: true

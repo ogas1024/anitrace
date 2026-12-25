@@ -147,7 +147,7 @@ Emby 已看标记可以手动设置，LastPlayedDate／PlayCount 是摘要；要
 | [API 契约](../reference/api.md)、[Agent REST](../guides/agent-api.md) | REST 目标能力、认证、失败与恢复；实现生成 OpenAPI |
 | [运维与恢复](../guides/operations.md) | 配置、导出 v2 目标、v1 迁移、恢复抑制与接入范围 |
 | [UI 规范](../reference/ui.md) | 操作文案、可忽略提示、本地分页与异常反馈 |
-| [历史任务](../archive/mvp-tasks.md)、[验收用例](../reference/acceptance.md)、[验证规范](../maintainers/verification.md) | H00–H06、W01–W17、核心／可选辅助的验证与完成门槛 |
+| [历史任务](../archive/mvp-tasks.md)、[验收用例](../reference/acceptance.md) | H00–H06、W01–W17、核心／可选辅助的验证与完成门槛 |
 | [历史决策](../archive/decisions-2026-10.md)、[STATUS](../STATUS.md) | 来源与决定；目标和实测进度分开 |
 
 页面记录、Bangumi 同步、本地历史、基线导入和恢复组成核心。Emby 导入／映射／自动采集是可选辅助，不能阻塞无 Emby 的核心交付。历史 H00–H06 分工仅供追溯；新工作从用户目标或 Issue 选择，验收每次变化涉及的行为及资料保真。

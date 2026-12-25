@@ -1,4 +1,6 @@
-# 当前状态
+# 当前状态（历史快照）
+
+> 注：自 2026-12-25 起，AniTrace 已对齐 MarkHub 轻量化工作流（见 [docs/workflow.md](workflow.md)），不再每轮强制更新本文件。当前最新进度以 GitHub Issues、PR 和 Releases 为准。
 
 移动端搜索栏修复已于 2026-12-08 随 v0.6.6 在 Ten0 上线。其他能力的最近核对时间见各项证据。旧阶段记录见[历史状态](archive/status-through-2026-10-28.md)。
 

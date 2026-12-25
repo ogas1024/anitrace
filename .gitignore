@@ -12,6 +12,7 @@ data/
 backups/
 .recovery/
 .playwright-mcp/
+.worktrees/
 *.bak
 
 # 机密：只提交 .example 配置，不提交真实值

@@ -1,9 +1,0 @@
-{
-  "tag": "v0.1.0",
-  "database_revision": "0008_emby_watching",
-  "export_format": 2,
-  "data_change": "none",
-  "notes": ".github/releases/v0.1.0.md",
-  "migration": "相对于当前 P5 的 0008 数据库无新增迁移。更旧库仍由入口先备份再迁移；发布前必须在副本验过。",
-  "rollback": "当前 0008 与本次发布的数据结构一致；保留先前镜像和数据备份。恢复旧备份会丢失备份之后的记录，不能自动执行。"
-}

@@ -1,9 +1,0 @@
-{
-  "tag": "v0.2.0",
-  "database_revision": "0008_emby_watching",
-  "export_format": 2,
-  "data_change": "none",
-  "notes": ".github/releases/v0.2.0.md",
-  "migration": "NAS 当前已为 0008；本批无数据库结构变化。对一致性备份在隔离实例演练，生产切换前保留最终快照。",
-  "rollback": "保留 c17bba4 的原镜像、配置和最终 SQLite 备份。本批同为 0008，可先切回旧镜像并保留现用数据库；不得自动覆盖上线后新资料。"
-}

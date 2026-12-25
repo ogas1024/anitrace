@@ -40,19 +40,14 @@ pnpm dev:demo
 
 | 要做什么 | 从这里开始 |
 |---|---|
-| 查看当前能力与限制 | [STATUS](docs/STATUS.md) |
-| 记录问题或灵感 | [GitHub Issues](https://github.com/ogas1024/anitrace/issues/new/choose)，一句原话即可 |
-| 记录之后怎么整理和安排实施 | [操作示例](CONTRIBUTING.md#已经记录了-issue接下来怎么操作) |
-| 挑选候选、看当前工作 | [项目看板](https://github.com/users/ogas1024/projects/1) |
-| 开发、修复或整体重构 | [维护流程](CONTRIBUTING.md) · [开发指南](docs/guides/development.md) |
-| 使用 Agent 协作 | [AGENTS](AGENTS.md) |
-| 部署、升级和恢复 | [容器手册](docs/guides/containers.md) · [发布流程](docs/maintainers/releases.md) |
+| 日常协作、迭代与发版流程 | [协作手册](docs/workflow.md) · [AGENTS](AGENTS.md) |
+| 汇报 Bug、痛点或重构想法 | [GitHub Issues](https://github.com/ogas1024/anitrace/issues/new/choose)（或直接对 Agent 使用 `/feedback`） |
+| 本地开发、检查与重构 | [开发指南](docs/guides/development.md) · [重构指南](docs/guides/refactoring.md) |
+| 部署、升级和恢复 | [容器手册](docs/guides/containers.md) · [Ten0 自动更新与回滚](docs/workflow.md#步骤四ten0-自动跟进最新版一次性配置) |
 | 查产品规则、架构与接口 | [文档地图](docs/README.md) |
 
 ## 怎样长期维护
 
-使用中遇到的问题和灵感随手记到 Issue。需要时让 Agent 批量提炼、去重、拆分并建议任务顺序，再按意愿和可用 AI 额度选择实施；整理不会自动开工。每次围绕一个结果开短期分支，通过验证和 PR 合入 main；小修复可以直接 PR。看板帮助挑选和跟踪，状态不必逐列经过。
-
-用户用自然语言决定目标，Agent 完成调查、实现、测试、自审、文档与本地签名提交，并在授权内处理 GitHub 交付。普通开发 Issue 随解决它的 PR 合并而关闭，Release 与部署记录说明实际上线版本；按需要批量发布。详见 [维护流程](CONTRIBUTING.md) 与 [GitHub 工作流](docs/maintainers/github.md)。
+日常采用与 MarkHub 一致的人 × Agent 轻量化闭环：使用中随时通过 `/feedback` 批判性核实并沉淀为去重的 GitHub Issues；需要推进时使用 `/iterate`（或 `/parallel`）由 Agent 自主排优装箱、隔离 worktree 开发、跑 `mise run check`、提交 PR、等 CI 绿灯后 squash-merge，并按规则自动打 `vX.Y.Z` Tag 触发双架构 GHCR 镜像构建与 Ten0 自动更新。详见 [协作手册](docs/workflow.md)。
 
 当前采用 React + TypeScript + Vite、FastAPI + Python、SQLite，一个 Docker 部署单元。产品、界面、技术栈与数据模型都可以重新设计；每次重做明确保留哪些资料，并验证转换与恢复。现行文档随行为更新，历史计划和证据保留供追溯。

@@ -1,0 +1,14 @@
+[Unit]
+Description=Pull and safely update AniTrace Docker container
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Adjust paths/env to match your Ten0 deployment directory.
+Environment=ANITRACE_DEPLOY_DIR=/home/ogas/Services/anitrace
+Environment=ANITRACE_HEALTH_URL=http://127.0.0.1:18080/api/v1/health
+# Optional: if Docker pulls need an outbound proxy, configure Docker daemon proxy
+# or uncomment below for curl/script env:
+# Environment=HTTPS_PROXY=http://127.0.0.1:7890
+ExecStart=/home/ogas/Services/anitrace/update.sh

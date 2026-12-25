@@ -1,8 +1,15 @@
 [
-  {"name":"kind:bug","color":"D73A4A","description":"观察到行为异常，根因可待核实"},
-  {"name":"kind:idea","color":"A2EEEF","description":"灵感或需求，不代表已经采纳"},
-  {"name":"kind:improvement","color":"84B6EB","description":"改善已有体验"},
-  {"name":"kind:refactor","color":"5319E7","description":"重做实现或模型，明确保留资料与迁移"},
-  {"name":"kind:maintenance","color":"EDEDED","description":"依赖、工程、文档与运维维护"},
-  {"name":"dependencies","color":"0366D6","description":"依赖更新；通过检查后人工决定合并"}
+  {"name":"bug","color":"D73A4A","description":"Something isn't working"},
+  {"name":"polish","color":"D4C5F9","description":"UI/UX or small ergonomic improvement"},
+  {"name":"enhancement","color":"A2EEEF","description":"New feature or capability"},
+  {"name":"refactor","color":"5319E7","description":"Structural code or data-model refactor"},
+  {"name":"size:S","color":"C2E0C6","description":"Small, batchable change"},
+  {"name":"size:M","color":"FEF2C0","description":"Focused single-PR change"},
+  {"name":"size:L","color":"F9D0C4","description":"Large or structural change, isolated PR"},
+  {"name":"area:web","color":"1D76DB","description":"Frontend UI and React/Vite app"},
+  {"name":"area:backend","color":"006B75","description":"FastAPI backend, SQLite, integrations"},
+  {"name":"area:ops","color":"EDEDED","description":"CI, Docker, release, deployment, docs"},
+  {"name":"pinned","color":"B60205","description":"User-prioritized high-pain item"},
+  {"name":"in-progress","color":"FBCA04","description":"Actively claimed by an Agent session"},
+  {"name":"dependencies","color":"0366D6","description":"Dependency updates"}
 ]

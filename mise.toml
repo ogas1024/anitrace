@@ -1,3 +1,37 @@
 [tools]
 python = "3.13.12"
 node = "24.14.0"
+
+[tasks.test]
+description = "Run backend pytest and frontend vitest suites"
+run = [
+  "cd backend && uv run --frozen pytest -q",
+  "pnpm --dir frontend test",
+]
+
+[tasks.build]
+description = "Typecheck and build frontend production bundle"
+run = "pnpm --dir frontend build"
+
+[tasks.docs]
+description = "Validate documentation links, export schemas, and scripts tests"
+run = [
+  "uv run --project backend --frozen python scripts/check_docs.py",
+  "uv run --project backend --frozen python -m unittest discover -s scripts/tests -v",
+]
+
+[tasks.shell]
+description = "Validate shell scripts with shellcheck"
+run = "shellcheck docker/entrypoint.sh deploy/update.sh"
+
+[tasks.check]
+description = "Run full local CI parity check (backend, frontend, build, docs)"
+depends = ["test", "build", "docs"]
+
+[tasks.dev-api]
+description = "Run AniTrace FastAPI backend in local dev mode"
+run = "cd backend && uv run --frozen uvicorn app.server:create_server --factory --reload --host 127.0.0.1 --port 8000"
+
+[tasks.dev-web]
+description = "Run Vite dev server for frontend UI"
+run = "pnpm --dir frontend dev"
