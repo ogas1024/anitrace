@@ -5,7 +5,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
   "alembic>=1.20.1,<2",
   "argon2-cffi>=25.1.0,<26",
-  "fastapi>=0.162.0,<1",
+  "fastapi>=0.168.4,<1",
   "httpx>=0.28.1,<1",
   "jsonschema>=4.26,<5",
   "sqlalchemy>=2.1.6,<3",
