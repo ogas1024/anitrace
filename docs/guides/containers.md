@@ -1,6 +1,6 @@
 # Docker 本地运行与部署准备
 
-一个容器、一个 Uvicorn worker，同时提供 API 和静态页面；不使用 demo 入口。构建、切换和真实服务操作分别遵循授权。当前发布与部署证据见 [STATUS](../STATUS.md)，新版本按 [发布流程](../maintainers/releases.md) 验收。
+一个容器、一个 Uvicorn worker，同时提供 API 和静态页面；不使用 demo 入口。发版与 Ten0 自动更新/回滚流程见 [协作手册](../workflow.md#步骤三自动发版判定零多余版本状态)。
 
 ## 构建与启动
 

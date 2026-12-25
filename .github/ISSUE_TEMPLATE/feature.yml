@@ -1,0 +1,11 @@
+name: Feature or Polish
+description: Suggest an enhancement or UI/UX improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem & Expected Behavior
+      placeholder: "What feels awkward today and what outcome do you want?"
+    validations:
+      required: true

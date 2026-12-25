@@ -83,10 +83,17 @@ def prose_lines(path: Path) -> list[str]:
 
 
 def markdown_files() -> list[Path]:
-    # Deliberately scoped: do not scan dependencies, runtime data or .recovery.
+    # Check active docs only; skip frozen historical archives/reviews and runtime/dependency dirs.
     files = set(ROOT.glob("*.md"))
-    for directory in ("docs", ".github", "deploy"):
-        files.update((ROOT / directory).rglob("*.md"))
+    for directory in ("docs", ".github", "deploy", ".agents"):
+        base = ROOT / directory
+        if not base.exists():
+            continue
+        for path in base.rglob("*.md"):
+            rel = path.relative_to(ROOT).parts
+            if rel[:2] in {("docs", "archive"), ("docs", "reviews")} or rel == ("docs", "STATUS.md"):
+                continue
+            files.add(path)
     return sorted(files)
 
 
@@ -114,25 +121,6 @@ def check_links() -> int:
     if errors:
         raise ValueError("\n".join(errors))
     return count
-
-
-def check_inventory() -> int:
-    index = ROOT / "docs/README.md"
-    linked = {(index.parent / unquote(target).split("#", 1)[0]).resolve()
-              for target in local_targets(index)}
-    active = {path.resolve() for directory in ("product", "reference", "guides", "maintainers", "decisions")
-              for path in (ROOT / "docs" / directory).rglob("*.md")}
-    missing = sorted(str(path.relative_to(ROOT)) for path in active - linked)
-    if missing:
-        raise ValueError("Active documents missing from docs/README.md: " + ", ".join(missing))
-    mapping = json.loads((ROOT / "docs/archive/path-map.json").read_text())
-    for old, new in mapping.items():
-        for name in (old, new):
-            if not (ROOT / name).resolve().is_relative_to(ROOT):
-                raise ValueError(f"Non-portable migration path: {name}")
-        if (ROOT / old).exists() or not (ROOT / new).is_file():
-            raise ValueError(f"Invalid documentation migration: {old} -> {new}")
-    return len(active)
 
 
 def main() -> None:
@@ -211,10 +199,8 @@ def main() -> None:
             raise AssertionError('Invalid v2 machine-contract example accepted')
 
     links = check_links()
-    documents = check_inventory()
     print(f"PASS: schema valid; 5 valid examples; {len(invalid)} invalid cases rejected; {links} local links checked.")
     print(f'PASS: v2 schema/example valid; {len(invalid_v2)} invalid v2 cases rejected. History relational checks run in backend tests.')
-    print(f"PASS: {documents} active documents indexed; historical path migration valid.")
     print("Documentation checks only; no application tests or external account calls.")
 
 

@@ -1,9 +1,0 @@
-{
-  "tag": "v0.3.0",
-  "database_revision": "0008_emby_watching",
-  "export_format": 2,
-  "data_change": "none",
-  "notes": ".github/releases/v0.3.0.md",
-  "migration": "仍为0008，使用既有Emby同步operation记录后台关联进度，无结构迁移；升级前一致性备份并在副本演练。",
-  "rollback": "保留v0.2.0镜像、配置和最终备份；同结构可切回旧镜像并保留当前业务资料。新版API不接受旧after输入，回退后须刷新页面；不覆盖上线后新增关系或历史。"
-}

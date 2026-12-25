@@ -66,7 +66,7 @@ pnpm dev:demo
 uv run scripts/check_docs.py
 ```
 
-已验证范围和未完成项见 [STATUS](../STATUS.md)。按改动选择 [验证范围](../maintainers/verification.md)；生产构建成功不表示演示客户端可对公网部署。
+本地常规检查统一运行 `mise run check`；生产构建成功不表示演示客户端可对公网部署。
 
 文档自身可用 `uv run scripts/check_docs.py` 检查：验证本地链接、导出 Schema、合成示例及非法输入。脚本只读仓库；uv 首次运行可能下载声明的校验依赖。
 
@@ -97,4 +97,4 @@ docker build -t anitrace:p4-local .
 (cd backend && uv run --frozen ../scripts/verify_container.py)
 ```
 
-该脚本只使用临时目录、合成凭据和回环端口。Ten0 的生产更新步骤见[发布手册](../maintainers/releases.md#更新现用服务)。早期 Home NAS 的首次公网上线见 [P5 验收记录](../reviews/p5-release-acceptance-2026-10-28.md)。
+该脚本只使用临时目录、合成凭据和回环端口。Ten0 的自动更新与回滚步骤见 [协作手册](../workflow.md#步骤四ten0-自动跟进最新版一次性配置)。早期 Home NAS 的首次公网上线见 [P5 验收记录](../reviews/p5-release-acceptance-2026-10-28.md)。

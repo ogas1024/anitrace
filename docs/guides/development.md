@@ -15,21 +15,20 @@ demo 使用独立库；正式开发使用单独临时数据目录，不复用运
 
 ## 检查命令
 
-命令与 [CI](../../.github/workflows/checks.yml) 对齐，按 [验证规范](../maintainers/verification.md) 选用：
+推荐在仓库根目录一键执行 `mise run check`（与 [CI](../../.github/workflows/ci.yml) 对齐），或按需分步运行：
 
 ```bash
+# 一键全量检查（后端 + 前端测试/构建 + 文档与导出 Schema）
+mise run check
 # 后端
 (cd backend && uv run --frozen pytest -q)
-# 前端：包含组件入口检查、类型与生产构建
+# 前端：类型检查、测试与生产构建
 pnpm --dir frontend test
 pnpm --dir frontend build
-# 文档、维护脚本、发布元数据
-uv run --project backend --frozen python scripts/check_docs.py
-uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
-uv run --project backend --frozen python scripts/release_metadata.py --source-check
-# Shell / Actions（需要已安装相应工具）
-shellcheck docker/entrypoint.sh
-actionlint
+# 文档、脚本测试与导出 Schema
+mise run docs
+# Shell 脚本检查
+mise run shell
 ```
 
 没有独立的通用 lint 命令，不编造 `pnpm lint`。CI 按完整 PR／push 差异选前后端；未知范围／共享契约／工作流／手动运行做完整检查。文档与脚本检查总是执行，不能用 path filter 让必需检查永久 pending。
@@ -72,4 +71,4 @@ Emby 自动关联回归用 `ANITRACE_H06_SUITES=media-link,auxiliary,emby-enable
 本地提交／PR／合并／发布／部署状态：
 ```
 
-普通任务把这些放在 PR 或交付说明。长任务续接用 [工作计划](../maintainers/templates/work-plan.md)，当前能力变化才更新 STATUS。
+普通任务直接把变更摘要与验证结果写在 PR 描述中；跨多会话的大重构使用根目录 `docs/plan.md` 配合 `/run-plan` 推进。
