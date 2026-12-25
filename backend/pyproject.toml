@@ -13,7 +13,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.1.1,<10"]
+dev = [
+    "pytest>=9.1.1,<10",
+    "pytest-xdist>=3.9.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

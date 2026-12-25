@@ -2,7 +2,7 @@
 
 这里定义的是 AniTrace `/api/v1`，同时供 Web、用户自己的 Agent 和脚本调用，不是 Bangumi API。调用者不能依赖外部 DTO。后端通过 FastAPI 自动生成 OpenAPI，对照本文验收；不再手写第二份完整 schema。Agent 的最小接入与流程示例见 [Agent REST API](../guides/agent-api.md)。
 
-本文定义接口语义；实际路由与类型以当前生成的 OpenAPI 对照校验，已验证与启用范围见 [STATUS](../STATUS.md)。历史 H 编号用于追溯，不表示还要从该阶段重新实现。
+本文定义接口语义；实际路由与类型以当前生成的 OpenAPI 对照校验。
 
 ## 1. 通用约定
 

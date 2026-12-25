@@ -1,12 +1,12 @@
 # 部署与数据恢复
 
-本文定义配置、部署和恢复契约；实际启用范围及最近发布证据见 [STATUS](../STATUS.md)。本地命令见 [本地运行](local-development.md)，容器步骤见 [运行手册](containers.md)。示例不含真实机密，也不自动授权更改运行服务。
+本文定义配置、部署和恢复契约。本地命令见 [本地运行](local-development.md)，容器步骤见 [运行手册](containers.md)，自动更新与回滚见 [协作手册](../workflow.md#步骤四ten0-自动跟进最新版一次性配置)。示例不含真实机密，也不自动授权更改运行服务。
 
 ## 1. 部署形态
 
 一个 Docker 镜像，构建阶段生成前端静态文件，运行阶段包含 Python 后端。单 worker；容器内部端口默认 8000。数据目录 `/data`，Compose 用 `./data:/data` 持久化，运行非 root。应用代码不能被挂载数据覆盖。
 
-正式部署配置由 Homelab 的 `hosts/home/anitrace/` 管理；首次部署位置和网络证据见 [首发快照](../../deploy/p5/README.md)。下一次升级先核对该仓库及实际主机，不把旧记录或示例当作当前配置。
+正式部署配置由 Homelab 仓库管理；升级前先核对该仓库及实际主机配置，不把示例当作现用配置。
 
 启动顺序：配置校验→备份旧库（升级时）→Alembic 迁移→启动后端。迁移失败不自动删除或重建旧库，应用保持未就绪。本地数据库迁移与必要本地初始化未完成时 health 返回 503；首次 Bangumi 同步不是 health 就绪条件，必须允许用户登录查看未连接状态；Bangumi/Emby 失联不应导致容器无限重启。
 
@@ -37,7 +37,7 @@
 
 这些秘密由用户/部署渠道提供，不由执行模型去搜已有文件。示例文件只放占位或空值。配置切换后的账号/服务器身份校验见接入文档。
 
-正式 Emby 已于 2026-10-28 接入，配置由 Homelab 独立分支维护，指定服务器、`ogas` 和 3 个库，通知开关保持关闭。面向用户的关联／导入／通知手动步骤见[Emby 使用指南](emby.md)，本轮证据见[正式配置验收](../reviews/emby-production-config-2026-10-28.md)。
+面向用户的 Emby 关联／导入／通知步骤见 [Emby 使用指南](emby.md)。
 
 ### Emby 浏览器对象链接
 
@@ -75,7 +75,7 @@ ANITRACE_EMBY_TOKEN_FILE=../secrets/emby-api-key
 
 页面配置优先于部署提供的令牌与 Emby API 地址。持久数据目录内的 `bangumi.json`、`emby.json` 含可用令牌，按部署秘密备份（0600），业务 JSON 导出和 SQLite 快照均不含这些文件。需要退回部署配置时，停应用，在该目录执行 `mv -i bangumi.json bangumi.json.saved` 或 `mv -i emby.json emby.json.saved`，确认原部署凭据可用并重启。需要更换账号或服务器时使用独立数据目录并保留原目录。开发者 UA、媒体库范围、观看用户与通知配置仍可由部署指定。
 
-地址和 Emby key 已配置不等于 Emby 已连接；P3 provider 已用 fake HTTP 验证，后续追加的[单条目真实只读链路](../reviews/p3-real-readonly-2026-10-26.md)也已通过，浏览器对象路由仍未核对。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
+地址和 Emby key 已配置不等于 Emby 已连接。AniTrace 本地管理员密码仍通过 `uv run --frozen python -m app.cli hash-password --output data/production/admin-password-hash` 交互式初始化，不与 Bangumi token 混用，不在聊天中传递密码。
 
 ### Bangumi 令牌过期与换新
 
@@ -196,7 +196,7 @@ v2 除现有业务字段，还需保留：历史基线、轮次／结束结果�
 - JSON 往返与 SQLite 隔离恢复后重放同一合成事件／重新导入相同来源，不能重复入账或复活撤销项。会话仍撤销，通知接收和自动写回在恢复核对前关闭；新秘密在部署渠道重新配置。
 - 恢复／导入零远端写入；未决状态／章节／组合操作只读确认。恢复旧代码不能直接打开已升级新库，使用匹配备份与应用版本，避免丢历史。
 
-每个新增持久化闭环同时更新导出／恢复检查。H01 已验证 1000 部作品／10000 条记录及创建去重身份的紧凑 JSON 小于 20 MiB；输入和输出超限明确拒绝，HTTP 导出返回 413 EXPORT_TOO_LARGE，CLI 提示使用 SQLite 备份。资源编辑时间为 null 时保留未知，不能填成导入时刻。恢复前后零上游写，证据见[H01 自审](../reviews/h01-history-foundation-2026-10-27.md)。
+每个新增持久化闭环同时更新导出／恢复检查。紧凑 JSON 输入和输出超过 20 MiB 明确拒绝，HTTP 导出返回 413 EXPORT_TOO_LARGE，CLI 提示使用 SQLite 备份。资源编辑时间为 null 时保留未知，不能填成导入时刻；恢复前后零上游写。
 
 
 ### H02 观看意图与恢复（2026-10-27）
@@ -215,4 +215,4 @@ v2 新增可选 `history.imports`、`history.import_identities`、`history.impor
 
 在已有 Emby API 配置上，显式提供 `ANITRACE_EMBY_WATCH_SERVER_ID` 与 `ANITRACE_EMBY_WATCH_USER_ID`。接收通知还需独立 `ANITRACE_EMBY_WEBHOOK_SECRET_FILE`；示例见 [development.env.example](../../config/development.env.example)。不在浏览器输入或回显机密，不自动寻找现有凭据。准确接收适配契约、鉴权、开关和真实未联调限制见 [Emby 观看](../reference/emby-watching.md)。
 
-观看联动由迁移 `0008_emby_watching` 引入，现行迁移版本见 [STATUS](../STATUS.md)。升级前停应用并运行带备份的迁移流程。恢复 JSON／SQLite 后采集开关关闭，未应用预览清除，来源证据、回执与抑制保留；重新核对配置、映射和用户后明确开启。真实服务器是否支持自定义安全 header、实际发送字段、代理注入及网络开放均须另行验证和授权，本文不是修改 Emby／Ten0／Homelab 或部署的授权。
+观看联动由迁移 `0008_emby_watching` 引入。升级前停应用或交由容器启动入口自动备份并迁移。恢复 JSON／SQLite 后采集开关关闭，未应用预览清除，来源证据、回执与抑制保留；重新核对配置、映射和用户后明确开启。

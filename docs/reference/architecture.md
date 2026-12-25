@@ -121,7 +121,7 @@ SQLite 备份负责原样恢复；版本化 JSON 负责跨实现迁移，两者�
 
 产品语义以 [观看记录](../product/watching-history.md) 为准。核心记录只依赖 work／Bangumi 章节身份与本地数据；Emby 身份、映射、事件和媒体绑定均不得成为手动记录的必填项。下表是分阶段逻辑职责，核心表在 H00/H01 固定，Emby 证据／映射在可选 H05 增加，不提前引入通用事件溯源框架。允许日后彻底更换模型，验证语义迁移即可。
 
-2026-10-27 的 H00 开发准备已固定核心协议、请求与约束，见 [API 契约](api.md#8-h00-核心请求与响应准备契约) 和[准备记录](../reviews/h00-history-preparation-2026-10-27.md)。H01 已新增 `0005_watch_history`，实现下述核心表与最小核验章节身份；H02 在 `0006_watching_actions` 新增 `watch_intents`／`episode_snapshots`、收藏轻提示和 provider 的章节写入安全锁，扩展 operations 约束；H04 在 `0007_history_imports` 增加基线导入表；自动采集／映射仍待后续阶段。现用库未升级，证据见[H01 自审](../reviews/h01-history-foundation-2026-10-27.md)。
+观看历史核心请求与响应契约见 [API 契约](api.md#8-h00-核心请求与响应准备契约)。相关持久化表由 `0005_watch_history`、`0006_watching_actions`、`0007_history_imports`、`0008_emby_watching` 等前向迁移引入。
 
 | 数据 | 最低约束与归属 |
 |---|---|

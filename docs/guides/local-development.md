@@ -22,7 +22,7 @@ uv run --frozen python -m app.cli init
 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
 ```
 
-在另一个终端进入 `frontend`，运行 `pnpm install --frozen-lockfile`、`pnpm dev`，访问 <http://127.0.0.1:5173>。用 `admin` 和刚才交互输入的密码登录，查看连接状态、设置及退出。未配置 Bangumi/Emby 时显示“未配置”；配置文件存在不等于已连接。正式入口已接通收藏媒体墙、搜索和五态修改，不会回退到 demo 数据。配置 Bangumi 时，通过部署配置提供个人 token 文件和 `ANITRACE_BANGUMI_USER_AGENT=ogas/AniTrace/0.1.0`（替换为自己的开发者标识），重启后在「设置 → 服务连接」点击 Bangumi 的「刷新收藏」；身份一致的首次完整同步成功前禁止状态写入。开启自动同步时启动后及每 15 分钟只读同步；个人 token 失效不自动刷新或降级匿名。登录截图：[桌面](../ui-login-dark.png)、[手机](../ui-login-mobile.png)。
+在另一个终端进入 `frontend`，运行 `pnpm install --frozen-lockfile`、`pnpm dev`，访问 <http://127.0.0.1:5173>。用 `admin` 和刚才交互输入的密码登录，查看连接状态、设置及退出。未配置 Bangumi/Emby 时显示“未配置”；配置文件存在不等于已连接。正式入口已接通收藏媒体墙、搜索和五态修改，不会回退到 demo 数据。配置 Bangumi 时，通过部署配置提供个人 token 文件和 `ANITRACE_BANGUMI_USER_AGENT=ogas/AniTrace/0.1.0`（替换为自己的开发者标识），重启后在「设置 → 服务连接」点击 Bangumi 的「刷新收藏」；身份一致的首次完整同步成功前禁止状态写入。开启自动同步时启动后及每 15 分钟只读同步；个人 token 失效不自动刷新或降级匿名。
 
 `init` 重复执行不会覆盖数据，拒绝已有示范或不明数据库。升级已有正式库前停止应用，保留上述环境后执行 `uv run --frozen python -m app.cli migrate`：先 SQLite backup 到数据目录内 `backups/` 再升级。当前迁移 head 为 `0008_emby_watching`，新增可选 Emby 观看映射、证据、开关与导入回执，并保留既有本地基线与长期去重身份；保留既有历史／长期去重／来源／人工标签／绑定。升级先备份，在临时副本验证后再按授权处理现用库。不要直接给旧 demo 库改名。正式启动、health、普通请求都不迁移或灌入数据。
 
@@ -53,7 +53,7 @@ pnpm dev:demo
 
 打开 <http://127.0.0.1:5173>，切换在看/想看/看过或搜索，点击海报进入详情；点击“编辑资源”，保存来源/备注，再刷新确认。使用这个确切地址；示范入口限制 Host、Origin 和客户端地址。两个服务都仅监听 127.0.0.1，终端 Ctrl+C 停止。
 
-`init-demo` 显式迁移并建立一条合成条目和 21 条公开作品缓存，数据库为 `backend/data/demo.sqlite3`；重复执行不覆盖已有资源。原合成条目的 Bangumi ID 是虚构值，不得用于真实联调；公开条目的来源见 [示范说明](../archive/demo-foundation.md#媒体墙与搜索范例)。演示收藏状态保存在独立 demo 数据库的 collection_snapshots，支持本地修改；入库状态由 demo 入口临时组装。两者都不是真实账户/媒体观察。应用启动、health 和普通 GET 不自动灌入数据。
+`init-demo` 显式迁移并建立一条合成条目和 21 条公开作品缓存，数据库为 `backend/data/demo.sqlite3`；重复执行不覆盖已有资源。原合成条目的 Bangumi ID 是虚构值，不得用于真实联调。演示收藏状态保存在独立 demo 数据库的 collection_snapshots，支持本地修改；入库状态由 demo 入口临时组装。两者都不是真实账户/媒体观察。应用启动、health 和普通 GET 不自动灌入数据。
 
 ## 验证
 
@@ -97,4 +97,4 @@ docker build -t anitrace:p4-local .
 (cd backend && uv run --frozen ../scripts/verify_container.py)
 ```
 
-该脚本只使用临时目录、合成凭据和回环端口。Ten0 的自动更新与回滚步骤见 [协作手册](../workflow.md#步骤四ten0-自动跟进最新版一次性配置)。早期 Home NAS 的首次公网上线见 [P5 验收记录](../reviews/p5-release-acceptance-2026-10-28.md)。
+Ten0 的自动更新与回滚步骤见 [协作手册](../workflow.md#步骤四ten0-自动跟进最新版一次性配置)。

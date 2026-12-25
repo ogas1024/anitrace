@@ -1,12 +1,27 @@
 changelog:
+  exclude:
+    labels:
+      - ignore-for-release
   categories:
-    - title: 修复
-      labels: ['kind:bug']
-    - title: 体验与功能
-      labels: ['kind:idea', 'kind:improvement']
-    - title: 重构与数据变化
-      labels: ['kind:refactor']
-    - title: 维护
-      labels: ['kind:maintenance', dependencies]
-    - title: 其他
-      labels: ['*']
+    - title: Features & Slices
+      labels:
+        - slice
+        - enhancement
+    - title: Refactoring
+      labels:
+        - refactor
+    - title: Security
+      labels:
+        - security
+    - title: Bug Fixes & Polish
+      labels:
+        - bug
+        - polish
+    - title: CI & Dependencies
+      labels:
+        - ci
+        - area:ops
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"
