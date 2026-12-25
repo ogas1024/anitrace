@@ -39,7 +39,7 @@
 
 这些断言只验证当前 v2 实现的原样恢复，不是未来系统必须通过的旧模型兼容契约。全面重做时可以改写测试入口与断言，按新需求验证旧资料的转换／归档结果，不要求新模型原样导回 v2、维持当前 API 或重现旧行为。保留旧样本作为证据，而不是每次自动重生成以掩盖资料损失。其余当前版本检查见 [history_portability 测试](../../backend/tests/test_history_portability.py) 和 [state_watching 测试](../../backend/tests/test_state_watching.py)。
 
-这些样本的历史验证记录见 [旧状态快照](../archive/status-through-2026-10-28.md)，新重构要针对当前候选重新验证。
+新重构要针对当前候选与现用数据样本重新验证。
 
 ## 以后开始重构时
 

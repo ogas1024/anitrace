@@ -58,7 +58,7 @@ Pick the highest-value cohesive batch of open GitHub Issues, implement and verif
 2. Implement all issues in the batch with focused tests:
    - For Alembic schema migrations (`backend/migrations/`), add a test upgrading from the previous revision with realistic seeded data.
    - For media auto-linking changes, follow [docs/guides/media-linking.md](../../../docs/guides/media-linking.md) (no per-title/ID special cases).
-   - For Frontend UI changes, verify rendered output via tests/build and visual inspection (or `scripts/verify_h06_browser.mjs` when touching dialogs, episodes, controls, or motion).
+   - For Frontend UI changes, verify rendered output via tests/build and visual inspection when available.
 3. Sync affected docs (`docs/product/`, `docs/reference/`, `docs/guides/`) in the same PR whenever user-facing behavior or contracts change.
 4. Run `mise run check` inside the worktree until completely green.
 

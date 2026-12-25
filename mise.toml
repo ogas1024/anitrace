@@ -3,9 +3,9 @@ python = "3.13.12"
 node = "24.14.0"
 
 [tasks.test]
-description = "Run backend pytest and frontend vitest suites"
+description = "Run backend pytest (parallel) and frontend vitest suites"
 run = [
-  "cd backend && uv run --frozen pytest -q",
+  "cd backend && uv run --frozen pytest -n auto -q",
   "pnpm --dir frontend test",
 ]
 

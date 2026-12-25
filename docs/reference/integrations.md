@@ -1,6 +1,6 @@
 # 外部服务接入
 
-这是 AniTrace 的实现策略，不是外部 API 的逐字副本。上游契约入口见 [事实来源](../archive/decisions-2026-10.md)；实施前核对实际使用的版本。所有首次联调从只读开始，写入真实收藏需要单独明确授权。
+这是 AniTrace 的实现策略，不是外部 API 的逐字副本。实施前核对实际使用的上游协议版本；所有首次联调从只读开始。
 
 ## 1. Bangumi
 
@@ -26,7 +26,7 @@
 
 使用官方 API 的动画搜索、条目详情、用户收藏列表、单条收藏读取，以及收藏新增/修改能力；不访问评论、讨论或人物动态；章节读取／写入已在 H02 接入并以合成 HTTP 验证，见第 4 节；真实章节写入尚未验收。上游状态数字只在适配器处理：1→wish、2→completed、3→watching、4→on_hold、5→dropped。具体端点、认证与分页参数由官方 OpenAPI 核对，不根据网页 HTML 猜接口。[官方定义](https://github.com/bangumi/api/blob/master/open-api/v0.yaml)
 
-本次核对的官方仓库版本为 [`65d29cff`](https://github.com/bangumi/api/tree/65d29cff2331e08c0110d30d515f7f1b6488f845)，OpenAPI SHA-256 为 `5a7ddb7ddec132293b1aa08102e6ac63e31b2925574658e927d6f931df2519da`。协议 fixture 与本地验收见 [P1 自审](../reviews/p1-bangumi-2026-10-26.md)。
+本次核对的官方仓库版本为 [`65d29cff`](https://github.com/bangumi/api/tree/65d29cff2331e08c0110d30d515f7f1b6488f845)，OpenAPI SHA-256 为 `5a7ddb7ddec132293b1aa08102e6ac63e31b2925574658e927d6f931df2519da`。
 
 实现所需最小端点表（基址 `https://api.bgm.tv`）：
 
@@ -44,7 +44,7 @@
 
 内部 `/collections` 的 limit 最大 100 是本地数据库分页，不得原样透传给 Bangumi。搜索第一版自行限制每页最多 50（默认 24），不声称这是搜索端点的官方上限。若上游契约与实际响应不同，保留脱敏证据并修正适配器，不自动切换到旧接口或第三方镜像。
 
-2026-10-26 真实搜索返回的单页 limit 为 20，即使请求 50 也只给 20 条。适配器现在每次最多请求 20，按实际收到的行数推进 offset，在一次 15 秒预算内拼成本地请求页；保留上游 total，核对重复、offset、总量变化和提前空页，异常整页失败。该 POST 只读搜索，不是收藏写入。搜索的简短摘要不能标记为完整条目缓存，打开详情仍需按需读取官方 subject；已有完整简介不被简短搜索结果覆盖。真实证据见[多季联调](../reviews/p3-multiseason-readonly-2026-10-26.md)。
+真实搜索返回的单页 limit 为 20，即使请求 50 也只给 20 条。适配器现在每次最多请求 20，按实际收到的行数推进 offset，在一次 15 秒预算内拼成本地请求页；保留上游 total，核对重复、offset、总量变化和提前空页，异常整页失败。该 POST 只读搜索，不是收藏写入。搜索的简短摘要不能标记为完整条目缓存，打开详情仍需按需读取官方 subject；已有完整简介不被简短搜索结果覆盖。
 
 ### 1.2 只读全量同步
 
@@ -157,7 +157,7 @@ Bangumi 没有稳定官方 TMDB 外键。详情页从随应用分发的 Wikidata
 
 ## 4. 观看记录接入
 
-以下用于 [观看记录阶段](../product/watching-history.md)。H02 已实现 Bangumi 章节协议与预算，并以合成 HTTP 验证；可选 Emby 自动记录已在 H05 本地实现，真实事件仍未联调，见[Emby 观看](emby-watching.md)。2026-10-27 H00 准备已重新核对公开协议，见[准备记录](../reviews/h00-history-preparation-2026-10-27.md)；H01 仅增加按需 GET /v0/episodes/{episode_id} 的最小归属核验，复用既有协调锁、24 小时只读缓存与冷却；已核验身份本地保留。H02 已交付完整章节快照和专用写回，见[自审](../reviews/h02-watching-actions-2026-10-27.md)；真实章节读写和播放器事件均未验收。
+以下用于 [观看记录](../product/watching-history.md)，包含 Bangumi 章节协议与预算以及可选 Emby 自动记录（见 [Emby 观看](emby-watching.md)）。按需 `GET /v0/episodes/{episode_id}` 核验归属，复用既有协调锁、24 小时只读缓存与冷却，并提供完整章节快照与专用写回。
 
 ### Bangumi 章节协议
 

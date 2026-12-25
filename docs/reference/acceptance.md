@@ -56,7 +56,7 @@
 
 ## 观看记录新增验收 W01–W17（分阶段验证）
 
-新范围以 [观看记录](../product/watching-history.md) 为准，独立于原 A01–A27 证据。H01 已执行 W01/W02 的后端底座、W11 手动重复、W12 人工修正、W13 业务认证与 W15，详见[自审](../reviews/h01-history-foundation-2026-10-27.md)；H02 已以合成 HTTP 覆盖 W03–W07 后端与受影响旧用例，见[自审](../reviews/h02-watching-actions-2026-10-27.md)；H03 已以真实应用和 fake provider 完成页面验收，见[自审](../reviews/h03-history-ui-2026-10-27.md)；H04 已覆盖 W08 的 BGM、W12/W15/W17 相关本地基线路径，见[自审](../reviews/h04-bangumi-baseline-2026-10-27.md)；H06 核心与 H05 可选辅助已完成本地合成验收，逐项结果见[H06 核心验收](../reviews/h06-core-acceptance-2026-10-28.md)；真实章节写入和 Webhook 未验。下面是完整验收要求，不是整项通过记录；实现时同时回归受影响的 A05–A10/A17/A20–A25。
+观看记录范围以 [观看记录](../product/watching-history.md) 为准。下面是完整验收要求，实现相关改动时同步回归受影响的用例。
 
 | ID | 场景 | 必须观察到的结果 |
 |---|---|---|

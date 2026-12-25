@@ -42,7 +42,7 @@
 
 ## 可复用的小范围真实验收
 
-通用入口是[verify_media_links_readonly.py](../../scripts/verify_media_links_readonly.py)，案例是外部JSON；[已有跨季案例](../../scripts/fixtures/media-link-cases/attack-on-titan.json)只保存该次公共身份与期望，不进入业务算法。任何新系列都使用同一入口，增加案例数据，不复制一份脚本。旧 `verify_emby_readonly.py` / `verify_emby_autolink_readonly.py` 仅用于历史单样本证据，不作为新调查默认起点。只接受1–25个明确Subject，匹配期望必须含kind、TMDB身份和具体范围；电影的season/range为null。`preserve`要求原绑定完整保留，可额外提供已知身份期望。
+案例采用外部 JSON（由 `scripts/media_link_cases.py` 解析校验）；[已有跨季案例](../../scripts/fixtures/media-link-cases/attack-on-titan.json)只保存该次公共身份与期望，不进入业务算法。只接受 1–25 个明确 Subject，匹配期望必须含 kind、TMDB 身份和具体范围；电影的 season/range 为 null。`preserve` 要求原绑定完整保留，可额外提供已知身份期望。
 
 从仓库根目录，使用已有显式服务配置的受控环境运行，`<...>`由Agent根据本次已核对位置替换：
 

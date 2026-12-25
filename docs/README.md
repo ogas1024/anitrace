@@ -19,8 +19,3 @@
 | 本地开发与运行 | [开发与检查命令](guides/development.md) · [本地运行与数据工具](guides/local-development.md) |
 | 运维、Docker、Emby 配置 | [运维与恢复](guides/operations.md) · [容器手册](guides/containers.md) · [Emby 使用](guides/emby.md) |
 | 整体重做与资料转换 | [重构指南](guides/refactoring.md) |
-| 长期设计取舍 | [ADR 索引](decisions/README.md) · [执行中的计划](plans/README.md) |
-
-## 历史与证据
-
-[STATUS](STATUS.md) 保留早期里程碑快照（不再每轮强制更新）；[reviews](reviews/README.md) 保存历史验收记录；[archive](archive/README.md) 保存早期归档计划。
