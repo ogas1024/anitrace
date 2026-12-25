@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24.14.0-bookworm-slim@sha256:d8e448a56fc63242f70026718378bd4b00f8c82e78d20eefb199224a4d8e33d8 AS frontend
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS frontend
 WORKDIR /build
 RUN corepack enable && corepack prepare pnpm@10.32.1 --activate
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
