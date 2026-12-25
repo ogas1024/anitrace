@@ -7,7 +7,7 @@ RUN --mount=type=cache,id=anitrace-pnpm,target=/root/.local/share/pnpm/store pnp
 COPY frontend/ ./
 RUN pnpm build
 
-FROM ghcr.io/astral-sh/uv:0.10.9@sha256:10902f58a1606787602f303954cea099626a4adb02acbac4c69920fe9d278f82 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 FROM python:3.13.12-slim-bookworm@sha256:a58daefb915e1e03ad48f3ca4df8832065412c5c35cacb9d39f4229184de12b6 AS backend
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app/backend
