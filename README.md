@@ -1,53 +1,59 @@
 # AniTrace
 
-给自己用的 Bangumi 前端：浏览收藏、记录观看经历，也保留与资源和 Emby 的联系。
+极简、零社区噪音、毫秒级响应的个人 Bangumi 追番前端与 Emby 媒体库联动工具。
 
-作品与海报优先，编辑按需展开。没有社交、下载或播放功能；没有 Emby，也能完整使用收藏与观看记录。
+单 Go 二进制内嵌极简 4 页 React Web UI，集成持久化 SQLite Worker Queue、远程 CLI 与官方 Go MCP Server（`/mcp` Streamable HTTP & 本机 `--stdio` 透传），单容器常驻内存约 20–40MB。
 
-## 能做什么
+## 核心能力
 
-- **管理收藏**：搜索作品，查看详情，在想看、在看、看过、搁置和抛弃之间切换。
-- **记录观看**：记集、补录、再次观看，通过作品时间线和总时间线回看经历。
-- **整理辅助信息**：保存当前资源、原始标题与人工标签，确认 Emby 关联并查看入库状态。
-- **保留自己的资料**：JSON 导出、离线导入、一致性备份和隔离恢复。
+- **收藏墙（0ms 乐观更新）**：五态切换（支持想看直跳看过）、本地 FTS5 毫秒过滤、Bangumi 全站只读搜索（20 条/页）、Emby 入库四态筛选（`全部 / 未入库 / 已入库 / 待确认`）、在看为空随机推荐 3 部想看。
+- **观看足迹 `/history`**：扁平事件模型，按「日期 + 作品」自动折叠聚合，支持按年/月浏览、年度汇总、改日期、删除与手动补记。
+- **作品详情 `/works/:id`**：轻量章节格与批量标看、末集已看提示一键标为看过、8 项结构化资源标签与 `dmhy` / `Mikan` / `Nyaa` 单页抓标题、可视化 Emby 季/集手动绑定（含 `Season 00` Specials 与起止集号）。
+- **Emby 媒体库联动**：内网直连只读同步媒体快照、嵌入式 `Fribb/anime-lists` + Wikidata 映射表与 `±14 天` 多数集锚点切分季、单向 `UserData.Played` 播放同步与可选 Webhook 即时唤醒。
+- **统一出站代理与备份 / Agent**：设置页统一加密保存 HTTP/SOCKS5 代理并按服务分流；一键全量 JSON 导出/空库恢复（严格不含凭据/Token）；自带远程 CLI 与 MCP 工具（区分 `read_only` / `read_write`）。
 
-日常迭代、发版与部署流程见 [协作手册](docs/workflow.md)。
+## 快速开始
 
-## 快速试用
+### Docker Compose（生产部署）
 
-本机示范无需真实服务凭据。准备 [mise.toml](mise.toml) 中的 Python／Node，以及 uv、pnpm；从仓库根目录分别打开两个终端。
-
-后端：
-
-```bash
-cd backend
-uv sync --frozen
-uv run --frozen python -m app.cli init-demo
-uv run --frozen python -m app.demo
-```
-
-前端：
+准备 `ANITRACE_SECRET_KEY`（至少 16 字节随机字符串）与 `./data` 目录后启动：
 
 ```bash
-cd frontend
-pnpm install --frozen-lockfile
-pnpm dev:demo
+mkdir -p data
+export ANITRACE_SECRET_KEY="$(openssl rand -hex 32)"
+docker compose up -d
 ```
 
-打开 <http://127.0.0.1:5173>。公开作品素材是真实的，收藏和入库状态是合成示范；demo 仅供本机开发。正式登录、服务配置与数据操作见 [本地运行指南](docs/guides/local-development.md)。
+打开 `http://127.0.0.1:18080`（或经 Caddy 反代 HTTPS 域名）完成单管理员初始化，并在设置页配置 Bangumi / Emby / 代理。
+
+### 本地开发
+
+使用 [mise.toml](mise.toml) 锁定 Go、Node、sqlc 与 golangci-lint：
+
+```bash
+mise install
+pnpm --dir web install --frozen-lockfile
+
+# 终端 1：Go API + Worker
+mise run dev-api
+
+# 终端 2：Vite 开发服务器（自动代理 /api、/healthz、/mcp）
+mise run dev-web
+```
+
+运行全量本地 CI 校验（契约防漂移 + Go lint/race tests + Web lint/typecheck/test/build + ShellCheck）：
+
+```bash
+mise run check
+```
 
 ## 文档入口
 
-| 要做什么 | 从这里开始 |
+| 主题 | 文档 |
 |---|---|
-| 日常协作、迭代与发版流程 | [协作手册](docs/workflow.md) · [AGENTS](AGENTS.md) |
-| 汇报 Bug、痛点或重构想法 | [GitHub Issues](https://github.com/ogas1024/anitrace/issues/new/choose)（或直接对 Agent 使用 `/feedback`） |
-| 本地开发、检查与重构 | [开发指南](docs/guides/development.md) · [重构指南](docs/guides/refactoring.md) |
-| 部署、升级和恢复 | [容器手册](docs/guides/containers.md) · [Ten0 自动更新与回滚](docs/workflow.md#步骤四ten0-自动跟进最新版一次性配置) |
-| 查产品规则、架构与接口 | [文档地图](docs/README.md) |
-
-## 怎样长期维护
-
-日常采用与 MarkHub 一致的人 × Agent 轻量化闭环：使用中随时通过 `/feedback` 批判性核实并沉淀为去重的 GitHub Issues；需要推进时使用 `/iterate`（或 `/parallel`）由 Agent 自主排优装箱、隔离 worktree 开发、跑 `mise run check`、提交 PR、等 CI 绿灯后 squash-merge，并按规则自动打 `vX.Y.Z` Tag 触发双架构 GHCR 镜像构建与 Ten0 自动更新。详见 [协作手册](docs/workflow.md)。
-
-当前采用 React + TypeScript + Vite、FastAPI + Python、SQLite，一个 Docker 部署单元。产品、界面、技术栈与数据模型都可以重新设计；每次重做明确保留哪些资料，并验证转换与恢复。现行文档随行为更新，历史计划和证据保留供追溯。
+| 领域词表 | [GLOSSARY.md](GLOSSARY.md) |
+| 产品需求与验收用例（D1–D13 / A01–A10） | [docs/requirements.md](docs/requirements.md) |
+| 系统架构、数据模型与 CI/CD | [docs/architecture.md](docs/architecture.md) |
+| 分会话重构计划 | [docs/plan.md](docs/plan.md) |
+| 日常协作、发版与 VPS 自动更新 | [docs/workflow.md](docs/workflow.md) · [AGENTS.md](AGENTS.md) |
+| 完整文档索引 | [docs/README.md](docs/README.md) |

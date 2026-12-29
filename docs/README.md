@@ -1,21 +1,20 @@
 # 文档地图
 
-日常协作与迭代流程见 [协作手册](workflow.md) 和 [AGENTS.md](../AGENTS.md)；按任务查阅下表即可，无需每次通读全部文档。
-
-## 产品、架构与开发
+## v0.7 核心文档（现行真源）
 
 | 任务 | 文档 |
 |---|---|
-| 日常协作、发版与 Ten0 自动更新 | [协作手册](workflow.md) · [维护入口](../CONTRIBUTING.md) |
-| 了解产品、收藏和页面 | [产品与交互](product/overview.md) |
-| 观看记录、重看、补录 | [观看语义](product/watching-history.md) · [观看体验](product/watching-experience.md) |
-| 架构、数据责任、可替换边界 | [架构与数据](reference/architecture.md) |
-| Bangumi／Emby 外部协议 | [服务接入](reference/integrations.md) · [Emby 观看联动](reference/emby-watching.md) |
-| Emby 自动关联排查流程 | [媒体关联排查流程](guides/media-linking.md) |
-| API 与错误语义 | [API 参考](reference/api.md) · [Agent REST](guides/agent-api.md) |
-| 来源标题与人工标签 | [资源契约](reference/resource-tags.md) |
-| 页面、控件、图标、动效 | [UI 参考](reference/ui.md) |
-| 验收行为与导出 | [行为用例](reference/acceptance.md) · [export v2 Schema](contracts/export-v2.schema.json) · [示例](contracts/export-v2.example.json) |
-| 本地开发与运行 | [开发与检查命令](guides/development.md) · [本地运行与数据工具](guides/local-development.md) |
-| 运维、Docker、Emby 配置 | [运维与恢复](guides/operations.md) · [容器手册](guides/containers.md) · [Emby 使用](guides/emby.md) |
-| 整体重做与资料转换 | [重构指南](guides/refactoring.md) |
+| 领域术语与命名边界 | [领域词表](../GLOSSARY.md) |
+| 产品决策（D1–D13）、4 页范围与验收用例（A01–A10） | [需求文档](requirements.md) |
+| 单二进制 Go + SQLite + Web 架构、Schema、CLI/MCP 与 CI/CD | [系统架构与契约](architecture.md) |
+| 分会话里程碑计划 | [开发计划](plan.md) |
+| OpenAPI 3.1 机器契约 | [openapi/openapi.json](../openapi/openapi.json) |
+| 日常协作、发版与自动更新 | [协作手册](workflow.md) · [AGENTS.md](../AGENTS.md) |
+
+## 专题参考与历史归档
+
+| 任务 | 文档 |
+|---|---|
+| 8 项资源标签与单页抓取契约 | [资源契约](reference/resource-tags.md) |
+| Emby 自动关联排查原则 | [媒体关联排查流程](guides/media-linking.md) |
+| 历史设计参考（v0.6 归档） | `docs/product/`、`docs/reference/`、`docs/guides/` |

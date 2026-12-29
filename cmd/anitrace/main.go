@@ -38,6 +38,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "serve":
 		return runServe(args[1:])
+	case "healthcheck":
+		return runHealthcheck(args[1:])
 	case "openapi":
 		return runOpenAPI(args[1:])
 	case "version", "--version", "-v":
@@ -51,8 +53,37 @@ func run(args []string) error {
 		}
 		return runner.Run(ctx, args)
 	default:
-		return fmt.Errorf("unknown subcommand %q (supported: serve, openapi, works, footprints, sync, export, mcp, admin, version)", args[0])
+		return fmt.Errorf("unknown subcommand %q (supported: serve, healthcheck, openapi, works, footprints, sync, export, mcp, admin, version)", args[0])
 	}
+}
+
+func runHealthcheck(args []string) error {
+	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
+	defaultAddr := envOrDefault("ANITRACE_ADDR", ":18080")
+	defaultURL := "http://127.0.0.1" + defaultAddr + "/healthz"
+	if !strings.HasPrefix(defaultAddr, ":") {
+		defaultURL = "http://" + defaultAddr + "/healthz"
+	}
+	targetURL := fs.String("url", defaultURL, "healthz endpoint URL")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, *targetURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthcheck returned status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 func runOpenAPI(args []string) error {

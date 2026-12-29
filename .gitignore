@@ -19,31 +19,18 @@ backups/
 .env
 .env.*
 !.env.example
-config/development.env
 secrets/
 *.secret
-# 密码哈希文件与外部 token 由部署渠道提供
-password_hash*
-*_token_file
-bangumi_token*
-emby_token*
 
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-htmlcov/
-.coverage
-coverage.xml
+# Go 构建产物与嵌入式前端构建产物
+/anitrace
+bin/
+internal/transport/httpapi/webdist/dist/*
+!internal/transport/httpapi/webdist/dist/.gitkeep
 
 # Node / 前端
 node_modules/
-dist/
+web/dist/
 dist-ssr/
 *.local
 .pnpm-store/
@@ -59,5 +46,3 @@ tmp/
 .idea/
 .vscode/*
 !.vscode/extensions.json
-config/docker.env
-compose.providers.yaml

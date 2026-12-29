@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Safe pull-based auto-updater for a single-host AniTrace Docker Compose deployment.
-# Checks GHCR for a newer image digest, restarts only when updated, verifies /api/v1/health,
+# Checks GHCR for a newer image digest, restarts only when updated, verifies /healthz,
 # and automatically rolls back to the previous local image if healthcheck fails.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +18,7 @@ else
 fi
 
 SERVICE="${ANITRACE_SERVICE:-anitrace}"
-HEALTH_URL="${ANITRACE_HEALTH_URL:-http://127.0.0.1:18080/api/v1/health}"
+HEALTH_URL="${ANITRACE_HEALTH_URL:-http://127.0.0.1:18080/healthz}"
 HEALTH_TIMEOUT="${ANITRACE_HEALTH_TIMEOUT:-30}"
 LOCK_DIR="${ANITRACE_LOCK_DIR:-/tmp/anitrace-update.lock}"
 
@@ -94,7 +94,7 @@ if [[ -n "${OLD_IMAGE_ID}" && "${OLD_IMAGE_ID}" != "${NEW_IMAGE_ID}" ]]; then
   if wait_healthy; then
     log "Rollback succeeded; previous version is healthy again."
   else
-    log "ERROR: rollback container is still unhealthy; manual inspection required (check /data/backups/)."
+    log "ERROR: rollback container is still unhealthy; manual inspection required (check /data/pre-migrate-backups/)."
   fi
 fi
 

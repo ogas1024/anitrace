@@ -53,10 +53,49 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  binaries:
+    name: Build Static Binaries & Publish Release
+    needs: [docker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v3
+        with:
+          cache: true
+      - name: Build embedded web bundle
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.32.1 --activate
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web run build
+          rm -rf internal/transport/httpapi/webdist/dist/*
+          cp -R web/dist/. internal/transport/httpapi/webdist/dist/
+      - name: Cross-compile static binaries
+        run: |
+          mkdir -p release-dist
+          VERSION="${GITHUB_REF_NAME}"
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            OUT="anitrace_${VERSION}_${GOOS}_${GOARCH}"
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+              go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+              -o "release-dist/anitrace" ./cmd/anitrace
+            tar -C release-dist -czf "release-dist/${OUT}.tar.gz" anitrace
+            rm -f release-dist/anitrace
+          done
+          (cd release-dist && sha256sum *.tar.gz > checksums.txt)
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-dist/*.tar.gz
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
+            release-dist/*.tar.gz \
+            release-dist/checksums.txt \
             --generate-notes \
             --title "AniTrace ${GITHUB_REF_NAME}"
