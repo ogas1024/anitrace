@@ -19,4 +19,6 @@ var (
 	ErrUpstream             = errors.New("upstream service error")
 	ErrSourceUnsupported    = errors.New("resource source is not supported for automatic fetching")
 	ErrSourceUnavailable    = errors.New("resource source is unavailable")
+	ErrEmbyNotConfigured    = errors.New("emby server is not configured")
+	ErrTMDBNotConfigured    = errors.New("tmdb API key is not configured")
 )

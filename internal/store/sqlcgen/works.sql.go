@@ -107,6 +107,54 @@ func (q *Queries) GetWorkByID(ctx context.Context, id string) (Work, error) {
 	return i, err
 }
 
+const listAllCollectedWorks = `-- name: ListAllCollectedWorks :many
+SELECT id, bangumi_subject_id, name, name_cn, image_url, summary, air_date, total_episodes, score, rank, status, collected_at, bangumi_updated_at, tmdb_override, tmdb_resolved, media_status, created_at, updated_at FROM works
+WHERE status IS NOT NULL
+ORDER BY updated_at DESC, id ASC
+`
+
+func (q *Queries) ListAllCollectedWorks(ctx context.Context) ([]Work, error) {
+	rows, err := q.db.QueryContext(ctx, listAllCollectedWorks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Work{}
+	for rows.Next() {
+		var i Work
+		if err := rows.Scan(
+			&i.ID,
+			&i.BangumiSubjectID,
+			&i.Name,
+			&i.NameCn,
+			&i.ImageUrl,
+			&i.Summary,
+			&i.AirDate,
+			&i.TotalEpisodes,
+			&i.Score,
+			&i.Rank,
+			&i.Status,
+			&i.CollectedAt,
+			&i.BangumiUpdatedAt,
+			&i.TmdbOverride,
+			&i.TmdbResolved,
+			&i.MediaStatus,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCollectedBangumiSubjectIDs = `-- name: ListCollectedBangumiSubjectIDs :many
 SELECT bangumi_subject_id FROM works WHERE status IS NOT NULL
 `
@@ -392,6 +440,43 @@ func (q *Queries) ListWorksByBangumiSubjectIDs(ctx context.Context, subjectIds [
 	return items, nil
 }
 
+const setAllWorksMediaStatusUnknown = `-- name: SetAllWorksMediaStatusUnknown :exec
+UPDATE works
+SET media_status = 'unknown', updated_at = ?
+WHERE status IS NOT NULL
+`
+
+func (q *Queries) SetAllWorksMediaStatusUnknown(ctx context.Context, updatedAt string) error {
+	_, err := q.db.ExecContext(ctx, setAllWorksMediaStatusUnknown, updatedAt)
+	return err
+}
+
+const updateWorkMediaInfo = `-- name: UpdateWorkMediaInfo :exec
+UPDATE works
+SET
+    tmdb_resolved = ?,
+    media_status = ?,
+    updated_at = ?
+WHERE id = ?
+`
+
+type UpdateWorkMediaInfoParams struct {
+	TmdbResolved *string `json:"tmdb_resolved"`
+	MediaStatus  string  `json:"media_status"`
+	UpdatedAt    string  `json:"updated_at"`
+	ID           string  `json:"id"`
+}
+
+func (q *Queries) UpdateWorkMediaInfo(ctx context.Context, arg UpdateWorkMediaInfoParams) error {
+	_, err := q.db.ExecContext(ctx, updateWorkMediaInfo,
+		arg.TmdbResolved,
+		arg.MediaStatus,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const updateWorkStatus = `-- name: UpdateWorkStatus :one
 UPDATE works
 SET
@@ -416,6 +501,47 @@ func (q *Queries) UpdateWorkStatus(ctx context.Context, arg UpdateWorkStatusPara
 		arg.UpdatedAt,
 		arg.ID,
 	)
+	var i Work
+	err := row.Scan(
+		&i.ID,
+		&i.BangumiSubjectID,
+		&i.Name,
+		&i.NameCn,
+		&i.ImageUrl,
+		&i.Summary,
+		&i.AirDate,
+		&i.TotalEpisodes,
+		&i.Score,
+		&i.Rank,
+		&i.Status,
+		&i.CollectedAt,
+		&i.BangumiUpdatedAt,
+		&i.TmdbOverride,
+		&i.TmdbResolved,
+		&i.MediaStatus,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateWorkTMDBOverride = `-- name: UpdateWorkTMDBOverride :one
+UPDATE works
+SET
+    tmdb_override = ?,
+    updated_at = ?
+WHERE id = ?
+RETURNING id, bangumi_subject_id, name, name_cn, image_url, summary, air_date, total_episodes, score, rank, status, collected_at, bangumi_updated_at, tmdb_override, tmdb_resolved, media_status, created_at, updated_at
+`
+
+type UpdateWorkTMDBOverrideParams struct {
+	TmdbOverride *string `json:"tmdb_override"`
+	UpdatedAt    string  `json:"updated_at"`
+	ID           string  `json:"id"`
+}
+
+func (q *Queries) UpdateWorkTMDBOverride(ctx context.Context, arg UpdateWorkTMDBOverrideParams) (Work, error) {
+	row := q.db.QueryRowContext(ctx, updateWorkTMDBOverride, arg.TmdbOverride, arg.UpdatedAt, arg.ID)
 	var i Work
 	err := row.Scan(
 		&i.ID,

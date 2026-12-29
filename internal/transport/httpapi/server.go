@@ -41,6 +41,7 @@ type Dependencies struct {
 	Library    *core.LibraryService
 	Footprints *core.FootprintService
 	Resources  *core.ResourceService
+	Emby       *core.EmbyService
 }
 
 // Server wraps the Chi router and Huma OpenAPI 3.1 API instance.
@@ -211,6 +212,7 @@ func (s *Server) registerRoutes() {
 	s.registerLibraryRoutes(authedGroup, authSecurity, sessionSecurity)
 	s.registerFootprintRoutes(authedGroup, authSecurity)
 	s.registerResourceRoutes(authedGroup, authSecurity)
+	s.registerEmbyRoutes(authedGroup, authSecurity, sessionSecurity)
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
@@ -341,7 +343,7 @@ func mapDomainError(err error) error {
 		return huma.Error429TooManyRequests(err.Error())
 	case errors.Is(err, domain.ErrValidation), errors.Is(err, domain.ErrSourceUnsupported):
 		return huma.Error422UnprocessableEntity(err.Error())
-	case errors.Is(err, domain.ErrInvalidArgument), errors.Is(err, domain.ErrNotInitialized), errors.Is(err, domain.ErrUnsafeURL), errors.Is(err, domain.ErrBangumiNotConfigured):
+	case errors.Is(err, domain.ErrInvalidArgument), errors.Is(err, domain.ErrNotInitialized), errors.Is(err, domain.ErrUnsafeURL), errors.Is(err, domain.ErrBangumiNotConfigured), errors.Is(err, domain.ErrEmbyNotConfigured), errors.Is(err, domain.ErrTMDBNotConfigured):
 		return huma.Error400BadRequest(err.Error())
 	case errors.Is(err, domain.ErrUpstream), errors.Is(err, domain.ErrSourceUnavailable):
 		return huma.Error502BadGateway(err.Error())

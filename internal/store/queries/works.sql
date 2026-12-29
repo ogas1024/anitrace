@@ -111,3 +111,29 @@ FROM works w
 WHERE w.status = 'wish'
 ORDER BY RANDOM()
 LIMIT ?;
+
+-- name: ListAllCollectedWorks :many
+SELECT * FROM works
+WHERE status IS NOT NULL
+ORDER BY updated_at DESC, id ASC;
+
+-- name: UpdateWorkMediaInfo :exec
+UPDATE works
+SET
+    tmdb_resolved = ?,
+    media_status = ?,
+    updated_at = ?
+WHERE id = ?;
+
+-- name: UpdateWorkTMDBOverride :one
+UPDATE works
+SET
+    tmdb_override = ?,
+    updated_at = ?
+WHERE id = ?
+RETURNING *;
+
+-- name: SetAllWorksMediaStatusUnknown :exec
+UPDATE works
+SET media_status = 'unknown', updated_at = ?
+WHERE status IS NOT NULL;

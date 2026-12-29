@@ -39,14 +39,15 @@ type Episode struct {
 	UpdatedAt        time.Time     `json:"updated_at"`
 }
 
-// WorkDetail combines a Work with its cached episodes, current resource note, and completion hints.
+// WorkDetail combines a Work with its cached episodes, current resource note, media bindings, and completion hints.
 type WorkDetail struct {
-	Work                   Work         `json:"work"`
-	Episodes               []Episode    `json:"episodes"`
-	Resource               ResourceNote `json:"resource"`
-	MainEpisodesTotal      int64        `json:"main_episodes_total"`
-	MainEpisodesWatched    int64        `json:"main_episodes_watched"`
-	AllMainEpisodesWatched bool         `json:"all_main_episodes_watched"`
+	Work                   Work           `json:"work"`
+	Episodes               []Episode      `json:"episodes"`
+	Resource               ResourceNote   `json:"resource"`
+	MediaBindings          []MediaBinding `json:"media_bindings"`
+	MainEpisodesTotal      int64          `json:"main_episodes_total"`
+	MainEpisodesWatched    int64          `json:"main_episodes_watched"`
+	AllMainEpisodesWatched bool           `json:"all_main_episodes_watched"`
 }
 
 // WorkListPage is a paginated list of works for the collection wall.
