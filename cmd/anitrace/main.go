@@ -107,6 +107,7 @@ func runServe(args []string) error {
 	librarySvc := core.NewLibraryService(st, box, settingsSvc, queue, footprintSvc, core.LibraryOptions{
 		Logger: logger,
 	})
+	resourceSvc := core.NewResourceService(st, settingsSvc, core.ResourceOptions{})
 
 	apiSrv := httpapi.New(httpapi.Dependencies{
 		Health:     st,
@@ -114,6 +115,7 @@ func runServe(args []string) error {
 		Settings:   settingsSvc,
 		Library:    librarySvc,
 		Footprints: footprintSvc,
+		Resources:  resourceSvc,
 	}, httpapi.Config{
 		Version:      version,
 		SecureCookie: *secureCookie,

@@ -533,9 +533,16 @@ func (s *LibraryService) GetWorkDetail(ctx context.Context, workID string, refre
 	}
 
 	work := workRowToDomainWork(row, mainWatched)
+	resource := emptyResourceNote()
+	if resRow, resErr := s.store.Reader().GetResourceNoteByWorkID(ctx, workID); resErr == nil {
+		resource = resourceNoteRowToDomain(resRow)
+	} else if !errors.Is(resErr, sql.ErrNoRows) {
+		return domain.WorkDetail{}, fmt.Errorf("get resource note: %w", resErr)
+	}
 	return domain.WorkDetail{
 		Work:                   work,
 		Episodes:               episodes,
+		Resource:               resource,
 		MainEpisodesTotal:      mainTotal,
 		MainEpisodesWatched:    mainWatched,
 		AllMainEpisodesWatched: mainTotal > 0 && mainWatched >= mainTotal,

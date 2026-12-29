@@ -724,6 +724,38 @@
         ],
         "type": "object"
       },
+      "InspectResourceInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/InspectResourceInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "source_url": {
+            "description": "Public resource URL (dmhy, Mikan, or Nyaa); mutually exclusive with title.",
+            "maxLength": 4096,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Raw release title to parse without network I/O; mutually exclusive with source_url.",
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "IssuedAPIToken": {
         "additionalProperties": false,
         "properties": {
@@ -1049,6 +1081,249 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "ReplaceWorkResourceInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReplaceWorkResourceInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "source_title": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "maxLength": 4096,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "$ref": "#/components/schemas/ResourceTagsInput"
+          }
+        },
+        "required": [
+          "source_url",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ResourceInspection": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ResourceInspection.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "source_title": {
+            "type": "string"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/ResourceTags"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_title",
+          "tags",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "ResourceNote": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ResourceNote.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "$ref": "#/components/schemas/ResourceTags"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source_url",
+          "source_title",
+          "tags",
+          "note",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ResourceTags": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_codecs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "release_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle_languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subtitle_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "video_bit_depth": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "video_codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "release_groups",
+          "resolution",
+          "source",
+          "video_codec",
+          "video_bit_depth",
+          "audio_codecs",
+          "subtitle_languages",
+          "subtitle_types"
+        ],
+        "type": "object"
+      },
+      "ResourceTagsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_codecs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "type": "array"
+          },
+          "release_groups": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle_languages": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "subtitle_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "video_bit_depth": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "video_codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "RevokeAPITokenOutputBody": {
@@ -1402,6 +1677,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "resource": {
+            "$ref": "#/components/schemas/ResourceNote"
+          },
           "work": {
             "$ref": "#/components/schemas/Work"
           }
@@ -1409,6 +1687,7 @@
         "required": [
           "work",
           "episodes",
+          "resource",
           "main_episodes_total",
           "main_episodes_watched",
           "all_main_episodes_watched"
@@ -2301,6 +2580,55 @@
         ]
       }
     },
+    "/api/v1/resources/inspect": {
+      "post": {
+        "operationId": "inspect-resource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectResourceInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceInspection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Inspect a supported resource URL (dmhy/Mikan/Nyaa) or raw release title into 8 draft tags",
+        "tags": [
+          "Resources"
+        ]
+      }
+    },
     "/api/v1/search/bangumi": {
       "get": {
         "operationId": "search-bangumi",
@@ -2842,6 +3170,112 @@
         "summary": "Optimistically update a single episode status and enqueue Bangumi write",
         "tags": [
           "Works"
+        ]
+      }
+    },
+    "/api/v1/works/{id}/resource": {
+      "get": {
+        "operationId": "get-work-resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNote"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get the current saved resource note for a work",
+        "tags": [
+          "Resources"
+        ]
+      },
+      "put": {
+        "operationId": "replace-work-resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceWorkResourceInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNote"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replace the current resource note and confirmed 8-tag metadata for a work",
+        "tags": [
+          "Resources"
         ]
       }
     },
