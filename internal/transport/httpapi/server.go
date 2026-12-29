@@ -35,9 +35,11 @@ type Config struct {
 
 // Dependencies holds the core services wired into the HTTP transport.
 type Dependencies struct {
-	Health   HealthChecker
-	Auth     *core.AuthService
-	Settings *core.SettingsService
+	Health     HealthChecker
+	Auth       *core.AuthService
+	Settings   *core.SettingsService
+	Library    *core.LibraryService
+	Footprints *core.FootprintService
 }
 
 // Server wraps the Chi router and Huma OpenAPI 3.1 API instance.
@@ -204,6 +206,9 @@ func (s *Server) registerRoutes() {
 		Tags:        []string{"Settings"},
 		Security:    sessionSecurity,
 	}, s.handleUpdateSettings)
+
+	s.registerLibraryRoutes(authedGroup, authSecurity, sessionSecurity)
+	s.registerFootprintRoutes(authedGroup, authSecurity)
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
@@ -328,12 +333,14 @@ func mapDomainError(err error) error {
 		return huma.Error403Forbidden(err.Error())
 	case errors.Is(err, domain.ErrNotFound):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, domain.ErrAlreadySetup), errors.Is(err, domain.ErrConflict):
+	case errors.Is(err, domain.ErrAlreadySetup), errors.Is(err, domain.ErrConflict), errors.Is(err, domain.ErrBangumiAuthPaused):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, domain.ErrRateLimited):
 		return huma.Error429TooManyRequests(err.Error())
-	case errors.Is(err, domain.ErrInvalidArgument), errors.Is(err, domain.ErrNotInitialized), errors.Is(err, domain.ErrUnsafeURL):
+	case errors.Is(err, domain.ErrInvalidArgument), errors.Is(err, domain.ErrNotInitialized), errors.Is(err, domain.ErrUnsafeURL), errors.Is(err, domain.ErrBangumiNotConfigured):
 		return huma.Error400BadRequest(err.Error())
+	case errors.Is(err, domain.ErrUpstream):
+		return huma.Error502BadGateway(err.Error())
 	default:
 		return huma.Error500InternalServerError("internal server error")
 	}
