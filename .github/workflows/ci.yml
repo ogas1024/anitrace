@@ -35,32 +35,11 @@ jobs:
         run: golangci-lint run ./...
       - name: Test with race detector
         run: go test -race -count=1 ./...
-
-  backend:
-    name: Backend (Pytest & Docs)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
-        with:
-          version: '0.10.9'
-          python-version: '3.13.12'
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-      - name: Install locked backend dependencies
-        run: uv sync --project backend --frozen
-      - name: Backend tests
-        run: (cd backend && uv run --frozen pytest -n auto -q)
-      - name: Docs, export schemas, and script tests
-        run: |
-          uv run --project backend --frozen python scripts/check_docs.py
-          uv run --project backend --frozen python -m unittest discover -s scripts/tests -v
       - name: ShellCheck
-        run: shellcheck docker/entrypoint.sh deploy/update.sh
+        run: shellcheck deploy/update.sh
 
-  frontend:
-    name: Frontend (Test & Build)
+  web:
+    name: Web (API Drift, Lint, Typecheck, Test & Build)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -68,15 +47,23 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24.14.0'
-      - name: Install locked frontend dependencies
+      - name: Install locked web dependencies
         run: |
           corepack enable
           corepack prepare pnpm@10.32.1 --activate
-          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir web install --frozen-lockfile
+      - name: Verify generated OpenAPI TypeScript types are up to date
+        run: |
+          pnpm --dir web run gen:api
+          git diff --exit-code web/src/api/generated
+      - name: Lint
+        run: pnpm --dir web run lint
+      - name: Typecheck
+        run: pnpm --dir web run typecheck
       - name: Test
-        run: pnpm --dir frontend test
+        run: pnpm --dir web run test
       - name: Build
-        run: pnpm --dir frontend build
+        run: pnpm --dir web run build
 
   docker:
     name: Docker Build Smoke Test

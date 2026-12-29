@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/ogas1024/anitrace/internal/core"
 	"github.com/ogas1024/anitrace/internal/domain"
+	"github.com/ogas1024/anitrace/internal/transport/httpapi/webdist"
 	mcpserver "github.com/ogas1024/anitrace/internal/transport/mcp"
 )
 
@@ -32,6 +34,7 @@ type Config struct {
 	Version      string
 	SecureCookie bool
 	TrustProxy   bool
+	WebFS        fs.FS
 }
 
 // Dependencies holds the core services wired into the HTTP transport.
@@ -228,6 +231,17 @@ func (s *Server) registerRoutes() {
 		TrustProxy: s.cfg.TrustProxy,
 	})
 	s.router.Handle("/mcp", mcpHandler)
+
+	// Embedded React SPA fallback for all non-API/MCP routes.
+	webFS := s.cfg.WebFS
+	if webFS == nil {
+		if embedded, err := webdist.FS(); err == nil {
+			webFS = embedded
+		}
+	}
+	if webFS != nil {
+		s.router.NotFound(NewSPAHandler(webFS).ServeHTTP)
+	}
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,6 @@
 go = "1.27.5"
 sqlc = "1.31.1"
 golangci-lint = "2.16.0"
-python = "3.13.12"
 node = "24.14.0"
 
 [tasks.sqlc]
@@ -13,6 +12,10 @@ run = "sqlc generate"
 description = "Export OpenAPI 3.1 contract from Go Huma router"
 run = "go run ./cmd/anitrace openapi --out openapi/openapi.json"
 
+[tasks.web-gen]
+description = "Generate TypeScript API types from openapi/openapi.json"
+run = "pnpm --dir web run gen:api"
+
 [tasks.go-lint]
 description = "Run golangci-lint on Go packages"
 run = "golangci-lint run ./..."
@@ -21,41 +24,50 @@ run = "golangci-lint run ./..."
 description = "Run Go test suite with race detector"
 run = "go test -race -count=1 ./..."
 
-[tasks.go-check]
-description = "Run Go lint, race tests, and contract drift verification"
-depends = ["go-lint", "go-test"]
+[tasks.web-lint]
+description = "Run ESLint on web/"
+run = "pnpm --dir web run lint"
 
-[tasks.test]
-description = "Run Go, backend pytest (parallel), and frontend vitest suites"
-run = [
-  "go test -race -count=1 ./...",
-  "cd backend && uv run --frozen pytest -n auto -q",
-  "pnpm --dir frontend test",
-]
+[tasks.web-typecheck]
+description = "Run TypeScript typecheck on web/"
+run = "pnpm --dir web run typecheck"
+
+[tasks.web-test]
+description = "Run Vitest suite on web/"
+run = "pnpm --dir web run test"
+
+[tasks.web-build]
+description = "Build production web bundle"
+run = "pnpm --dir web run build"
 
 [tasks.build]
-description = "Typecheck and build frontend production bundle"
-run = "pnpm --dir frontend build"
-
-[tasks.docs]
-description = "Validate documentation links, export schemas, and scripts tests"
+description = "Build web/ bundle, sync into embed dir, and compile single anitrace binary"
 run = [
-  "uv run --project backend --frozen python scripts/check_docs.py",
-  "uv run --project backend --frozen python -m unittest discover -s scripts/tests -v",
+  "pnpm --dir web run build",
+  "rm -rf internal/transport/httpapi/webdist/dist/* && cp -R web/dist/. internal/transport/httpapi/webdist/dist/",
+  "CGO_ENABLED=0 go build -trimpath -o bin/anitrace ./cmd/anitrace",
 ]
 
 [tasks.shell]
 description = "Validate shell scripts with shellcheck"
-run = "shellcheck docker/entrypoint.sh deploy/update.sh"
+run = "shellcheck deploy/update.sh"
+
+[tasks.drift]
+description = "Verify sqlc, OpenAPI 3.1, and generated web API client have zero drift"
+run = [
+  "sqlc generate && git diff --exit-code internal/store/sqlcgen",
+  "go run ./cmd/anitrace openapi --out openapi/openapi.json && git diff --exit-code openapi/openapi.json",
+  "pnpm --dir web run gen:api && git diff --exit-code web/src/api/generated",
+]
 
 [tasks.check]
-description = "Run full local CI parity check (go, backend, frontend, build, docs)"
-depends = ["go-lint", "test", "build", "docs"]
+description = "Run full local CI parity check (drift, Go lint/race tests, web lint/typecheck/test/build, shellcheck)"
+depends = ["drift", "go-lint", "go-test", "web-lint", "web-typecheck", "web-test", "web-build", "shell"]
 
 [tasks.dev-api]
-description = "Run AniTrace FastAPI backend in local dev mode"
-run = "cd backend && uv run --frozen uvicorn app.server:create_server --factory --reload --host 127.0.0.1 --port 8000"
+description = "Run Go AniTrace server in local dev mode"
+run = "ANITRACE_SECRET_KEY=${ANITRACE_SECRET_KEY:-dev-secret-key-change-me-0123456789} go run ./cmd/anitrace serve --addr 127.0.0.1:18080 --db ./data/anitrace.db"
 
 [tasks.dev-web]
-description = "Run Vite dev server for frontend UI"
-run = "pnpm --dir frontend dev"
+description = "Run Vite dev server for web/"
+run = "pnpm --dir web dev"

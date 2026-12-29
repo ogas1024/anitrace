@@ -6,14 +6,14 @@ updates:
       interval: weekly
     labels: [dependencies, ci]
 
-  - package-ecosystem: npm
-    directory: /frontend
+  - package-ecosystem: gomod
+    directory: /
     schedule:
       interval: weekly
     labels: [dependencies, ci]
 
-  - package-ecosystem: uv
-    directory: /backend
+  - package-ecosystem: npm
+    directory: /web
     schedule:
       interval: weekly
     labels: [dependencies, ci]
