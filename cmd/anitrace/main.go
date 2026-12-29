@@ -108,6 +108,9 @@ func runServe(args []string) error {
 		Logger: logger,
 	})
 	resourceSvc := core.NewResourceService(st, settingsSvc, core.ResourceOptions{})
+	embySvc := core.NewEmbyService(st, box, settingsSvc, queue, footprintSvc, core.EmbyOptions{
+		Logger: logger,
+	})
 
 	apiSrv := httpapi.New(httpapi.Dependencies{
 		Health:     st,
@@ -116,6 +119,7 @@ func runServe(args []string) error {
 		Library:    librarySvc,
 		Footprints: footprintSvc,
 		Resources:  resourceSvc,
+		Emby:       embySvc,
 	}, httpapi.Config{
 		Version:      version,
 		SecureCookie: *secureCookie,
@@ -141,6 +145,18 @@ func runServe(args []string) error {
 	go func() {
 		defer close(syncDone)
 		librarySvc.RunPeriodicSync(ctx)
+	}()
+
+	embySyncDone := make(chan struct{})
+	go func() {
+		defer close(embySyncDone)
+		embySvc.RunPeriodicSync(ctx)
+	}()
+
+	embyWatchDone := make(chan struct{})
+	go func() {
+		defer close(embyWatchDone)
+		embySvc.RunPeriodicWatchPoll(ctx)
 	}()
 
 	errCh := make(chan error, 1)
@@ -169,6 +185,8 @@ func runServe(args []string) error {
 	stop()
 	<-workerDone
 	<-syncDone
+	<-embySyncDone
+	<-embyWatchDone
 	return nil
 }
 

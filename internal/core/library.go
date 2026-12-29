@@ -539,10 +539,16 @@ func (s *LibraryService) GetWorkDetail(ctx context.Context, workID string, refre
 	} else if !errors.Is(resErr, sql.ErrNoRows) {
 		return domain.WorkDetail{}, fmt.Errorf("get resource note: %w", resErr)
 	}
+	bindingRows, err := s.store.Reader().ListMediaBindingsByWorkID(ctx, workID)
+	if err != nil {
+		return domain.WorkDetail{}, fmt.Errorf("list media bindings: %w", err)
+	}
+	bindings := enrichMediaBindings(ctx, s.store.Reader(), bindingRows)
 	return domain.WorkDetail{
 		Work:                   work,
 		Episodes:               episodes,
 		Resource:               resource,
+		MediaBindings:          bindings,
 		MainEpisodesTotal:      mainTotal,
 		MainEpisodesWatched:    mainWatched,
 		AllMainEpisodesWatched: mainTotal > 0 && mainWatched >= mainTotal,

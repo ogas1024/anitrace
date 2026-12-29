@@ -315,6 +315,74 @@
         ],
         "type": "object"
       },
+      "ConfigureEmbyInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ConfigureEmbyInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "api_key": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "base_url": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "library_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "watch_poll_minutes": {
+            "format": "int64",
+            "maximum": 1440,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "watch_sync_enabled": {
+            "type": "boolean"
+          },
+          "watch_user_id": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConfigureTMDBInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ConfigureTMDBInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "api_key": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "type": "object"
+      },
       "CreateAPITokenInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -370,6 +438,386 @@
         "required": [
           "work_id",
           "occurred_date"
+        ],
+        "type": "object"
+      },
+      "DeleteWorkMediaBindingOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeleteWorkMediaBindingOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "media_status": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "media_status"
+        ],
+        "type": "object"
+      },
+      "EmbyCatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "is_actual": {
+            "type": "boolean"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "premiere_date": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "tmdb_id": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "item_id",
+          "kind",
+          "name",
+          "is_actual"
+        ],
+        "type": "object"
+      },
+      "EmbyConfigStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmbyConfigStatus.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "has_webhook_secret": {
+            "type": "boolean"
+          },
+          "last_sync_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_sync_error": {
+            "type": "string"
+          },
+          "last_sync_ok": {
+            "type": "boolean"
+          },
+          "last_watch_poll_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_watch_poll_error": {
+            "type": "string"
+          },
+          "library_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "watch_baseline_done": {
+            "type": "boolean"
+          },
+          "watch_poll_minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "watch_sync_enabled": {
+            "type": "boolean"
+          },
+          "watch_user_id": {
+            "type": "string"
+          },
+          "watch_user_name": {
+            "type": "string"
+          },
+          "webhook_path": {
+            "type": "string"
+          },
+          "webhook_secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "library_ids",
+          "watch_sync_enabled",
+          "watch_baseline_done",
+          "watch_poll_minutes",
+          "has_webhook_secret",
+          "webhook_path",
+          "last_sync_ok"
+        ],
+        "type": "object"
+      },
+      "EmbyEpisodePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "episode_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "episode_number_end": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_actual": {
+            "type": "boolean"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "premiere_date": {
+            "type": "string"
+          },
+          "season_id": {
+            "type": "string"
+          },
+          "season_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "series_id": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "user_played": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "server_id",
+          "item_id",
+          "season_id",
+          "series_id",
+          "name",
+          "is_actual",
+          "user_played"
+        ],
+        "type": "object"
+      },
+      "EmbyLibraryInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "EmbySeasonPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_episode_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "premiere_date": {
+            "type": "string"
+          },
+          "season_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "series_id": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id",
+          "item_id",
+          "series_id",
+          "name",
+          "actual_episode_count"
+        ],
+        "type": "object"
+      },
+      "EmbyUserInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "EmbyWebhookPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmbyWebhookPayload.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "Event": {
+            "type": "string"
+          },
+          "Item": {
+            "$ref": "#/components/schemas/EmbyWebhookPayloadItemStruct"
+          },
+          "PlaybackInfo": {
+            "$ref": "#/components/schemas/EmbyWebhookPayloadPlaybackInfoStruct"
+          },
+          "Server": {
+            "$ref": "#/components/schemas/EmbyWebhookPayloadServerStruct"
+          },
+          "User": {
+            "$ref": "#/components/schemas/EmbyWebhookPayloadUserStruct"
+          }
+        },
+        "type": "object"
+      },
+      "EmbyWebhookPayloadItemStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "Id": {
+            "type": "string"
+          },
+          "Type": {
+            "type": "string"
+          },
+          "UserData": {
+            "$ref": "#/components/schemas/UserDataStruct"
+          }
+        },
+        "type": "object"
+      },
+      "EmbyWebhookPayloadPlaybackInfoStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "PlayedToCompletion": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "EmbyWebhookPayloadServerStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "Id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmbyWebhookPayloadUserStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "Id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmbyWebhookResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmbyWebhookResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "enqueued": {
+            "type": "boolean"
+          },
+          "ignored": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted",
+          "enqueued",
+          "ignored"
         ],
         "type": "object"
       },
@@ -868,6 +1316,141 @@
         ],
         "type": "object"
       },
+      "ListEmbyCatalogOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmbyCatalogOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmbyCatalogItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListEmbyLibrariesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmbyLibrariesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/EmbyLibraryInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "libraries"
+        ],
+        "type": "object"
+      },
+      "ListEmbySeasonEpisodesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmbySeasonEpisodesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/EmbyEpisodePreview"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "episodes"
+        ],
+        "type": "object"
+      },
+      "ListEmbySeriesSeasonsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmbySeriesSeasonsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/EmbySeasonPreview"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "seasons"
+        ],
+        "type": "object"
+      },
+      "ListEmbyUsersOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmbyUsersOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/EmbyUserInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
       "ListJobsOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -945,6 +1528,38 @@
         ],
         "type": "object"
       },
+      "ManualMediaBindingDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "emby_item_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "episode_end": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "episode_start": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "season"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "emby_item_id",
+          "kind"
+        ],
+        "type": "object"
+      },
       "MarkEpisodesUpToInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -965,6 +1580,67 @@
         },
         "required": [
           "up_to_sort"
+        ],
+        "type": "object"
+      },
+      "MediaBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "emby_item_id": {
+            "type": "string"
+          },
+          "emby_name": {
+            "type": "string"
+          },
+          "emby_series_id": {
+            "type": "string"
+          },
+          "emby_series_name": {
+            "type": "string"
+          },
+          "episode_end": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "episode_start": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "season_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "tmdb_id": {
+            "type": "string"
+          },
+          "work_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "work_id",
+          "server_id",
+          "emby_item_id",
+          "kind",
+          "source",
+          "confirmed_at"
         ],
         "type": "object"
       },
@@ -1395,6 +2071,64 @@
         ],
         "type": "object"
       },
+      "SetWorkMediaBindingsInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SetWorkMediaBindingsInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bindings": {
+            "items": {
+              "$ref": "#/components/schemas/ManualMediaBindingDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bindings"
+        ],
+        "type": "object"
+      },
+      "SetWorkMediaBindingsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SetWorkMediaBindingsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bindings": {
+            "items": {
+              "$ref": "#/components/schemas/MediaBinding"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "media_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bindings",
+          "media_status"
+        ],
+        "type": "object"
+      },
       "SetWorkStatusBySubjectInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1478,6 +2212,28 @@
         ],
         "type": "object"
       },
+      "SetWorkTMDBOverrideInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SetWorkTMDBOverrideInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
       "SetupAdminInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1504,6 +2260,31 @@
         "required": [
           "username",
           "password"
+        ],
+        "type": "object"
+      },
+      "TMDBConfigStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TMDBConfigStatus.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured"
         ],
         "type": "object"
       },
@@ -1545,6 +2326,15 @@
             "$ref": "#/components/schemas/ProxyStruct"
           },
           "show_bangumi_rating": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "UserDataStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "Played": {
             "type": "boolean"
           }
         },
@@ -1677,6 +2467,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "media_bindings": {
+            "items": {
+              "$ref": "#/components/schemas/MediaBinding"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "resource": {
             "$ref": "#/components/schemas/ResourceNote"
           },
@@ -1688,6 +2487,7 @@
           "work",
           "episodes",
           "resource",
+          "media_bindings",
           "main_episodes_total",
           "main_episodes_watched",
           "all_main_episodes_watched"
@@ -2147,6 +2947,178 @@
         ]
       }
     },
+    "/api/v1/emby/items": {
+      "get": {
+        "operationId": "list-emby-catalog-items",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "",
+                "movie",
+                "series"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmbyCatalogOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Search synced local Emby movies and series for manual binding",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/emby/seasons/{season_id}/episodes": {
+      "get": {
+        "operationId": "list-emby-season-episodes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmbySeasonEpisodesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Preview actual synced Emby episodes inside a season",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/emby/series/{series_id}/seasons": {
+      "get": {
+        "operationId": "list-emby-series-seasons",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmbySeriesSeasonsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List synced Emby seasons (including Season 00 Specials) for a series",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
     "/api/v1/footprints": {
       "get": {
         "operationId": "list-footprints",
@@ -2524,6 +3496,497 @@
         "summary": "Enqueue a Bangumi full collection sync",
         "tags": [
           "Bangumi"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby": {
+      "delete": {
+        "operationId": "disconnect-emby",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OKOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Disconnect Emby integration and clear stored API key",
+        "tags": [
+          "Emby"
+        ]
+      },
+      "get": {
+        "operationId": "get-emby-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbyConfigStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Emby integration and watch sync status",
+        "tags": [
+          "Emby"
+        ]
+      },
+      "put": {
+        "operationId": "configure-emby",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigureEmbyInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbyConfigStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Validate and save encrypted Emby connection and watch sync settings",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/libraries": {
+      "get": {
+        "operationId": "list-emby-libraries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmbyLibrariesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List available media libraries from configured Emby server",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/sync": {
+      "post": {
+        "operationId": "trigger-emby-sync",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Enqueue an Emby library snapshot sync and auto-matching job",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/users": {
+      "get": {
+        "operationId": "list-emby-users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmbyUsersOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List available users from configured Emby server",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/watch-poll": {
+      "post": {
+        "operationId": "trigger-emby-watch-poll",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Enqueue an immediate Emby UserData.Played watch poll job",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/webhook": {
+      "post": {
+        "operationId": "emby-webhook",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Emby-Webhook-Secret",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-AniTrace-Webhook-Secret",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbyWebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbyWebhookResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Receive Emby webhook wakeup to trigger immediate UserData.Played watch poll",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/emby/webhook-secret/rotate": {
+      "post": {
+        "operationId": "rotate-emby-webhook-secret",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbyConfigStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Rotate the Emby webhook wakeup secret",
+        "tags": [
+          "Emby"
+        ]
+      }
+    },
+    "/api/v1/integrations/tmdb": {
+      "delete": {
+        "operationId": "disconnect-tmdb",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OKOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove stored optional TMDB API key",
+        "tags": [
+          "TMDB"
+        ]
+      },
+      "get": {
+        "operationId": "get-tmdb-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TMDBConfigStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get optional TMDB API configuration status",
+        "tags": [
+          "TMDB"
+        ]
+      },
+      "put": {
+        "operationId": "configure-tmdb",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigureTMDBInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TMDBConfigStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Validate and save encrypted optional TMDB API key",
+        "tags": [
+          "TMDB"
         ]
       }
     },
@@ -3173,6 +4636,122 @@
         ]
       }
     },
+    "/api/v1/works/{id}/media-bindings": {
+      "put": {
+        "operationId": "set-work-media-bindings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkMediaBindingsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWorkMediaBindingsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Save manually confirmed Emby media bindings (never overwritten by auto-scan)",
+        "tags": [
+          "Works"
+        ]
+      }
+    },
+    "/api/v1/works/{id}/media-bindings/{binding_id}": {
+      "delete": {
+        "operationId": "delete-work-media-binding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteWorkMediaBindingOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a single media binding from a work",
+        "tags": [
+          "Works"
+        ]
+      }
+    },
     "/api/v1/works/{id}/resource": {
       "get": {
         "operationId": "get-work-resource",
@@ -3333,6 +4912,65 @@
           }
         ],
         "summary": "Optimistically update work collection status and enqueue Bangumi write",
+        "tags": [
+          "Works"
+        ]
+      }
+    },
+    "/api/v1/works/{id}/tmdb": {
+      "put": {
+        "operationId": "set-work-tmdb-override",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkTMDBOverrideInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set or clear a manual TMDB movie/TV/season target override for a work",
         "tags": [
           "Works"
         ]
