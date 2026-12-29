@@ -10,25 +10,23 @@
 
 ### 首要任务（默认执行）
 
-- **S1**：Go 后端骨架、SQLite + `sqlc` + `goose`、安全底座、加密配置、出站代理与持久化 Worker Queue
+- **S2**：Bangumi 适配器、0ms 乐观写 + Worker Queue 异步直写、20/页只读搜索、极简观看足迹 `/history` 聚合与年度统计（前置 `S1` 已完成）
 
 ### 其他已解锁（可指定执行或并行）
 
-- 暂无（需先合入 `S1` 解锁 `S2` / `S3` / `S4`）
+- **S3**：8 项资源标签解析器 + dmhy / Mikan / Nyaa 单页抓取器与资源备注 CRUD（前置 `S1` 已完成，可与 `S2` 并行）
 
 ### 后续待解锁队列
 
 | 切片 | 前置依赖 | 预计规模 | 核心交付 |
 |---|---|---|---|
-| **S2** | `S1` | `size:L` | Bangumi 适配器、0ms 乐观写 + Worker Queue 异步直写、20/页只读搜索、极简观看足迹 `/history` 聚合与年度统计 |
-| **S3** | `S1` | `size:M` | 8 项资源标签解析器 + dmhy / Mikan / Nyaa 单页抓取器与资源备注 CRUD |
 | **S4** | `S2` | `size:L` | Emby 本地库快照、嵌入式映射表 + 定时更新工作流、三层高召回分季匹配、`未入库` 四态筛选、`UserData.Played` 单向播放同步与 Webhook 唤醒 |
 | **S5** | `S2`, `S3`, `S4` | `size:M` | 远程 `anitrace` CLI + 官方 Go MCP Server（Streamable HTTP & Stdio）+ 版本化 JSON 导出恢复 |
 | **S6** | `S2`, `S3`, `S4`, `S5` | `size:L` | 全新极简 4 页 React `web/` 前端（OpenAPI 自动生成客户端 + 0ms 乐观更新）、切换 `Dockerfile`/`compose.yaml`/CI、移除旧 Python `backend/` 与旧 `frontend/` 并发布 `v0.7.0` |
 
 ### 已完成
 
-- 暂无。
+- **S1**（#107）：Go 后端骨架、SQLite + `sqlc` + `goose`、安全底座、加密配置、出站代理与持久化 Worker Queue
 
 ---
 

@@ -14,6 +14,28 @@ permissions:
   contents: read
 
 jobs:
+  go:
+    name: Go (Lint, Race Tests & Drift)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v3
+        with:
+          cache: true
+      - name: Verify sqlc generated code is up to date
+        run: |
+          sqlc generate
+          git diff --exit-code internal/store/sqlcgen
+      - name: Verify OpenAPI 3.1 contract is up to date
+        run: |
+          go run ./cmd/anitrace openapi --out openapi/openapi.json
+          git diff --exit-code openapi/openapi.json
+      - name: Lint
+        run: golangci-lint run ./...
+      - name: Test with race detector
+        run: go test -race -count=1 ./...
+
   backend:
     name: Backend (Pytest & Docs)
     runs-on: ubuntu-24.04
