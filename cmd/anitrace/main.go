@@ -103,11 +103,17 @@ func runServe(args []string) error {
 	authSvc := core.NewAuthService(st, core.AuthOptions{})
 	settingsSvc := core.NewSettingsService(st, box)
 	queue := worker.NewQueue(st, worker.Options{Logger: logger})
+	footprintSvc := core.NewFootprintService(st, nil)
+	librarySvc := core.NewLibraryService(st, box, settingsSvc, queue, footprintSvc, core.LibraryOptions{
+		Logger: logger,
+	})
 
 	apiSrv := httpapi.New(httpapi.Dependencies{
-		Health:   st,
-		Auth:     authSvc,
-		Settings: settingsSvc,
+		Health:     st,
+		Auth:       authSvc,
+		Settings:   settingsSvc,
+		Library:    librarySvc,
+		Footprints: footprintSvc,
 	}, httpapi.Config{
 		Version:      version,
 		SecureCookie: *secureCookie,
@@ -127,6 +133,12 @@ func runServe(args []string) error {
 	go func() {
 		defer close(workerDone)
 		_ = queue.Run(ctx)
+	}()
+
+	syncDone := make(chan struct{})
+	go func() {
+		defer close(syncDone)
+		librarySvc.RunPeriodicSync(ctx)
 	}()
 
 	errCh := make(chan error, 1)
@@ -154,6 +166,7 @@ func runServe(args []string) error {
 	}
 	stop()
 	<-workerDone
+	<-syncDone
 	return nil
 }
 

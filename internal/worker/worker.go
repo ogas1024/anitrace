@@ -127,6 +127,17 @@ func (q *Queue) Register(kind string, fn HandlerFunc) {
 
 // Enqueue inserts a job or coalesces it into an existing queued job with the same dedupe_key.
 func (q *Queue) Enqueue(ctx context.Context, params EnqueueParams) (sqlcgen.Job, error) {
+	job, err := q.EnqueueTx(ctx, q.store.Writer(), params)
+	if err != nil {
+		return sqlcgen.Job{}, err
+	}
+	q.Wake()
+	return job, nil
+}
+
+// EnqueueTx inserts or coalesces a job using the provided sqlc Queries (typically inside a WriteTx).
+// Callers must invoke Wake() after the enclosing transaction commits.
+func (q *Queue) EnqueueTx(ctx context.Context, queries *sqlcgen.Queries, params EnqueueParams) (sqlcgen.Job, error) {
 	if params.Kind == "" {
 		return sqlcgen.Job{}, fmt.Errorf("%w: job kind is required", domain.ErrInvalidArgument)
 	}
@@ -154,7 +165,7 @@ func (q *Queue) Enqueue(ctx context.Context, params EnqueueParams) (sqlcgen.Job,
 		dedupeKey = &k
 	}
 
-	job, err := q.store.Writer().EnqueueJob(ctx, sqlcgen.EnqueueJobParams{
+	job, err := queries.EnqueueJob(ctx, sqlcgen.EnqueueJobParams{
 		ID:          domain.NewID(domain.PrefixJob),
 		Kind:        params.Kind,
 		DedupeKey:   dedupeKey,
@@ -167,9 +178,15 @@ func (q *Queue) Enqueue(ctx context.Context, params EnqueueParams) (sqlcgen.Job,
 	if err != nil {
 		return sqlcgen.Job{}, fmt.Errorf("enqueue job: %w", err)
 	}
-
-	q.Wake()
 	return job, nil
+}
+
+// ListRecent returns the most recently updated jobs for diagnostics and settings UI.
+func (q *Queue) ListRecent(ctx context.Context, limit int64) ([]sqlcgen.Job, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	return q.store.Reader().ListRecentJobs(ctx, limit)
 }
 
 // Wake nudges the background worker loop to check for ready jobs immediately.

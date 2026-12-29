@@ -23,6 +23,33 @@ const (
 	StatusDropped   CollectionStatus = "dropped"
 )
 
+func (s CollectionStatus) Valid() bool {
+	switch s {
+	case StatusWish, StatusWatching, StatusCompleted, StatusOnHold, StatusDropped:
+		return true
+	default:
+		return false
+	}
+}
+
+type EpisodeStatus string
+
+const (
+	EpisodeUncollected EpisodeStatus = "uncollected"
+	EpisodeWish        EpisodeStatus = "wish"
+	EpisodeCompleted   EpisodeStatus = "completed"
+	EpisodeDropped     EpisodeStatus = "dropped"
+)
+
+func (s EpisodeStatus) Valid() bool {
+	switch s {
+	case EpisodeUncollected, EpisodeWish, EpisodeCompleted, EpisodeDropped:
+		return true
+	default:
+		return false
+	}
+}
+
 type MediaStatus string
 
 const (
@@ -31,6 +58,38 @@ const (
 	MediaAmbiguous MediaStatus = "ambiguous"
 	MediaUnknown   MediaStatus = "unknown"
 )
+
+func (s MediaStatus) Valid() bool {
+	switch s {
+	case MediaInLibrary, MediaMissing, MediaAmbiguous, MediaUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+type FootprintKind string
+
+const (
+	FootprintEpisodeWatched FootprintKind = "episode_watched"
+	FootprintWorkCompleted  FootprintKind = "work_completed"
+)
+
+func (k FootprintKind) Valid() bool {
+	return k == FootprintEpisodeWatched || k == FootprintWorkCompleted
+}
+
+type FootprintSource string
+
+const (
+	FootprintSourceWeb    FootprintSource = "web"
+	FootprintSourceEmby   FootprintSource = "emby"
+	FootprintSourceManual FootprintSource = "manual"
+)
+
+func (s FootprintSource) Valid() bool {
+	return s == FootprintSourceWeb || s == FootprintSourceEmby || s == FootprintSourceManual
+}
 
 type JobState string
 
