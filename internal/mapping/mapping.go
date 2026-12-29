@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-//go:embed data/tmdb_mapping.tsv
+//go:embed tmdb_mapping.tsv
 var embeddedTSV string
 
 var (

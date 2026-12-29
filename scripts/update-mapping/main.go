@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	defaultOutPath = "internal/mapping/data/tmdb_mapping.tsv"
+	defaultOutPath = "internal/mapping/tmdb_mapping.tsv"
 	fribbURL       = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json"
 	wikidataURL    = "https://query.wikidata.org/sparql"
 	userAgent      = "AniTrace mapping refresh (https://github.com/ogas1024/anitrace)"

@@ -23,7 +23,7 @@ jobs:
           cache: true
 
       - name: Generate merged mapping snapshot
-        run: go run ./scripts/update-mapping --out internal/mapping/data/tmdb_mapping.tsv
+        run: go run ./scripts/update-mapping --out internal/mapping/tmdb_mapping.tsv
 
       - name: Run mapping tests
         run: go test -race -count=1 ./internal/mapping/... ./scripts/update-mapping/...
@@ -31,7 +31,7 @@ jobs:
       - name: Check for snapshot changes
         id: diff
         run: |
-          if git diff --quiet internal/mapping/data/tmdb_mapping.tsv; then
+          if git diff --quiet internal/mapping/tmdb_mapping.tsv; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -46,7 +46,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add internal/mapping/data/tmdb_mapping.tsv
+          git add internal/mapping/tmdb_mapping.tsv
           git commit -m "chore(mapping): refresh embedded Fribb + Wikidata snapshot"
           git push --force-with-lease origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q '[0-9]'; then
@@ -56,5 +56,5 @@ jobs:
               --base main \
               --head "$BRANCH" \
               --title "chore(mapping): refresh embedded Fribb + Wikidata snapshot" \
-              --body "Automated monthly refresh of \`internal/mapping/data/tmdb_mapping.tsv\` merging Wikidata CC0 and \`Fribb/anime-lists\`."
+              --body "Automated monthly refresh of \`internal/mapping/tmdb_mapping.tsv\` merging Wikidata CC0 and \`Fribb/anime-lists\`."
           fi
