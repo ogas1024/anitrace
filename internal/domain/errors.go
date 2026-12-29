@@ -1,0 +1,16 @@
+package domain
+
+import "errors"
+
+var (
+	ErrUnauthorized     = errors.New("unauthorized")
+	ErrForbidden        = errors.New("forbidden")
+	ErrNotFound         = errors.New("not found")
+	ErrConflict         = errors.New("conflict")
+	ErrInvalidArgument  = errors.New("invalid argument")
+	ErrRateLimited      = errors.New("too many attempts, try again later")
+	ErrAlreadySetup     = errors.New("admin account already initialized")
+	ErrNotInitialized   = errors.New("admin account not initialized")
+	ErrUnsafeURL        = errors.New("unsafe or disallowed target URL")
+	ErrSecretKeyMissing = errors.New("ANITRACE_SECRET_KEY is required")
+)

@@ -1,10 +1,34 @@
 [tools]
+go = "1.27.5"
+sqlc = "1.31.1"
+golangci-lint = "2.16.0"
 python = "3.13.12"
 node = "24.14.0"
 
+[tasks.sqlc]
+description = "Generate sqlc Go database code"
+run = "sqlc generate"
+
+[tasks.openapi]
+description = "Export OpenAPI 3.1 contract from Go Huma router"
+run = "go run ./cmd/anitrace openapi --out openapi/openapi.json"
+
+[tasks.go-lint]
+description = "Run golangci-lint on Go packages"
+run = "golangci-lint run ./..."
+
+[tasks.go-test]
+description = "Run Go test suite with race detector"
+run = "go test -race -count=1 ./..."
+
+[tasks.go-check]
+description = "Run Go lint, race tests, and contract drift verification"
+depends = ["go-lint", "go-test"]
+
 [tasks.test]
-description = "Run backend pytest (parallel) and frontend vitest suites"
+description = "Run Go, backend pytest (parallel), and frontend vitest suites"
 run = [
+  "go test -race -count=1 ./...",
   "cd backend && uv run --frozen pytest -n auto -q",
   "pnpm --dir frontend test",
 ]
@@ -25,8 +49,8 @@ description = "Validate shell scripts with shellcheck"
 run = "shellcheck docker/entrypoint.sh deploy/update.sh"
 
 [tasks.check]
-description = "Run full local CI parity check (backend, frontend, build, docs)"
-depends = ["test", "build", "docs"]
+description = "Run full local CI parity check (go, backend, frontend, build, docs)"
+depends = ["go-lint", "test", "build", "docs"]
 
 [tasks.dev-api]
 description = "Run AniTrace FastAPI backend in local dev mode"
