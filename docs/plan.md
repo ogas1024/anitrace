@@ -26,7 +26,7 @@
 
 ### 已完成
 
-- **S1**（#107）：Go 后端骨架、SQLite + `sqlc` + `goose`、安全底座、加密配置、出站代理与持久化 Worker Queue
+- **S1**（#107 / PR #108）：Go 后端骨架、SQLite + `sqlc` + `goose`、安全底座、加密配置、出站代理与持久化 Worker Queue
 
 ---
 
