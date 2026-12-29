@@ -111,3 +111,19 @@ WHERE w.status IS NOT NULL
 	}
 	return count, nil
 }
+
+// RebuildWorksFTS rebuilds the works_fts trigram FTS5 index from the works table.
+func (s *Store) RebuildWorksFTS(ctx context.Context) error {
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin fts rebuild tx: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO works_fts(works_fts) VALUES ('rebuild')`); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("rebuild works_fts: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit fts rebuild tx: %w", err)
+	}
+	return nil
+}

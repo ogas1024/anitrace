@@ -10,24 +10,23 @@
 
 ### 首要任务（默认执行）
 
-- **S5**：远程 `anitrace` CLI + 官方 Go MCP Server（Streamable HTTP & Stdio）+ 版本化全量 JSON 导出恢复（前置 `S2`、`S3`、`S4` 均已完成）
+- **S6**：全新极简 4 页 React `web/` 前端（OpenAPI 自动生成客户端 + 0ms 乐观更新）、切换 `Dockerfile`/`compose.yaml`/CI、移除旧 Python `backend/` 与旧 `frontend/` 并发布 `v0.7.0`（前置 `S2`、`S3`、`S4`、`S5` 均已完成）
 
 ### 其他已解锁（可指定执行或并行）
 
-- 暂无（`S6` 需待 `S5` 完成后解锁）
+- 暂无（`S6` 为 `v0.7` 里程碑最终收官切片）
 
 ### 后续待解锁队列
 
-| 切片 | 前置依赖 | 预计规模 | 核心交付 |
-|---|---|---|---|
-| **S6** | `S5`（`S2`、`S3`、`S4` 已完成） | `size:L` | 全新极简 4 页 React `web/` 前端（OpenAPI 自动生成客户端 + 0ms 乐观更新）、切换 `Dockerfile`/`compose.yaml`/CI、移除旧 Python `backend/` 与旧 `frontend/` 并发布 `v0.7.0` |
+- 暂无（完成 `S6` 后即准备发布 `v0.7.0`）
 
 ### 已完成
 
 - **S1**（#107 / PR #108）：Go 后端骨架、SQLite + `sqlc` + `goose`、安全底座、加密配置、出站代理与持久化 Worker Queue
 - **S2**（#109 / PR #110）：Bangumi `/v0` 适配器、0ms 乐观写 + Worker Queue 异步直写、20/页只读搜索、极简观看足迹 `/history` 聚合与年度统计
 - **S3**（#111 / PR #112）：8 项资源标签纯文本解析器、dmhy / Mikan / Nyaa 单页抓取器与资源备注 CRUD
-- **S4**（#113）：Emby 本地库快照、嵌入式 Fribb+Wikidata 映射表与每月自动更新 PR 工作流、三层高召回分季匹配与可视化手选绑定、`未入库` 四态筛选、`UserData.Played` 单向播放同步与 Webhook 唤醒
+- **S4**（#113 / PR #114）：Emby 本地库快照、嵌入式 Fribb+Wikidata 映射表与每月自动更新 PR 工作流、三层高召回分季匹配与可视化手选绑定、`未入库` 四态筛选、`UserData.Played` 单向播放同步与 Webhook 唤醒
+- **S5**（#115）：版本化全量 JSON 导出与空库恢复（严格排除凭据/Session/Token/密码哈希）、远程 HTTP CLI 与容器运维命令（`admin reset-password/reindex`）、官方 Go MCP SDK（VPS Streamable HTTP `/mcp` + 本机 `anitrace mcp --stdio` 透传桥接）与 A09/A10 验收测试
 
 ---
 

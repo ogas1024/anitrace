@@ -12,6 +12,9 @@ SELECT * FROM admin_users WHERE username = ? LIMIT 1;
 -- name: GetAdminUserByID :one
 SELECT * FROM admin_users WHERE id = ? LIMIT 1;
 
+-- name: ListAdminUsers :many
+SELECT * FROM admin_users ORDER BY created_at ASC;
+
 -- name: UpdateAdminPassword :exec
 UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE id = ?;
 

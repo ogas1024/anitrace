@@ -261,6 +261,39 @@ func (q *Queries) ListAPITokens(ctx context.Context) ([]ApiToken, error) {
 	return items, nil
 }
 
+const listAdminUsers = `-- name: ListAdminUsers :many
+SELECT id, username, password_hash, created_at, updated_at FROM admin_users ORDER BY created_at ASC
+`
+
+func (q *Queries) ListAdminUsers(ctx context.Context) ([]AdminUser, error) {
+	rows, err := q.db.QueryContext(ctx, listAdminUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminUser{}
+	for rows.Next() {
+		var i AdminUser
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.PasswordHash,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeAPIToken = `-- name: RevokeAPIToken :execrows
 UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
 `

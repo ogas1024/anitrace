@@ -17,6 +17,7 @@ import (
 	"github.com/ogas1024/anitrace/internal/adapter/crypto"
 	"github.com/ogas1024/anitrace/internal/core"
 	"github.com/ogas1024/anitrace/internal/store"
+	"github.com/ogas1024/anitrace/internal/transport/cli"
 	"github.com/ogas1024/anitrace/internal/transport/httpapi"
 	"github.com/ogas1024/anitrace/internal/worker"
 )
@@ -42,8 +43,15 @@ func run(args []string) error {
 	case "version", "--version", "-v":
 		fmt.Println(version)
 		return nil
+	case "works", "footprints", "sync", "export", "mcp", "admin", "help", "-h", "--help":
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
+		runner := &cli.Runner{
+			Version: version,
+		}
+		return runner.Run(ctx, args)
 	default:
-		return fmt.Errorf("unknown subcommand %q (supported: serve, openapi, version)", args[0])
+		return fmt.Errorf("unknown subcommand %q (supported: serve, openapi, works, footprints, sync, export, mcp, admin, version)", args[0])
 	}
 }
 
@@ -111,6 +119,9 @@ func runServe(args []string) error {
 	embySvc := core.NewEmbyService(st, box, settingsSvc, queue, footprintSvc, core.EmbyOptions{
 		Logger: logger,
 	})
+	backupSvc := core.NewBackupService(st, core.BackupOptions{
+		AppVersion: version,
+	})
 
 	apiSrv := httpapi.New(httpapi.Dependencies{
 		Health:     st,
@@ -120,6 +131,7 @@ func runServe(args []string) error {
 		Footprints: footprintSvc,
 		Resources:  resourceSvc,
 		Emby:       embySvc,
+		Backup:     backupSvc,
 	}, httpapi.Config{
 		Version:      version,
 		SecureCookie: *secureCookie,
