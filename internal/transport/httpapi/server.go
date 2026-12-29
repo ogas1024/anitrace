@@ -17,6 +17,7 @@ import (
 
 	"github.com/ogas1024/anitrace/internal/core"
 	"github.com/ogas1024/anitrace/internal/domain"
+	mcpserver "github.com/ogas1024/anitrace/internal/transport/mcp"
 )
 
 const sessionCookieName = "anitrace_session"
@@ -42,6 +43,7 @@ type Dependencies struct {
 	Footprints *core.FootprintService
 	Resources  *core.ResourceService
 	Emby       *core.EmbyService
+	Backup     *core.BackupService
 }
 
 // Server wraps the Chi router and Huma OpenAPI 3.1 API instance.
@@ -213,6 +215,19 @@ func (s *Server) registerRoutes() {
 	s.registerFootprintRoutes(authedGroup, authSecurity)
 	s.registerResourceRoutes(authedGroup, authSecurity)
 	s.registerEmbyRoutes(authedGroup, authSecurity, sessionSecurity)
+	s.registerBackupRoutes(authedGroup, authSecurity, sessionSecurity)
+
+	// Official Go MCP SDK Streamable HTTP endpoint (authenticated via Bearer API token or session).
+	mcpHandler := mcpserver.NewHTTPHandler(mcpserver.Dependencies{
+		Library:    s.deps.Library,
+		Footprints: s.deps.Footprints,
+		Resources:  s.deps.Resources,
+		Emby:       s.deps.Emby,
+		Version:    s.cfg.Version,
+	}, s.deps.Auth, mcpserver.HTTPOptions{
+		TrustProxy: s.cfg.TrustProxy,
+	})
+	s.router.Handle("/mcp", mcpHandler)
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {

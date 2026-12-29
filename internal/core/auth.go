@@ -290,6 +290,57 @@ func (s *AuthService) ChangePassword(ctx context.Context, principal domain.Princ
 	})
 }
 
+// AdminResetPassword resets the admin user's password directly against SQLite
+// (for container-side ops commands) and revokes all existing web sessions.
+// When username is empty, it resets the sole initialized admin account.
+func (s *AuthService) AdminResetPassword(ctx context.Context, username, newPassword string) (string, error) {
+	if len(newPassword) < 8 || len(newPassword) > 128 {
+		return "", fmt.Errorf("%w: new password must be 8-128 characters", domain.ErrInvalidArgument)
+	}
+
+	var target sqlcgen.AdminUser
+	username = strings.TrimSpace(username)
+	if username != "" {
+		user, err := s.store.Reader().GetAdminUserByUsername(ctx, username)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", domain.ErrNotFound
+			}
+			return "", fmt.Errorf("lookup admin user: %w", err)
+		}
+		target = user
+	} else {
+		users, err := s.store.Reader().ListAdminUsers(ctx)
+		if err != nil {
+			return "", fmt.Errorf("list admin users: %w", err)
+		}
+		if len(users) == 0 {
+			return "", domain.ErrNotInitialized
+		}
+		target = users[0]
+	}
+
+	newHash, err := hashPassword(newPassword)
+	if err != nil {
+		return "", err
+	}
+	nowStr := s.now().UTC().Format(time.RFC3339Nano)
+	err = s.store.WriteTx(ctx, func(q *sqlcgen.Queries) error {
+		if err := q.UpdateAdminPassword(ctx, sqlcgen.UpdateAdminPasswordParams{
+			PasswordHash: newHash,
+			UpdatedAt:    nowStr,
+			ID:           target.ID,
+		}); err != nil {
+			return err
+		}
+		return q.DeleteSessionsByUserID(ctx, target.ID)
+	})
+	if err != nil {
+		return "", err
+	}
+	return target.Username, nil
+}
+
 // IssuedAPIToken contains the one-time plaintext token alongside its stored metadata.
 type IssuedAPIToken struct {
 	Token string              `json:"token"`
