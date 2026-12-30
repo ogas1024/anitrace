@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -126,6 +126,48 @@ describe('AniTrace 4-page web flows', () => {
 
     await user.click(screen.getByRole('button', { name: '标看过' }))
     await waitFor(() => expect(setStatusSpy).toHaveBeenCalledWith('wrk_1', 'completed'))
+  })
+
+  it('preserves CJK IME composition in topbar search and syncs after compositionend', async () => {
+    vi.spyOn(api, 'getAuthStatus').mockResolvedValue({
+      initialized: true,
+      authenticated: true,
+      principal: { kind: 'session', username: 'admin', scope: 'read_write' },
+    })
+    vi.spyOn(api, 'getBangumiStatus').mockResolvedValue({
+      connected: true,
+      initial_sync_done: true,
+      write_paused: false,
+    })
+    vi.spyOn(api, 'getSettings').mockResolvedValue({
+      show_bangumi_rating: false,
+      has_proxy_url: false,
+      proxy: { url: '', use_for_bangumi: false, use_for_scraper: false, use_for_tmdb: false },
+    })
+    const listWorksSpy = vi.spyOn(api, 'listWorks').mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 24,
+    })
+
+    renderAt('/library/watching')
+    const searchInput = (await screen.findAllByLabelText('搜索动画'))[0]
+    await waitFor(() => expect(listWorksSpy).toHaveBeenCalledTimes(1))
+
+    fireEvent.compositionStart(searchInput)
+    fireEvent.change(searchInput, { target: { value: 'fulilian' } })
+    // Must not trigger remote/URL query while IME is composing.
+    expect(searchInput).toHaveValue('fulilian')
+    expect(listWorksSpy).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(searchInput, { target: { value: '芙莉莲' } })
+    fireEvent.compositionEnd(searchInput, { target: { value: '芙莉莲' } })
+    await waitFor(() =>
+      expect(listWorksSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'watching', q: '芙莉莲' }),
+      ),
+    )
   })
 
   it('renders settings tabs for services, proxy, backup, and API tokens', async () => {

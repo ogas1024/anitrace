@@ -194,6 +194,16 @@ func (s *LibraryService) GetBangumiStatus(ctx context.Context) (domain.BangumiCo
 	return st, nil
 }
 
+func normalizeBangumiToken(raw string) string {
+	token := strings.TrimSpace(raw)
+	token = strings.Trim(token, `"'`)
+	token = strings.TrimSpace(token)
+	if len(token) >= 7 && strings.EqualFold(token[:7], "bearer ") {
+		token = strings.TrimSpace(token[7:])
+	}
+	return token
+}
+
 // ConfigureBangumi validates a Bangumi access token via GET /v0/me, encrypts it at rest,
 // caches the Bangumi identity, and enqueues an initial collection sync.
 // Only admin sessions may configure credentials.
@@ -201,7 +211,7 @@ func (s *LibraryService) ConfigureBangumi(ctx context.Context, principal domain.
 	if !principal.IsSession() {
 		return domain.BangumiConfigStatus{}, domain.ErrForbidden
 	}
-	token = strings.TrimSpace(token)
+	token = normalizeBangumiToken(token)
 	if token == "" {
 		return domain.BangumiConfigStatus{}, fmt.Errorf("%w: bangumi token is required", domain.ErrInvalidArgument)
 	}
@@ -218,7 +228,15 @@ func (s *LibraryService) ConfigureBangumi(ctx context.Context, principal domain.
 	me, err := client.GetMe(ctx)
 	if err != nil {
 		if apiErr, ok := bangumi.IsAPIError(err); ok && apiErr.IsUnauthorized() {
-			return domain.BangumiConfigStatus{}, fmt.Errorf("%w: invalid bangumi access token", domain.ErrInvalidArgument)
+			s.logger.Warn("bangumi token validation rejected",
+				"status_code", apiErr.StatusCode,
+				"token_len", len(token),
+				"reason", apiErr.Message,
+			)
+			if apiErr.Message != "" {
+				return domain.BangumiConfigStatus{}, fmt.Errorf("%w: Bangumi 拒绝连接 (HTTP %d): %s", domain.ErrInvalidArgument, apiErr.StatusCode, apiErr.Message)
+			}
+			return domain.BangumiConfigStatus{}, fmt.Errorf("%w: invalid bangumi access token (HTTP %d)", domain.ErrInvalidArgument, apiErr.StatusCode)
 		}
 		return domain.BangumiConfigStatus{}, fmt.Errorf("%w: validate bangumi token: %w", domain.ErrUpstream, err)
 	}

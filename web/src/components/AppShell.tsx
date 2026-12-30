@@ -45,6 +45,16 @@ export function AppShell() {
   const urlQuery = searchParams.get('q') ?? ''
   const [searchDraft, setSearchDraft] = React.useState<{ base: string; value: string } | null>(null)
   const searchText = searchDraft && searchDraft.base === urlQuery ? searchDraft.value : urlQuery
+  const composingRef = React.useRef(false)
+  const debounceTimerRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current)
+      }
+    }
+  }, [])
 
   const bangumiStatus = useQuery({
     queryKey: ['bangumi-status'],
@@ -54,10 +64,9 @@ export function AppShell() {
 
   const isLibraryRoute = location.pathname === '/' || location.pathname.startsWith('/library/')
 
-  // Live filter local collection when typing on a library page.
-  const handleSearchChange = (value: string) => {
-    if (isLibraryRoute) {
-      setSearchDraft(null)
+  const syncLibraryQuery = React.useCallback(
+    (value: string) => {
+      if (!isLibraryRoute) return
       const next = new URLSearchParams(searchParams)
       if (value.trim()) {
         next.set('q', value)
@@ -66,16 +75,58 @@ export function AppShell() {
       }
       next.delete('page')
       setSearchParams(next, { replace: true })
-    } else {
-      setSearchDraft({ base: urlQuery, value })
+    },
+    [isLibraryRoute, searchParams, setSearchParams],
+  )
+
+  // Live filter local collection without mutating URL mid-IME composition.
+  const handleSearchChange = (value: string) => {
+    setSearchDraft({ base: urlQuery, value })
+    if (!isLibraryRoute) return
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
     }
+    if (composingRef.current) return
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null
+      syncLibraryQuery(value)
+    }, 200)
+  }
+
+  const handleCompositionStart = () => {
+    composingRef.current = true
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+  }
+
+  const handleCompositionEnd = (value: string) => {
+    composingRef.current = false
+    setSearchDraft({ base: urlQuery, value })
+    syncLibraryQuery(value)
+  }
+
+  const handleClearSearch = () => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    setSearchDraft({ base: urlQuery, value: '' })
+    syncLibraryQuery('')
   }
 
   // Pressing Enter submits read-only Bangumi global search (20/page).
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (composingRef.current) return
     const trimmed = searchText.trim()
     if (!trimmed) return
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
     setMobileSearchOpen(false)
     navigate(`/search?q=${encodeURIComponent(trimmed)}`)
   }
@@ -126,6 +177,13 @@ export function AppShell() {
                 type="search"
                 value={searchText}
                 onChange={(e) => handleSearchChange(e.target.value)}
+                onCompositionStart={handleCompositionStart}
+                onCompositionEnd={(e) => handleCompositionEnd(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (composingRef.current || e.nativeEvent.isComposing)) {
+                    e.preventDefault()
+                  }
+                }}
                 placeholder={isLibraryRoute ? '筛本地 · 回车搜 Bangumi' : '搜索 Bangumi 动画…'}
                 aria-label="搜索动画"
                 className="w-full bg-transparent text-xs text-[var(--fg)] placeholder:text-[var(--subtle)] focus:outline-none"
@@ -133,7 +191,7 @@ export function AppShell() {
               {searchText ? (
                 <button
                   type="button"
-                  onClick={() => handleSearchChange('')}
+                  onClick={handleClearSearch}
                   aria-label="清空搜索"
                   className="text-[var(--subtle)] hover:text-[var(--fg)] cursor-pointer"
                 >
@@ -203,6 +261,13 @@ export function AppShell() {
               type="search"
               value={searchText}
               onChange={(e) => handleSearchChange(e.target.value)}
+              onCompositionStart={handleCompositionStart}
+              onCompositionEnd={(e) => handleCompositionEnd(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (composingRef.current || e.nativeEvent.isComposing)) {
+                  e.preventDefault()
+                }
+              }}
               placeholder="筛本地或回车搜 Bangumi…"
               aria-label="搜索动画"
               className="w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--subtle)] focus:outline-none"

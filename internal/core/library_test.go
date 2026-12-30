@@ -477,3 +477,48 @@ func TestA04FootprintsFoldingAndNoHistoricalImport(t *testing.T) {
 		t.Fatalf("unexpected 2025 timeline: %+v (%v)", timeline2025, err)
 	}
 }
+
+func TestConfigureBangumiNormalizesBearerAndSurfacesUpstreamDetail(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "token.db"))
+	if err != nil {
+		t.Fatalf("store.Open() error = %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	box, err := crypto.NewBox("library-test-secret-key-0123456789")
+	if err != nil {
+		t.Fatalf("crypto.NewBox() error = %v", err)
+	}
+	settingsSvc := core.NewSettingsService(st, box)
+	queue := worker.NewQueue(st, worker.Options{})
+	fpSvc := core.NewFootprintService(st, nil)
+
+	var seenToken string
+	fake := &fakeBangumiClient{
+		me: bangumi.User{ID: 42, Username: "ogas", Nickname: "Ogas"},
+	}
+	libSvc := core.NewLibraryService(st, box, settingsSvc, queue, fpSvc, core.LibraryOptions{
+		ClientFactory: func(token string, _ domain.OutboundProxyConfig) (core.BangumiClient, error) {
+			seenToken = token
+			return fake, nil
+		},
+	})
+
+	if _, err := libSvc.ConfigureBangumi(ctx, adminPrincipal(), ` "Bearer my-clean-token-123" `); err != nil {
+		t.Fatalf("ConfigureBangumi() error = %v", err)
+	}
+	if seenToken != "my-clean-token-123" {
+		t.Fatalf("normalized token = %q, want %q", seenToken, "my-clean-token-123")
+	}
+
+	fake.me = bangumi.User{}
+	_, err = libSvc.ConfigureBangumi(ctx, adminPrincipal(), "bad-token")
+	if !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("ConfigureBangumi(401) error = %v, want ErrInvalidArgument", err)
+	}
+	if !strings.Contains(err.Error(), "HTTP 401") || !strings.Contains(err.Error(), "unauthorized") {
+		t.Fatalf("ConfigureBangumi(401) error = %q, want HTTP 401 and upstream reason", err.Error())
+	}
+}
