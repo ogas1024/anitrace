@@ -75,6 +75,7 @@ export function SettingsPage() {
 
   // Bangumi form
   const [bgmToken, setBgmToken] = React.useState('')
+  const [showBgmToken, setShowBgmToken] = React.useState(false)
 
   // Emby form (draft overrides fall back to latest server values)
   const [embyDraft, setEmbyDraft] = React.useState<{
@@ -422,22 +423,50 @@ export function SettingsPage() {
                   if (!bgmToken.trim()) return
                   configureBangumiMut.mutate()
                 }}
-                className="flex flex-wrap gap-2"
+                className="space-y-2"
               >
-                <Input
-                  type="password"
-                  value={bgmToken}
-                  onChange={(e) => setBgmToken(e.target.value)}
-                  placeholder={bgm?.connected ? '输入新 Token 以更新…' : '粘贴 Bangumi Access Token…'}
-                  className="min-w-[220px] flex-1"
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={!bgmToken.trim() || configureBangumiMut.isPending}
-                >
-                  {configureBangumiMut.isPending ? '校验中…' : bgm?.connected ? '更新 Token' : '连接 Bangumi'}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <div className="relative min-w-[220px] flex-1">
+                    <Input
+                      type={showBgmToken ? 'text' : 'password'}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={bgmToken}
+                      onChange={(e) => setBgmToken(e.target.value)}
+                      placeholder={
+                        bgm?.connected
+                          ? '输入新 Access Token 以更新…'
+                          : '粘贴 Bangumi Personal Access Token（通常为 40 位字符）…'
+                      }
+                      className="pr-10 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowBgmToken((v) => !v)}
+                      aria-label={showBgmToken ? '隐藏 Token' : '显示 Token'}
+                      title={showBgmToken ? '隐藏 Token' : '显示 Token'}
+                      className="absolute top-1/2 right-2.5 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer"
+                    >
+                      <Icon name={showBgmToken ? 'eyeOff' : 'watching'} size={15} />
+                    </button>
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={!bgmToken.trim() || configureBangumiMut.isPending}
+                  >
+                    {configureBangumiMut.isPending
+                      ? '校验中…'
+                      : bgm?.connected
+                        ? '更新 Token'
+                        : '连接 Bangumi'}
+                  </Button>
+                </div>
+                {bgmToken.trim().length > 0 ? (
+                  <p className="text-[11px] text-[var(--muted)]">
+                    当前输入 {bgmToken.trim().length} 个字符（Bangumi 个人令牌一般为 40 位字母数字，若包含多余前缀或换行请点击右侧眼睛图标核对）。
+                  </p>
+                ) : null}
               </form>
             </section>
 
@@ -524,6 +553,7 @@ export function SettingsPage() {
                     <Input
                       id="emby-key"
                       type="password"
+                      autoComplete="off"
                       value={embyAPIKey}
                       onChange={(e) => setEmbyAPIKey(e.target.value)}
                       placeholder={emby?.connected ? '留空保持现有 API Key' : '输入 Emby API Key'}
@@ -700,6 +730,7 @@ export function SettingsPage() {
               >
                 <Input
                   type="password"
+                  autoComplete="off"
                   value={tmdbKey}
                   onChange={(e) => setTmdbKey(e.target.value)}
                   placeholder="粘贴 TMDB v3 API Key 或 Read Access Token…"
